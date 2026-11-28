@@ -6,7 +6,7 @@ description: "Os dois eixos da organização da memória: o que é uma coleção
 Dois eixos diferentes, constantemente confundidos:
 
 - Uma **coleção** é um namespace de *conteúdo* dentro de um tenant: `team-notes`, `_valorbrain`, `baseline-2026-05-26`. Os documentos o carregam; buscas podem ser escopadas a ele.
-- Um **vault** é uma *fonte de sync*: um diretório nomeado de markdown que o engine pode ingerir e manter indexado (`vault_sync`, `list_vaults`). Várias ferramentas MCP aceitam um parâmetro `vault` para escopar leituras.
+- Um **vault** é um store com nome que o engine tem na configuração (o mapa `vaults` do config). Várias ferramentas MCP aceitam um parâmetro `vault` opcional; sem ele, você trabalha no store padrão do tenant.
 
 ## Coleções
 
@@ -23,13 +23,30 @@ Endpoints: `GET /collections` (lista com contagens), `GET /collections/health` (
 
 ## Vaults
 
-Um vault mapeia um diretório para um estado indexado e buscável:
+Um vault é um store que o engine abre pelo nome, a partir do mapa `vaults` do config:
 
-- `vault_sync` — ingere/atualiza um vault (operação longa; `run_async: true` devolve um handle, `operation_status` o consulta).
-- `list_vaults` — vaults configurados e seus caminhos.
-- O parâmetro `vault` nas ferramentas de leitura escopa a recuperação aos documentos de um vault.
+- O parâmetro `vault` em ferramentas como `reindex`, `entity_cards` e `operations` escolhe esse store. Sem ele, ou com `default`, a chamada roda no store padrão do tenant.
+- O serviço hospedado só tem o vault padrão: um nome de vault que ele não conhece cai no store padrão.
+- Um vault não é mais uma pasta que o engine sincroniza sozinho. As ferramentas MCP que faziam isso saíram em 2026-09-29; para manter uma pasta indexada hoje, veja [a seção abaixo](#manter-uma-pasta-de-markdown-indexada).
 
 O vault **não** isola identidade. A identidade de uma entidade é `(tenant_id, entity_id)` — o tenant é a fronteira de isolamento, não o vault; dois vaults num mesmo tenant compartilham o grafo de entidades. Se você precisa de isolamento total entre dois mundos, isso são dois tenants.
+
+## Manter uma pasta de markdown indexada
+
+Nenhuma ferramenta MCP sincroniza diretório hoje. O caminho depende de onde o engine roda.
+
+**On-premise (Enterprise).** A CLI do próprio engine no servidor (o binário `valorbrain` da instalação, não o `@valorbrain/cli`) registra a pasta como coleção e varre de novo:
+
+```bash
+valorbrain collection add ~/notes --name notes
+valorbrain update --embed   # varre as coleções configuradas e gera embedding do que mudou
+```
+
+Para manter em dia sem rodar `update` à mão, `valorbrain watch` é o watcher de arquivos, e `valorbrain install-service --enable` instala esse watcher como serviço do systemd.
+
+**Hospedado.** A pasta entra como documentos. O `import_docs` ([toolset ops](/docs/mcp/tools#toolset-ops)) recebe um array JSON de `{collection, path, title, body}` e faz upsert por `collection` + `path`, então rodar o mesmo export de novo atualiza os arquivos que mudaram em vez de duplicar. Passe `run_async: true` num lote grande e acompanhe com `operations`. Para um documento só, bastam o `add` da CLI, o `memory_store` do MCP ou o `POST /api/v1/ingest`.
+
+Fonte no engine: `src/valorbrain.ts` (`collection add`, `update`, `watch`) e `src/mcp-tools.ts` (`import_docs`).
 
 ## Escolhendo
 
@@ -37,7 +54,7 @@ O vault **não** isola identidade. A identidade de uma entidade é `(tenant_id, 
 |---|---|
 | Agrupar memórias por tópico/fonte para humanos | Coleções |
 | Escopar a busca a documentos importados | Filtro de coleção (`collection` em `/search`, `/retrieve`) |
-| Manter uma pasta de markdowns sincronizada com o cérebro | Um vault + `vault_sync` |
+| Manter uma pasta de markdowns sincronizada com o cérebro | Uma coleção: `collection add` + `watch` on-prem, `import_docs` no serviço hospedado |
 | Isolar completamente uma empresa/cliente | Um tenant separado |
 
 Dicas de nomeação que envelhecem bem: datas para baselines (`baseline-2026-05-26`), dono + propósito para coleções vivas (`team-notes`), e nunca um nome que implique que uma pessoa é a única leitora — memória de tenant é compartilhada por design, e `visibility: private` é o eixo por usuário.

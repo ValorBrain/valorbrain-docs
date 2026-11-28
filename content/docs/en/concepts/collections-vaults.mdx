@@ -6,7 +6,7 @@ description: "The two axes of memory organization: what a collection is, what a 
 Two different axes, constantly confused:
 
 - A **collection** is a *content* namespace inside a tenant: `team-notes`, `_valorbrain`, `baseline-2026-05-26`. Documents carry it; searches can be scoped to it.
-- A **vault** is a *sync source*: a named directory of markdown the engine can ingest and keep indexed (`vault_sync`, `list_vaults`). Several MCP tools take a `vault` parameter to scope reads.
+- A **vault** is a named store an engine is configured with (the `vaults` map in its config). Several MCP tools take an optional `vault` parameter; leave it out and you work on the tenant's default store.
 
 ## Collections
 
@@ -23,13 +23,30 @@ Endpoints: `GET /collections` (list with counts), `GET /collections/health` (per
 
 ## Vaults
 
-A vault maps a directory to an indexed, searchable state:
+A vault is a store the engine opens by name, from the `vaults` map in its config:
 
-- `vault_sync` — ingest/refresh a vault (long operation; `run_async: true` returns a handle, `operation_status` polls it).
-- `list_vaults` — configured vaults and their paths.
-- The `vault` parameter on read tools scopes retrieval to one vault's documents.
+- The `vault` parameter on tools such as `reindex`, `entity_cards` and `operations` picks that store. Without it, or with `default`, the call runs on the tenant's default store.
+- The hosted service only has the default vault: a vault name it does not know falls back to the default store.
+- A vault is no longer a folder the engine syncs by itself. The MCP tools that did that were retired on 2026-09-29; to keep a folder indexed today, see [the section below](#keeping-a-folder-of-markdown-indexed).
 
 The vault does **not** isolate identity. Entity identity is `(tenant_id, entity_id)` — the tenant is the isolation boundary, not the vault; two vaults in one tenant share the entity graph. If you need hard isolation between two worlds, that is two tenants.
+
+## Keeping a folder of markdown indexed
+
+No MCP tool syncs a directory anymore. The path depends on where the engine runs.
+
+**On-premise (Enterprise).** The engine's own CLI on the server (the `valorbrain` binary of the install, not `@valorbrain/cli`) registers the folder as a collection and re-scans it:
+
+```bash
+valorbrain collection add ~/notes --name notes
+valorbrain update --embed   # re-scan the configured collections and embed what changed
+```
+
+To keep it current without running `update` by hand, `valorbrain watch` is the file watcher, and `valorbrain install-service --enable` installs it as a systemd service.
+
+**Hosted.** The folder goes in as documents. `import_docs` ([ops toolset](/en/docs/mcp/tools#ops-toolset)) takes a JSON array of `{collection, path, title, body}` and upserts by `collection` + `path`, so running the same export again updates the files that changed instead of duplicating them. Pass `run_async: true` for a large batch and follow it with `operations`. For a single document, CLI `add`, MCP `memory_store` or `POST /api/v1/ingest` are enough.
+
+Source in the engine: `src/valorbrain.ts` (`collection add`, `update`, `watch`) and `src/mcp-tools.ts` (`import_docs`).
 
 ## Choosing
 
@@ -37,7 +54,7 @@ The vault does **not** isolate identity. Entity identity is `(tenant_id, entity_
 |---|---|
 | Group memories by topic/source for humans | Collections |
 | Scope search to imported docs | Collection filter (`collection` on `/search`, `/retrieve`) |
-| Keep a folder of markdowns in sync with the brain | A vault + `vault_sync` |
+| Keep a folder of markdowns in sync with the brain | A collection: `collection add` + `watch` on-prem, `import_docs` on the hosted service |
 | Isolate one company/customer completely | A separate tenant |
 
 Naming tips that age well: dates for baselines (`baseline-2026-05-26`), owner + purpose for living collections (`team-notes`), and never a name that implies a person is the only reader — tenant memory is shared by design, `visibility: private` is the per-user axis.

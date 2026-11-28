@@ -51,7 +51,7 @@ The write path mirrors this: raw documents in, entity extraction (GLiNER zero-sh
 
 Memory that never decays is a landfill. Three mechanisms keep it honest:
 
-- **Lifecycle policies** archive stale documents (pinned ones exempt), `lifecycle_sweep` runs them (dry-run by default).
+- **Lifecycle policies** archive stale documents (pinned ones exempt). They are opt-in per tenant: a nightly timer runs the sweep, a tenant admin can preview or run it with REST `POST /lifecycle/sweep` (dry-run by default), and MCP `lifecycle_status` shows where it stands.
 - **Curation** — `pin` (+0.3 permanent boost), `snooze` (hide N days) — is the manual lever, driven by the `memory_used` feedback loop.
 - **The usage ledger** records every operation by channel; `value_daily` pre-aggregates it. Ranking learns from declared usage, not from guesses.
 

@@ -162,7 +162,7 @@ Depois ligue a causalidade: `action: "relate"` com `caused` / `influenced` / `pr
 - **pin** — boost de +0.3, permanente. Use quando o usuário declara uma restrição persistente ou corrige uma interpretação errada pela última vez.
 - **snooze** — oculta por N dias (`until` como data ISO, padrão 30). Use quando o contexto do vault insiste em trazer à tona algo irrelevante *agora*.
 
-Ambos resolvem memórias por consulta de busca — sem docids. `memory_pin` / `memory_snooze` são os verbos mais antigos; `memory_curate` é o que você deve usar.
+Ambos resolvem memórias por consulta de busca — sem docids. `unpin` e `unsnooze`, na mesma ferramenta, desfazem cada um.
 
 ## Estado de trabalho entre sessões
 
@@ -180,9 +180,9 @@ Ambos resolvem memórias por consulta de busca — sem docids. `memory_pin` / `m
 
 ## Operações (jobs longos, com segurança)
 
-Reindex, builds de grafo e syncs de vault são operações longas com handles: `reindex` / `build_graphs` / `vault_sync` aceitam `run_async: true` e devolvem um id; `operation_status` (com long-poll via `wait_ms`), `operation_list`, `operation_cancel` os gerenciam. Um reindex escrito pela metade é pior que nenhum — prefira o cancel cooperativo a matar o processo.
+Reindex, builds de grafo e import/export em lote são operações longas com handles: `reindex` / `build_graphs` / `import_docs` / `export_docs` aceitam `run_async: true` e devolvem um id; o `operations` as gerencia (`status` com long-poll via `wait_ms`, `list`, `cancel`). Um reindex escrito pela metade é pior que nenhum — prefira o cancel cooperativo a matar o processo.
 
-Superfícies de saúde: `index_stats` (distribuição de conteúdo, staleness), `memory_health`, `usage_report`, `harness_coverage` (quem usa MCP mas nunca entrega sessões) (ops por canal/ferramenta/latência — o mesmo ledger que o REST `/reports/usage` lê), `list_vaults`.
+Superfícies de saúde: `index_stats` (distribuição de conteúdo, staleness), `memory_health`, `usage_report` (ops por canal/ferramenta/latência — o mesmo ledger que o REST `/reports/usage` lê), `harness_coverage` (quem usa MCP mas nunca entrega sessões).
 
 ## Quando algo está quebrado no próprio produto
 

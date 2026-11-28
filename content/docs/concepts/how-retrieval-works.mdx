@@ -51,7 +51,7 @@ O caminho de escrita espelha isso: documentos crus entram, a extração de entid
 
 Memória que nunca decai é um lixão. Três mecanismos a mantêm honesta:
 
-- **Políticas de lifecycle** arquivam documentos velhos (itens pinados ficam isentos); o `lifecycle_sweep` as executa (dry-run por padrão).
+- **Políticas de lifecycle** arquivam documentos velhos (itens pinados ficam isentos). Cada tenant liga a sua: um timer noturno roda a varredura, um admin do tenant pode prever ou rodar com o REST `POST /lifecycle/sweep` (dry-run por padrão), e o `lifecycle_status` do MCP mostra o estado.
 - **Curation** — `pin` (+0.3 de boost permanente), `snooze` (esconde por N dias) — é a alavanca manual, movida pelo loop de feedback do `memory_used`.
 - **O ledger de uso** registra cada operação por canal; o `value_daily` pré-agrega tudo. O ranking aprende do uso declarado, não de palpites.
 
