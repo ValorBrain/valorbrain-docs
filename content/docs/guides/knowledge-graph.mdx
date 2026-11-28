@@ -47,9 +47,11 @@ Devolve **por que** o fato vale — incluindo árvore de prova Datalog quando `p
 - `entity_id` canônico: `vault:tipo:slug`. O vault default é a string literal `default`.
 - O tipo vem da taxonomia (`src/entity-taxonomy.ts` no engine), casada com o `sh:in` da shape SHACL.
 
-## Cartões de entidade: `append_entity_card` / `list_entity_cards`
+## Cartões de entidade: `append_entity_card` / `entity_cards`
 
-Cartão = identidade estável com entradas `IDENTITY` / `ATTRIBUTE` / `RELATIONSHIP` / `INSTRUCTION`. Acréscente em vez de sobrescrever — o cartão é append-only por desenho.
+Cartão = identidade estável com entradas `IDENTITY` / `ATTRIBUTE` / `RELATIONSHIP` / `INSTRUCTION`. Acrescente em vez de sobrescrever — o cartão é append-only por desenho.
+
+O `entity_cards` lê os cartões (`action: "list"`, com filtro por `entity_type`, `name_contains` ou número de menções) e cuida dos apelidos: `alias_propose` sugere que dois nomes são a mesma coisa, `alias_merge` junta os dois no `canonical` e `alias_reject` registra que não são. Juntar é decisão do tenant, por isso `alias_merge` e `alias_reject` pedem escopo de escrita.
 
 ## Quarentena: `kg_quarantine`
 

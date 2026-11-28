@@ -47,9 +47,11 @@ Returns **why** the fact holds — including the Datalog proof tree when `pg_rip
 - Canonical `entity_id`: `vault:type:slug`. The default vault is the literal string `default`.
 - The type comes from the taxonomy (`src/entity-taxonomy.ts` in the engine), matched to the SHACL shape's `sh:in`.
 
-## Entity cards: `append_entity_card` / `list_entity_cards`
+## Entity cards: `append_entity_card` / `entity_cards`
 
 A card is a stable identity with `IDENTITY` / `ATTRIBUTE` / `RELATIONSHIP` / `INSTRUCTION` entries. Append instead of overwriting — the card is append-only by design.
+
+`entity_cards` reads them (`action: "list"`, filtered by `entity_type`, `name_contains` or mention count) and curates aliases: `alias_propose` suggests two names are the same thing, `alias_merge` merges them into the `canonical` one and `alias_reject` records that they are not. Merging is the tenant's call, so `alias_merge` and `alias_reject` need write scope.
 
 ## Quarantine: `kg_quarantine`
 

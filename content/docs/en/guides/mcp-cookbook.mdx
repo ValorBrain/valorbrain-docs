@@ -162,7 +162,7 @@ Then wire causality: `action: "relate"` with `caused` / `influenced` / `preceden
 - **pin** — +0.3 boost, permanent. Use when the user states a persistent constraint or corrects a misconception for the last time.
 - **snooze** — hide for N days (`until` as ISO date, default 30). Use when vault context keeps surfacing something irrelevant *right now*.
 
-Both resolve memories by search query — no docids needed. `memory_pin` / `memory_snooze` are the older verbs; `memory_curate` is the one to reach for.
+Both resolve memories by search query — no docids needed. `unpin` and `unsnooze` on the same tool undo them.
 
 ## Working state across sessions
 
@@ -180,9 +180,9 @@ Both resolve memories by search query — no docids needed. `memory_pin` / `memo
 
 ## Operations (long jobs, safely)
 
-Reindex, graph builds and vault syncs are long operations with handles: `reindex` / `build_graphs` / `vault_sync` accept `run_async: true` and return an id; `operation_status` (with `wait_ms` long-poll), `operation_list`, `operation_cancel` manage them. A half-written reindex is worse than none — prefer the cooperative cancel over killing.
+Reindex, graph builds and bulk import/export are long operations with handles: `reindex` / `build_graphs` / `import_docs` / `export_docs` accept `run_async: true` and return an id; `operations` manages them (`status` with a `wait_ms` long-poll, `list`, `cancel`). A half-written reindex is worse than none — prefer the cooperative cancel over killing.
 
-Health surfaces: `index_stats` (content distribution, staleness), `memory_health`, `usage_report` (ops by channel/tool/latency — the same ledger the REST `/reports/usage` reads), `list_vaults`.
+Health surfaces: `index_stats` (content distribution, staleness), `memory_health`, `usage_report` (ops by channel/tool/latency — the same ledger the REST `/reports/usage` reads), `harness_coverage` (agents that use MCP but never deliver sessions).
 
 ## When something is broken in the product itself
 
