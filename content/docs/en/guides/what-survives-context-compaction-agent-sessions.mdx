@@ -147,7 +147,7 @@ ValorBrain keeps this state in `task_state`, a ledger on the server. The agent w
   "settled_by": "run /compact in a real session with connect installed and read what the hook injects" }
 ```
 
-The server refuses a checkpoint that does not say what verified it ("A checkpoint without a record is not a checkpoint") and a question with no `settled_by` ("an open question with nothing that would settle it cannot be closed"). We sent both while writing this page and both came back as errors. The form asks for the two halves a summary drops. This is what `task_state` with `action: "read"` returned for the ledger we kept while writing this page (our entries are in Portuguese; translated, shortened and wrapped here):
+The server refuses a checkpoint that does not say what verified it ("A checkpoint without a record is not a checkpoint") and a question with no `settled_by` ("an open question with nothing that would settle it cannot be closed"). We sent both while writing this page and both came back as errors. A checkpoint whose verification states no reach is refused as well: without a `coverage` field, `verified_by` has to carry a status code, a measurement or a counted set ("verified without stated coverage is a mood, not a result"). The form asks for the two halves a summary drops. This is what `task_state` with `action: "read"` returned for the ledger we kept while writing this page (our entries are in Portuguese; translated, shortened and wrapped here):
 
 ```text
 # Task State Ledger
@@ -172,8 +172,8 @@ Reading it back is one call. `memory_prepare` returns the task state together wi
 
 **Not depending on the model to remember.** `@valorbrain/connect` installs two hooks that matter here. We read them in version 0.13.0, the one the public manifest served on November 28, 2026.
 
-- The session-start hook is installed with an empty matcher in Claude Code and Codex. Both harnesses document that an empty matcher matches every source, and `compact` is one of the sources, so the hook also runs after a compaction and sends `source` in its request. In Cursor the hook runs when a conversation is created, and Cursor documents no hook that adds context after a compaction.
-- The stop hook asks the agent for a short checkpoint every few turns: by default after at least 3 turns, or 2 turns adding up to 8 minutes of work, at least 10 minutes apart and at most 6 times per session. The text handed to the model asks for decisions as "what was chosen, why, what was rejected", for root causes, and for progress on long work through `task_state`. Turn it off with `--checkpoint off` or `VALORBRAIN_CHECKPOINT=off`.
+- The session-start hook is installed with an empty matcher in Claude Code and Codex. Both harnesses document that an empty matcher matches every source, and `compact` is one of the sources, so the hook also runs after a compaction and sends `source` in its request. The server answers `compact` the same way it answers a new session, and that answer includes the caller's own open `task_state` ledger. In Cursor the hook runs when a conversation is created, and Cursor documents no hook that adds context after a compaction.
+- The stop hook asks the agent for a short checkpoint every few turns: by default after at least 3 turns, or 2 turns adding up to 8 minutes of work, at least 10 minutes apart and at most 6 times per session. If the agent already wrote memory since the last checkpoint, the server skips the request and the count starts over. The text handed to the model asks for one call per durable item: a decision, root cause or lesson to `memory_store` or `record_lesson`, progress to `task_state`, work for someone else to `team_handoff`. Turn it off with `--checkpoint off` or `VALORBRAIN_CHECKPOINT=off`.
 
 What those hooks send is listed in [What leaves your machine](/en/docs/concepts/what-leaves-your-machine).
 
@@ -182,8 +182,8 @@ What those hooks send is listed in [What leaves your machine](/en/docs/concepts/
 - **It does not stop, delay or rewrite compaction.** The summary is the harness's. The hosted connect installs no `PreCompact` hook, so nothing is extracted at the moment of compaction. What exists afterwards is what was written before.
 - **It does not write the checkpoint for the agent.** The stop hook hands a request to the harness's own model, which decides what to record. If the model records nothing, nothing is saved, and after six checkpoints in a session the hook stops asking.
 - **It does not restore the conversation.** The ledger holds outcomes, questions and a next step. The exact wording of turn 12 stays in the harness's own transcript. Cursor is the one that documents handing the agent a reference to it after a summary.
-- **In Cursor there is no hook on each prompt and none after compaction.** There, the read after a summary depends on the rules file telling the agent to call `memory_prepare`.
-- **We did not run a compaction for this page.** Everything about harness behavior is what each vendor's documentation said on the date below. Whether the session-start answer after `compact` carries the ledger into the new context is the open question in our own ledger above, and the drill is how you check it on your setup.
+- **In Cursor, connect installs only the session-start and stop hooks, and Cursor documents no hook after compaction.** There, the read after a summary depends on the rules file telling the agent to call `memory_prepare`.
+- **We did not run a compaction for this page.** Everything about harness behavior is what each vendor's documentation said on the date below. The server half of the open question in our ledger above is settled in the code: the answer to a session start with `source: compact` carries one ledger, the one named after the harness session if it exists, else the credential's default ledger, which is where a `task_state` call without `session` writes. The recall has a 3-second budget, and a session start that misses it is answered with no context. Whether the harness puts that answer in front of the model after its summary is the vendor's half, and the drill is how you check it on your setup.
 
 ## Checklist
 
