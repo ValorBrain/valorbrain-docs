@@ -4,17 +4,18 @@ description: Per harness, what the @valorbrain/connect hooks send, where, with w
 ---
 
 This page describes the **automatic** traffic that `@valorbrain/connect`
-(version 0.9.0, hook protocol v2) installs in each harness: what the hooks send
-without the agent asking. The MCP tool calls the agent makes on its own
-(`memory_store`, `memory_retrieve`…) carry whatever the model decides to send
-and are not covered here.
+(version 0.13.0, hook protocol v2, contract v8) installs in each harness: what
+the hooks send without the agent asking. The MCP tool calls the agent makes on
+its own (`memory_store`, `memory_retrieve`…) carry whatever the model decides
+to send and are not covered here.
 
-Hooks installed by earlier versions move to 0.9.0 through self-heal (below),
-except **Codex**: self-heal leaves Codex hooks alone unless the contract
-changes, so a Codex install from before 0.9.0 keeps the 0.8.1 hooks until you
-run the installer again (and trust the hooks in `/hooks`). Until then a saved
-`--checkpoint off` does nothing on Codex; only `VALORBRAIN_CHECKPOINT=off` turns
-the checkpoint off there.
+Hooks installed by earlier versions move to the launcher, and through it to
+each version the engine pins, by self-heal (below), except **Codex**:
+self-heal never rewrites Codex hooks, so a Codex install keeps the hook command
+it was installed with until you run the installer again (and trust the hooks in
+`/hooks`). A Codex install from before 0.9.0 may still be running the 0.8.1
+hooks, which do not read a saved `--checkpoint off`; there only
+`VALORBRAIN_CHECKPOINT=off` turns the checkpoint off.
 
 Every number below comes from the source code. Where the code does not settle
 something, the page says **not determined in the code**.
@@ -38,21 +39,35 @@ OpenClaw is not installed by `@valorbrain/connect` and is out of scope here.
 ## The shared hook client
 
 Claude Code, Codex, Gemini CLI, Kiro, Cursor, Grok and OpenCode run the same
-client: `npx -y @valorbrain/connect@0.9.0 hook <event> --harness=<id>`. The version
-is pinned (never `latest`): the hook runs on every prompt, so only a reviewed
-version reaches your machine. It reads the JSON the harness passes on stdin and
-sends **only** the fields below.
+client. The installer writes hook commands that run a launcher:
+`node "~/.valorbrain/bin/connect/launcher.mjs" hook <event> --harness=<id>`
+(with the full path of your home directory). The launcher reads
+`~/.valorbrain/bin/connect/current.json` and runs `hook.mjs` from the version
+directory named there (0.13.0 today). That version is pinned (never `latest`):
+it is the one the engine's signed manifest names, and only self-heal changes it
+(below), so only a reviewed version reaches your machine. If the launcher cannot
+run it (directory missing, or writable by another user), it writes one line to
+stderr, answers the harness with nothing and exits 0. An install made with
+`VALORBRAIN_HOOK_CLIENT=npx` keeps an `npx` command instead, with the pin in it:
+`npx --no-update-notifier --loglevel=warn -y @valorbrain/connect@0.13.0 hook <event> --harness=<id>`.
+Either way, the client reads the JSON the harness passes on stdin and sends
+**only** the body fields and the headers below.
 
 ### Endpoint
 
 `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`, with
-`Authorization: Bearer <token>` and `content-type: application/json`.
+`Authorization: Bearer <token>`, `content-type: application/json` and the
+headers listed under "Headers".
 
-If the route answers 404 or 405 (engine without `hooks/cue`; the result is
-cached for 6 hours) or 403 (an old engine that treats the POST as a write), the
-client takes the legacy path: an MCP `memory_prepare` call on
+On session start and prompt, if the route answers 404 or 405 (engine without
+`hooks/cue`; the result is cached for 6 hours) or 403 (an old engine that treats
+the POST as a write; not cached, since on a current engine a 403 is a real
+refusal), the client takes the legacy path: an MCP `memory_prepare` call on
 `POST https://valorbrain-api.valor.digital/mcp` with `message` (the prompt cut
-to 8,000 characters, or `"session start"`) and `fast_mode: true`.
+to 8,000 characters, or `"session start"`) and `fast_mode: true`. On stop, a 404
+or 405 makes no second call: the client hands the harness its built-in
+checkpoint text (v1). A 403 on stop gets no checkpoint at all. Any other error
+goes to stderr and has no fallback.
 
 ### Body per event
 
@@ -67,6 +82,44 @@ the client hands that text to the harness's own model, which decides what to
 record through MCP. Whatever the model records leaves through that MCP call,
 not through the hook. The one exception is the transcript upload below, which
 exists only with opt-in.
+
+### Headers
+
+Every request the client sends to the engine (`hooks/cue`, the legacy `/mcp`
+call, the transcript upload and the runtime declaration) carries, besides the
+token:
+
+| Header | Value |
+|---|---|
+| `X-ValorBrain-Client` | `connect/0.13.0` |
+| `X-ValorBrain-Harness` | the harness id (`claude-code`, `codex`…) |
+| `X-ValorBrain-Install` | the `install_id` of this harness's entry in `~/.valorbrain/connect.json`: 32 random hex characters, not derived from the machine |
+| `X-ValorBrain-Client-State` | only when an update is stuck: `blocked-scope=<n>` (an update held because it would collect more than you agreed to; see self-heal) or `needs-reinstall` (Codex; see its section) |
+| `X-Source-Agent`, `X-Agent-Lane` | only when you set `VALORBRAIN_SOURCE_AGENT` / `VALORBRAIN_AGENT_LANE` in the harness's environment (up to 120 characters) |
+
+The hook requests (`hooks/cue`, the legacy call and the transcript upload, but
+not the runtime declaration) can also carry:
+
+| Header | Value |
+|---|---|
+| `X-Run-Kind` | `routine` or `pipeline`, only when the run is not a person's session (below). `VALORBRAIN_RUN_KIND` (`conversation`, `routine` or `pipeline`) wins when set. An interactive session sends no `X-Run-Kind` |
+| `X-Requested-By`, `X-Agent-Team` | only when you set `VALORBRAIN_REQUESTED_BY` (up to 120 characters) / `VALORBRAIN_AGENT_TEAM` |
+
+No hostname, path or other personal value goes into these headers, and none of
+them authenticates: tenant and user still come from the token. A value with an
+invisible character (control, zero-width, bidi) is dropped, never sent.
+
+On session start, prompt and stop, `X-Run-Kind: pipeline` goes out when the
+payload's `session_source` is `webhook`, and `X-Run-Kind: routine` when the
+payload or the hook's environment marks the run as unattended or scripted: a
+payload with `session_attended` 0, an `sdk…` or `mcp` entrypoint, `run_mode`
+`print` or `json`, `agent_context: cron` or a `session_source` of `oneshot`,
+`cron`, `batch`, `kanban` or `api`; Claude Code with
+`CLAUDE_CODE_SESSION_ATTENDED=0` (or, without that variable, an `sdk…` or `mcp`
+`CLAUDE_CODE_ENTRYPOINT`); a `codex exec`/SDK rollout; and the scripted runs
+the `ps` check below finds (`gemini -p` or CI, `kiro-cli --no-interactive`,
+`cursor-agent -p`). Only the verdict leaves, never what it was read from. The
+transcript upload sends `X-Run-Kind` only from `VALORBRAIN_RUN_KIND`.
 
 ### Transcript (opt-in: Claude Code and Grok with connect ≥ 0.10.1; Codex, Gemini CLI, Kiro, Cursor and OpenCode with connect ≥ 0.12.0)
 
@@ -84,7 +137,7 @@ switch on.
 | | |
 |---|---|
 | Harnesses | Claude Code, Grok CLI, Codex, Gemini CLI, Kiro, Cursor and OpenCode. A Stop uploads only through its own harness's hook file: Cursor running Claude Code's `settings.json`, or Grok running Cursor's `hooks.json`, does not upload with the other harness's credential. (The exception for extraction hooks wired by hand, on any harness, is right below) |
-| What leaves | the session's transcript file (where the hook finds it, per harness, is in the next table), its whole content as the harness writes it, up to **8 MiB**. Above that, for a JSONL file only the end of the file is sent, and each line dropped from the head becomes an empty line; a single-file JSON transcript (older Gemini CLI) above 8 MiB is not cut and **is not sent**. Along with it: `sessionId`, `hookEventName: "Stop"`, `workingDir` (the session's directory) and, only for Claude Code with `CLAUDE_CODE_SESSION_ATTENDED=1`, `sessionAttended: "1"`. OpenCode writes no transcript file: plugin v2 builds one on every `session.idle` at `~/.valorbrain/state/opencode/<session>.jsonl` (on your disk only, 0600) with what you typed, the assistant's text and the tool calls. Each tool's input (as JSON) and output are cut at **2,000 characters**, with a `…[truncated N chars]` marker: an edit or write carries the whole file in its input, and that content does not leave whole. Model reasoning, attached files and synthetic parts are left out. That file is what leaves, under the same rules. The plugin removes files in that directory that have been idle for more than **7 days** |
+| What leaves | the session's transcript file (where the hook finds it, per harness, is in the next table), its whole content as the harness writes it, up to **8 MiB**. Above that, for a JSONL file only the end of the file is sent, and each line dropped from the head becomes an empty line; a single-file JSON transcript (older Gemini CLI) above 8 MiB is not cut and **is not sent**. Along with it: `sessionId`, `hookEventName: "Stop"`, `workingDir` (the session's directory) and, only for Claude Code with `CLAUDE_CODE_SESSION_ATTENDED=1`, `sessionAttended: "1"`, plus the headers listed under "Headers". OpenCode writes no transcript file: plugin v2 builds one on every `session.idle` at `~/.valorbrain/state/opencode/<session>.jsonl` (on your disk only, 0600) with what you typed, the assistant's text and the tool calls. Each tool's input (as JSON) and output are cut at **2,000 characters**, with a `…[truncated N chars]` marker: an edit or write carries the whole file in its input, and that content does not leave whole. Model reasoning, attached files and synthetic parts are left out. That file is what leaves, under the same rules. The plugin removes files in that directory that have been idle for more than **7 days** |
 | Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/run`, two calls per upload: `episode-extractor`, then `decision-extractor` |
 | When | at Stop, after **3** Stops of the session; later ones only when the file grew and **10 min** passed since the last upload. At most **8** uploads per 10 min per harness. Only a person's main session uploads: the runs left out are listed below the table. Also never for a continuation Stop (`stop_hook_active`), a Grok turn that did not end with `end_turn`, or a Cursor or OpenCode turn that did not end as `completed`. A 401, 403 or 413 pauses the harness's uploads for 6 h; a 429, for 30 min |
 | How | a separate (detached) process uploads; the hook does not wait for it. Each request is cut at 180 s. Failures go to `~/.valorbrain/connect.log`, one line, never content |
@@ -128,11 +181,12 @@ Runs that never upload, even with the switch on:
 - **OpenCode:** subagent sessions (with a `parentID`) are never read.
 
 Gemini CLI, Kiro and Cursor say neither in the payload nor in the environment
-that a run is non-interactive. The hook runs one `ps` (Linux and macOS), walks
-the process tree up from its parent and reads the harness process's command
-line. None of this leaves the machine. Where there is no `ps` (Windows) or it
-fails, this check does not happen and the run counts as interactive: only the
-3-Stop floor applies.
+that a run is non-interactive. The hook runs at most one `ps` per run (Linux
+and macOS, cut at 2 s), walks the process tree up from its parent and reads the
+harness process's command line. The command lines never leave the machine;
+only the verdict does, as `X-Run-Kind: routine` on the `hooks/cue` calls (see
+"Headers"). Where there is no `ps` (Windows) or it fails, this check does not
+happen and the run counts as interactive: only the 3-Stop floor applies.
 
 Hand-wired legacy extraction hooks (`decision-extractor`, `episode-extractor`,
 `handoff-generator`, `feedback-loop`, `precompact-extract`) keep uploading the
@@ -179,28 +233,56 @@ the hook makes no network call and writes one line to stderr.
 
 ### Maintenance traffic (self-heal)
 
-Every hook run also attempts a self-heal, limited to once every **6 hours** per
-machine (tracked in `~/.valorbrain/connect-state.json`;
-`VALORBRAIN_HEAL_INTERVAL_MS` changes the interval) and to **2.5 s** of waiting
-on the hook path:
+A hook run with a token starts a self-heal when one is due: once every
+**6 hours** per machine (tracked in `~/.valorbrain/connect-state.json`;
+`VALORBRAIN_HEAL_INTERVAL_MS` changes the interval), or at once when a
+`hooks/cue` or `hooks/run` answer carries a `client_pin` naming a version other
+than the running one (once per pin per harness). Under the launcher, the heal is
+a separate (detached) process that the hook never waits for. On an `npx` install
+it runs inside the hook, with at most **2.5 s** of waiting; the first event of
+an `npx` hook that never tried the launcher heals at once, which is how an `npx`
+install moves to the launcher. The heal sends:
 
-- `GET https://valorbrain-api.valor.digital/setup/artifacts?agent=<id>&hooks=2`,
-  without a credential. The manifest is used only if it carries a valid
-  ed25519 signature from one of the keys built into connect (the active one or
-  the reserve; `X-ValorBrain-Manifest-*` headers; the public key in use is at
-  `/setup/manifest-keys`); without one nothing is written. If the contract
-  changed, it rewrites the harness's rules and hooks
-  locally (Codex is left out of automatic hook migration), **except** files you
-  edited by hand: those stay as they are and the warning goes to stderr and
-  `~/.valorbrain/connect.log`. Running the installer again shows the diff and
-  asks before overwriting.
+- `GET https://valorbrain-api.valor.digital/setup/artifacts?agent=<id>&hooks=2&client=launcher`
+  (without `&client=launcher` on an install made with
+  `VALORBRAIN_HOOK_CLIENT=npx`), with no credential. The manifest is used only
+  if it carries a valid ed25519 signature from one of the keys built into
+  connect (the active one or the reserve; `X-ValorBrain-Manifest-*` headers;
+  the public key in use is at `/setup/manifest-keys`); without one nothing is
+  written.
+- When the manifest pins a version not yet on disk: a `GET` of the tarball the
+  signed manifest names (today
+  `https://registry.npmjs.org/@valorbrain/connect/-/connect-<version>.tgz`),
+  also with no credential (https only, up to 10 MB, cut at 60 s). The tarball is
+  unpacked into `~/.valorbrain/bin/connect/<version>/` only if its sha512
+  matches the integrity in the signed manifest and its package name and version
+  are the expected ones; then `current.json` switches to it. Any failure leaves
+  the running version in place and writes one line to
+  `~/.valorbrain/connect.log`. On an `npx` install there is no download here:
+  the heal rewrites the command with the new pin, and `npx` fetches that
+  version from the npm registry the next time the hook runs.
 - `POST https://valorbrain-api.valor.digital/api/v1/runtimes/register` with the
-  token, within 2.5 s. It sends `runtime_key`
-  (`<harness>:<hostname>:<home path>`), `agent_platform`, `display_name`, `hostname`,
-  `plugin_version: "0.9.0"` and `capabilities` (harness, installed contract
-  version, `connector: "connect"`, `self_heal: true`, hook protocol).
+  token and the client headers (no `X-Run-Kind`), cut at 2.5 s. It sends
+  `runtime_key` (`<harness>:<hostname>:<home path>`), `agent_platform`,
+  `display_name` (`connect (<harness>)`), `hostname`, `plugin_version: "0.13.0"`
+  and `capabilities` (harness, installed contract version,
+  `connector: "connect"`, `self_heal: true`, hook protocol).
 
-The same declaration is sent once at the end of every install.
+If the manifest's `data_scope` is above the one you agreed to at install, the
+update is held: nothing is downloaded or rewritten, one line goes to
+`~/.valorbrain/connect.log`, the requests carry
+`X-ValorBrain-Client-State: blocked-scope=<n>` until you run the installer, and
+only the runtime declaration goes out. Otherwise, if the contract changed, the
+heal rewrites the harness's rules and hooks locally; without a contract change,
+only hook files whose entries changed and plugin files. Codex hooks are never
+rewritten (see the Codex section), and neither are files you edited by hand:
+those stay as they are and the warning goes to stderr and
+`~/.valorbrain/connect.log`. Running the installer again shows the diff and asks
+before overwriting. An install with `--mcp-only` never gets hooks back from a
+heal.
+
+The same declaration is sent once at the end of every install, for each
+harness.
 
 ### During install
 
@@ -209,10 +291,18 @@ Without `--token`, the installer opens the computer approval:
 `client: "connect"`, the list of harnesses, `device_label`
 (`<hostname> (<operating system>)`, up to 80 characters) and `install_id` (16 random
 hex characters kept in `~/.valorbrain/install-id`). It then polls
-`/api/v1/cli/device/token` until approval.
+`/api/v1/cli/device/token` until approval. That `install-id` is not the
+per-harness `install_id` of the `X-ValorBrain-Install` header.
+
+Install, `--status` and `--remove` fetch the same signed manifest as self-heal,
+with no credential. The install then places the launcher and the pinned version
+under `~/.valorbrain/bin/connect/`: copied from the running package when the
+pin is that version, otherwise downloaded and checked as in self-heal. If that
+fails, it writes the `npx` hooks instead.
 
 Source: `/www/valorbrain-cli/packages/connect/hook.mjs`,
 `/www/valorbrain-cli/packages/connect/index.mjs`,
+`/www/valorbrain-cli/packages/connect/launcher.mjs`,
 `/www/valorbrain-cli/packages/connect/login.mjs`,
 `/opt/valorbrain/src/hooks/cue.ts`, `/opt/valorbrain/src/server.ts`
 
@@ -227,7 +317,7 @@ Source: `/www/valorbrain-cli/packages/connect/hook.mjs`,
 | Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
 | Credential | `Bearer` with the `vbm_…` token from the `claude-code` entry in `~/.valorbrain/connect.json` (full order above) |
 | Cadence | 1 call per session start and per prompt; stop per the policy |
-| Turn off | hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness claude-code --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness claude-code --remove`; or delete the entries containing `@valorbrain/connect` in `~/.claude/settings.json`; checkpoint only: `npx -y @valorbrain/connect --harness claude-code --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
+| Turn off | hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness claude-code --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness claude-code --remove`; or delete the entries whose command runs `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on an `npx` install) in `~/.claude/settings.json`; checkpoint only: `npx -y @valorbrain/connect --harness claude-code --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
 
 SDK-driven Claude Code sessions (`CLAUDE_CODE_ENTRYPOINT` starting with `sdk`)
 never get a checkpoint and make no network call on stop. With the transcript
@@ -247,12 +337,19 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`claude-code` adapter),
 | Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
 | Credential | `codex` entry in `~/.valorbrain/connect.json` |
 | Cadence | same as Claude Code |
-| Turn off | hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness codex --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness codex --remove`; or delete the entries containing `@valorbrain/connect` in `~/.codex/hooks.json`; checkpoint only: `npx -y @valorbrain/connect --harness codex --checkpoint off` (0.9.0 hooks) or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
+| Turn off | hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness codex --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness codex --remove`; or delete the entries whose command runs `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on an `npx` install) in `~/.codex/hooks.json`; checkpoint only: `npx -y @valorbrain/connect --harness codex --checkpoint off` (hooks from 0.9.0 on) or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
 
-Codex asks you to review and trust changed hooks once, in `/hooks`. That is
-why self-heal does not migrate Codex hooks on its own: an install from before
-0.9.0 keeps the 0.8.1 hooks, which do not read a saved `--checkpoint off`, until
-you run the installer again.
+Codex asks you to review and trust changed hooks once, in `/hooks`, and keeps a
+command it was not told about off until then. That is why self-heal never
+rewrites Codex hooks (from connect 0.11.0 on, not even when the contract
+changes): a Codex install keeps the hook command it was installed with until
+you run the installer again. On the launcher this does not hold back updates:
+the command never changes, and self-heal moves the launcher to each version
+the engine pins. A Codex install whose hooks run `npx` stays on the version in
+its command; from 0.11.0 on, such a hook sends
+`X-ValorBrain-Client-State: needs-reinstall` and `--status` shows "needs
+reinstall". A Codex install from before 0.9.0 may still be running the 0.8.1
+hooks, which do not read a saved `--checkpoint off`.
 
 Source: `/opt/valorbrain/src/harness/adapters.ts` (`codexHooksArtifact`),
 `/opt/valorbrain/src/harness/hosted.ts`
@@ -346,17 +443,21 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`grok` adapter),
 |---|---|
 | Events | plugin: `chat.message` (every user message). With the transcript on, also `session.idle` (end of each turn) of the main session. No session start |
 | What leaves | the message text, cut to 8,000 characters in the plugin and again in the client, plus `session_id`. With the transcript on (opt-in, plugin v2 and connect ≥ 0.12.0), the stop also sends the main session's transcript (see "Transcript" above). Off, the plugin does not read the session |
-| Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` (the plugin runs connect's hook client: `hook context-surfacing --format=text --harness=opencode`). With the transcript on, the plugin also runs `hook stop --harness=opencode`, which uploads to `POST …/api/v1/hooks/run` |
+| Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` (the plugin runs connect's hook client through the launcher: `node "~/.valorbrain/bin/connect/launcher.mjs" hook context-surfacing --format=text --harness=opencode`, or the `npx` command on an `npx` install). With the transcript on, the plugin also runs `hook stop --harness=opencode`, which uploads to `POST …/api/v1/hooks/run` |
 | Credential | `opencode` entry in `~/.valorbrain/connect.json` |
 | Cadence | 1 call per message; the plugin kills the process after 9 s. With the transcript on, 1 stop per turn of the main session, and the upload follows the "Transcript" rules above |
 | Turn off | `VALORBRAIN_OPENCODE_DISABLE=true`; plugin only: `npx -y @valorbrain/connect --token <vbm_…> --harness opencode --mcp-only`; everything (MCP, rules, plugin, credential): `npx -y @valorbrain/connect --harness opencode --remove`; or delete `~/.config/opencode/plugins/valorbrain.ts`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
 
-Once per load, the plugin also fetches
-`GET https://valorbrain-api.valor.digital/setup/artifacts?agent=opencode` (or the
-base in `VALORBRAIN_URL`) without a credential, and sends
-`POST <origin of the MCP URL in opencode.json>/api/v1/runtimes/register` with
-the token from `opencode.json`, `hostname`, the home path and the contract
-version (2.5 s timeout). `VALORBRAIN_OPENCODE_DISABLE=true` turns this off too.
+The plugin fetches no manifest: on a hosted install, self-heal is the job of
+connect's hook client, which the plugin runs (see "Maintenance traffic"). Once
+per load it sends
+`POST <MCP URL in opencode.json, without /mcp>/api/v1/runtimes/register` with
+the token from `opencode.json` and no other headers: `runtime_key`
+(`opencode:<HOSTNAME>:<home path>`), `agent_platform: "opencode"`,
+`display_name: "OpenCode plugin"`, `hostname` (from `HOSTNAME`, when set),
+`plugin_version: "2"` and `capabilities` (harness, installed contract version,
+`self_heal: true`), cut at 2.5 s. `VALORBRAIN_OPENCODE_DISABLE=true` turns this
+off too.
 
 Source: `/opt/valorbrain/src/harness/adapters.ts` (`opencodePluginSource`)
 
@@ -370,8 +471,8 @@ on the engine.
 |---|---|
 | Events | session start (`session-bootstrap`); every turn of 5 or more characters (`context-surfacing`, on a background thread); compression (`precompact-extract`, then `postcompact-inject` on the next turn); session end (`decision-extractor`, `handoff-generator`, `feedback-loop` in parallel) |
 | What leaves | on turns: `hook`, `sessionId`, `hookEventName` and the full `prompt` (no client-side cut). The **session transcript** (`~/.hermes/valorbrain-transcripts/<session>.jsonl`, up to **8 MiB**, every user message and every assistant reply) **leaves only with opt-in**: without it the plugin does not even write the file, and the session-end and compression extraction does not run |
-| Endpoint | `POST <VALORBRAIN_ENGINE_URL>/api/v1/hooks/run`. Fallbacks: `GET /api/v1/memory/working-context?format=md` at start and `POST /api/v1/memory/prepare` (prompt, `recall_budget: 600`, `fast_mode: true`) per turn |
-| Credential | `Authorization: Bearer` with `VALORBRAIN_API_TOKEN`, which the installer writes under `env` in `~/.hermes/config.yaml` (the same `vbm_…` as MCP). Extra headers: `X-Source-Agent`, `X-Source-System` (default `hermes`) and, when set, `X-Tenant-ID` and `X-User-ID` |
+| Endpoint | `POST <VALORBRAIN_ENGINE_URL>/api/v1/hooks/run`. Fallbacks: `GET /api/v1/memory/working-context?format=md` at start and `POST /api/v1/memory/prepare` (`message` with the prompt, `recall_budget: 600`, `fast_mode: true`) per turn |
+| Credential | `Authorization: Bearer` with `VALORBRAIN_API_TOKEN`, which the installer writes under `env` in `~/.hermes/config.yaml` (the same `vbm_…` as MCP). Extra headers on every call: `X-Source-Agent` (`VALORBRAIN_SOURCE_AGENT`, else the Hermes profile name, else `hermes`), `X-Source-System` (default `hermes`) and, when known, `X-Run-Kind` (`routine` for a `cron` context or a oneshot/cron/batch/kanban/api session source, `pipeline` for a `webhook` source; `VALORBRAIN_RUN_KIND` wins), `X-Requested-By` and `X-Agent-Team`. On `hooks/run` and `runtimes/register` also `X-ValorBrain-Client: hermes-plugin/1.12.1`, `X-ValorBrain-Harness: hermes` and `X-ValorBrain-Install` (the random `install_id` of the `hermes` entry in `~/.valorbrain/connect.json`). In hosted mode (`VALORBRAIN_HOOKS_MODE=hosted`, which the installer writes) it sends no `X-Tenant-ID` or `X-User-ID`: the token decides tenant and user |
 | Cadence | timeouts: 30 s for lifecycle hooks, 90 s for `context-surfacing`, 5 s for REST calls |
 | Turn off | prompt: `npx -y @valorbrain/connect --harness hermes --prompt off` or `VALORBRAIN_SEND_PROMPT=off` in the `env` of `~/.hermes/config.yaml` (no per-turn recall). Transcript (opt-in): `--transcript on` or `VALORBRAIN_SEND_TRANSCRIPT=on`. Everything: `npx -y @valorbrain/connect --harness hermes --remove` (removes `mcp_servers.valorbrain`, `memory.provider`, the `env` keys and the plugin); or change `memory.provider` in `~/.hermes/config.yaml` |
 
@@ -383,6 +484,15 @@ Other plugin calls: `GET /foundations?limit=10` and `GET /health` at start;
 `POST /api/v1/runtimes/register` at start (with `hostname`);
 `POST /api/v1/runtimes/heartbeat` at most every 300 s; and
 `GET /setup/instructions` when the message asks to set up ValorBrain.
+
+The plugin updates itself through connect: in hosted mode, every 6 hours or
+when an answer names a new `client_pin`, and only with `node` or `bun` on the
+`PATH` and connect's launcher installed, it starts
+`launcher.mjs heal --harness=hermes` as a separate process. That heal works as
+described under "Maintenance traffic" (it runs even without a token, and
+without one it sends no runtime declaration) and rewrites the plugin files from
+the signed manifest (hand-edited files stay); Hermes loads the new version at
+its next start.
 
 Non-primary contexts (subagent, cron, flush) neither write the transcript nor
 run the session-end and compression extraction.
@@ -411,10 +521,23 @@ is no automatic traffic.
 | Cadence | 1 call per session start and per prompt, each cut at 4 s; checkpoint per the policy. Transcript (opt-in): the first upload and the session-end upload only after at least 3 user turns since the previous upload, so a short run never uploads; mid-session, later uploads at least 10 min apart and only with new conversation. 2 calls per upload. `omp -p` (print and json modes) never uploads. The upload runs in a separate `bun` process so OMP's exit never waits on it; the token reaches that process through its environment, never the disk; a 401, 403, 413 or 429 stops the upload |
 | Turn off | prompt: `npx -y @valorbrain/connect --harness omp --prompt off` or `VALORBRAIN_SEND_PROMPT=off`; checkpoint: `--checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (opt-in, off by default): `--transcript on` or `VALORBRAIN_SEND_TRANSCRIPT=on` turn it on, `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT=off` turn it off; the bridge only: `npx -y @valorbrain/connect --token <vbm_…> --harness omp --mcp-only`; everything: `npx -y @valorbrain/connect --harness omp --remove`; or delete `~/.omp/agent/hooks/pre/valorbrain.ts` |
 
+Every bridge request (cue and transcript upload) carries
+`X-ValorBrain-Client: omp-bridge/6`, `X-ValorBrain-Harness: omp` and
+`X-ValorBrain-Install` (the `install_id` of the `omp` entry in
+`~/.valorbrain/connect.json`, else a random one kept in
+`~/.omp/agent/valorbrain-bridge-state.json`), plus `X-Run-Kind` (`routine` for
+`omp -p` in print or json mode; `VALORBRAIN_RUN_KIND` wins), `X-Requested-By`
+and `X-Agent-Team` when known.
+
 Failures go to `~/.omp/agent/valorbrain-hooks.log` (0600), one line per failure
-or upload, never content or the token. The bridge does not run the connect
-client, so self-heal does not update it: a new version arrives when you run the
-installer again.
+or upload, never content or the token. The bridge does not run the connect hook
+client, but it updates through it: every 6 hours or when a cue answer names a
+new `client_pin`, if connect's launcher is installed, it starts
+`launcher.mjs heal --harness=omp` as a separate process. That heal works as
+described under "Maintenance traffic" and rewrites the bridge from the signed
+manifest (unless you edited it by hand); OMP loads it in the next session.
+Without the launcher, a new version arrives only when you run the installer
+again.
 
 Source: `/opt/valorbrain/src/harness/omp-bridge-hosted.ts`,
 `/opt/valorbrain/src/harness/adapters.ts` (`omp` adapter)
@@ -423,18 +546,21 @@ Source: `/opt/valorbrain/src/harness/omp-bridge-hosted.ts`,
 
 This applies to the shared hook client (every harness above except Hermes and
 OMP, which have their own clients). For the OMP bridge with the transcript off
-(the default) the same holds: nothing beyond the three `hooks/cue` bodies.
+(the default) the same holds: nothing beyond the three `hooks/cue` bodies and
+their headers.
 
 - **Transcript**: the hooks the installer wires (`session-start`, `prompt`,
   `stop`) do not read the transcript file unless the switch is on. Apart from
-  the three bodies above, the legacy fallback and self-heal, they send nothing.
+  the three bodies above with their headers, the legacy fallback and
+  self-heal, they send nothing.
   With `--transcript on`, Claude Code and Grok, and from connect 0.12.0 on
   Codex, Gemini CLI, Kiro, Cursor and OpenCode, send the transcript as
   described in "Transcript" above. To find the file and to decide whether a
   person runs the session, the hook reads only on the machine: the first line
   of the Codex rollout, the start of the Gemini file, `~/.kiro/sessions/` and
   `~/.cursor/projects/<workspace>/agent-transcripts/`, and the command line of
-  the processes above it (`ps`). Exception: while the switch is unset (the
+  the processes above it (`ps`), of which only the verdict leaves, as
+  `X-Run-Kind`. Exception: while the switch is unset (the
   default), a legacy extraction hook you wired by hand (`decision-extractor`,
   `episode-extractor`, `handoff-generator`, `feedback-loop`,
   `precompact-extract`), on any harness, still reads and sends the transcript;
@@ -479,7 +605,8 @@ Source: `/www/valorbrain-cli/packages/connect/hook.mjs`,
   `false`) in the harness's environment, which wins over the file both ways.
   On Gemini CLI the variable does not reach the hook on a GitHub runner (see
   the Gemini CLI section), and there only `--checkpoint off` works; on a Codex
-  install from before 0.9.0, only the variable, until you reinstall.
+  install still running the 0.8.1 hooks, only the variable, until you
+  reinstall.
 - The prompt only, per harness: `npx -y @valorbrain/connect --harness <id> --prompt off`
   (writes `send_prompt: false` in that harness's entry of
   `~/.valorbrain/connect.json`; `--prompt on` turns it back on). For the whole
@@ -492,16 +619,19 @@ Source: `/www/valorbrain-cli/packages/connect/hook.mjs`,
   with `npx -y @valorbrain/connect --harness <id> --transcript on`, or with
   `VALORBRAIN_SEND_TRANSCRIPT=on` in the harness's environment, which wins over
   the file both ways. `--transcript off` turns it off.
-- By hand: delete the entries whose command contains `@valorbrain/connect` in
-  the harness's file (table below). Deleting only `~/.valorbrain/connect.json`
+- By hand: delete the entries whose command runs
+  `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on
+  an `npx` install) in the harness's file (table below). Deleting only `~/.valorbrain/connect.json`
   is not enough if `~/.valorbrain/config.json` has an `api_key`, because the
   hook falls back to that key.
 
 ## How to verify
 
 - `npx -y @valorbrain/connect --status` shows, per harness, whether hooks are
-  wired, which protocol they use, which engine they talk to, and the mode
-  (`mcp-only` or `hooks`).
+  wired, which protocol they use and which client each hook file runs
+  (`launcher → <version>` or `npx <version>`), which engine they talk to, the
+  mode (`mcp-only` or `hooks`), and the launcher line: the version it runs, the
+  engine's pin, an update held by `data_scope`, and "needs reinstall".
 - `npx -y @valorbrain/connect --token <vbm_…> --dry-run` shows what would be
   written, without writing anything.
 - The files you can open:
