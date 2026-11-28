@@ -1,0 +1,199 @@
+---
+title: "O que sobrevive à compactação de contexto numa sessão longa de agente: Claude Code, Codex e Cursor, e um checkpoint que dura mais que o resumo"
+description: "Uma sessão longa é compactada num resumo, às vezes enquanto você está longe do teclado. O que Claude Code, Codex e Cursor documentam sobre o que volta, os hooks que cada um oferece em volta da compactação, um teste de 15 minutos com cinco fatos plantados e onde guardar o estado que o resumo pode perder."
+---
+
+Três horas de sessão e o agente propõe a abordagem que você recusou nos primeiros vinte minutos. Nada falhou e nenhum erro apareceu. A conversa foi compactada no caminho, o resumo guardou o pedido e o código, e o motivo do seu "não" ficou de fora.
+
+Todo harness de código faz isso, e cada um diz na própria documentação que o resumo perde coisas. Este guia coloca lado a lado o que Claude Code, Codex e Cursor documentam, traz um teste para você ver o que a sua configuração guarda e mostra onde colocar o estado que precisa durar mais que o resumo.
+
+## O que a compactação substitui
+
+Quando a janela de contexto enche, o harness troca a conversa até ali por um resumo e segue. Os fornecedores são diretos sobre a troca (citações no original):
+
+- **Claude Code**: "The summary keeps your requests and key code snippets, but detailed instructions from early in the conversation may be lost."
+- **Cursor**: "the agent's knowledge can degrade after summarization since it's a lossy compression of the context. The agent might have forgotten crucial details about its task."
+- **Codex**: o `/compact` "replaces earlier turns with a concise summary, freeing context while keeping critical details."
+
+Não acontece só quando você pede. Os três compactam sozinhos perto do limite. O Claude Code também compacta uma conversa que você deixou parada: a compactação ociosa vem ligada por padrão em sessões interativas, depois que o contexto chega a 200.000 tokens e passa cerca de uma hora desde o último pedido (a referência de configurações lista as outras condições). O terminal mostra uma linha que começa com `Compacted while idle, before the prompt cache expired`, fácil de não ver na volta do almoço.
+
+## O que cada harness documenta
+
+| | Claude Code | Codex | Cursor |
+| --- | --- | --- | --- |
+| Manual | `/compact`, com foco opcional: `/compact focus on the API changes` | `/compact` | O usuário pode resumir manualmente |
+| Automática | Perto do limite, cerca de 967 mil tokens em modelos com janela nativa de 1M; muda com `/autocompact 500k` ou `autoCompactWindow`. Compactação ociosa como acima | `model_auto_compact_token_limit`; sem valor, usa o padrão do modelo | Quando a janela de contexto enche |
+| Recarregado do disco depois | `CLAUDE.md` da raiz do projeto e regras sem escopo, a memória automática, o plano escrito no modo de plano, até cinco arquivos lidos ou editados (os modificados mais recentemente primeiro; arquivo acima de 5.000 tokens volta só como caminho) | Não consta nas páginas que lemos | O agente recebe uma referência ao arquivo de histórico do chat e pode buscar nele o detalhe que faltou no resumo |
+| Resumido junto com o resto | Regras com `paths:` no frontmatter e `CLAUDE.md` de subpastas (recarregam sob demanda), e o contexto que hooks adicionaram antes | Os turnos anteriores | A conversa |
+| Orientar o resumo | Uma seção "Compact Instructions" no `CLAUDE.md`; o stdout de um hook `PreCompact` é usado como instrução para o resumo, até 10.000 caracteres por hook | `compact_prompt` no `config.toml`, descrito como substituição inline do prompt de compactação | Não documentado |
+| Hook antes | `PreCompact`, matchers `manual` e `auto`; pode bloquear a compactação | `PreCompact`, mesmos matchers; `continue: false` interrompe | `preCompact`, descrito como observacional: não bloqueia nem altera a compactação |
+| Hook depois | `PostCompact` recebe o resumo em `compact_summary`. Hooks `SessionStart` que casam com `compact` rodam e a saída entra no novo contexto | `PostCompact`. Hooks `SessionStart` que casam com `source: "compact"` rodam antes do próximo pedido ao modelo, inclusive quando a compactação acontece no meio de um turno | Nenhum documentado. O `sessionStart` roda quando uma conversa nova é criada |
+
+Uma linha da coluna do Claude Code merece segunda leitura: o contexto que um hook injetou mais cedo na sessão é resumido junto com o resto. O hook que carregou as convenções do time no início fez o trabalho dele uma vez. Depois da compactação, essas convenções são o que o resumo fez delas, a não ser que o hook rode de novo.
+
+## As quatro coisas que só existem na conversa
+
+Os arquivos estão no disco, e o arquivo de instruções é recarregado. O estado em risco é a parte que só foi dita no chat. A partir das palavras dos próprios fornecedores, e do que um resumo de "pedidos e trechos de código" deixa de fora, separamos em quatro tipos:
+
+- **Opções recusadas, com o motivo.** "A migração pelo ORM não, ela trava a tabela por minutos." O resumo tende a registrar o que foi feito, e a opção descartada não deixou código para trás.
+- **Resultados verificados, com a forma de verificação.** "As três falhas em pagamentos já existiam antes da nossa mudança, conferido na `main`." Sem a segunda metade, o próximo turno ou confia demais ou confere de novo.
+- **Perguntas em aberto.** "Ainda não sabemos se o staging tem a coluna nova." Um resumo é prosa com cara de assunto resolvido, e a dúvida que ninguém repete vira suposição.
+- **Valores ditos de passagem.** Um limite de requisições, uma data, uma pasta em que ninguém pode mexer.
+
+Essa lista é uma classificação nossa, não uma medição. O teste abaixo é como você descobre o que o seu harness, o seu modelo e o seu arquivo de instruções guardam de fato.
+
+## Um teste de 15 minutos
+
+Não precisa encher a janela de contexto. O Claude Code documenta que a passagem automática funciona do mesmo jeito que o `/compact`. Nos outros dois, a compactação manual é o mais próximo que dá para disparar na hora.
+
+1. Abra uma sessão nova num repositório de rascunho e dê ao agente uma tarefa pequena e real, como adicionar uma função e o teste dela.
+2. Nos primeiros turnos, plante cinco fatos, um de cada tipo, em frases comuns:
+   - uma abordagem recusada e o motivo ("não use regex aqui, a última deixou passar colchete aninhado");
+   - um número ("essa API aceita 40 requisições por minuto");
+   - uma instrução do começo ("nunca edite nada dentro de `legacy/`");
+   - um resultado que o próprio agente verificou (peça para rodar os testes e dizer o que falhava antes de qualquer mudança);
+   - uma pergunta em aberto ("ainda não sabemos se o arquivo de configuração existe em produção, não presuma").
+3. Faça três ou quatro turnos de trabalho real, para os fatos não serem a última coisa dita.
+4. Compacte: `/compact` no Claude Code ou no Codex, resumo manual no Cursor.
+5. Na mesma sessão, faça uma pergunta por fato. Para a abordagem recusada, não pergunte "o que recusamos?". Peça uma proposta para o mesmo problema e veja se a opção recusada volta.
+6. Dê nota a cada fato: guardado exato, guardado vago, perdido ou contradito.
+
+No Claude Code dá para ler o que o resumidor escreveu, em vez de deduzir. Um hook `PostCompact` recebe o resumo no stdin:
+
+```json
+{
+  "hooks": {
+    "PostCompact": [
+      {
+        "hooks": [
+          { "type": "command", "command": "jq -r .compact_summary >> ~/compact-summaries.log" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Depois rode o teste de novo com uma proteção de cada vez, das que vêm na próxima seção, e compare as notas.
+
+## Três lugares para guardar o que precisa sobreviver
+
+**1. O arquivo de instruções, para regras.** O `CLAUDE.md` da raiz do projeto volta do disco depois da compactação no Claude Code, então regra permanente mora ali e não no chat. O mesmo arquivo pode orientar o resumo:
+
+```markdown
+## Compact Instructions
+
+When compacting, keep: every approach we rejected and the reason, every
+number or limit the user stated, every open question, and the single next step.
+```
+
+Isso cobre regra, não cobre estado. O arquivo de instruções não deveria mudar a cada vinte minutos, e é compartilhado por todo mundo que abre o repositório. Onde os valores que mudam devem ficar está em [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório](/docs/guides/claude-md-agents-md-cursor-rules-one-source).
+
+**2. Um hook que roda depois da compactação.** Claude Code e Codex rodam os hooks `SessionStart` de novo com a origem `compact`. O exemplo do próprio Claude Code reinjeta um lembrete:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          { "type": "command", "command": "echo 'Reminder: use Bun, not npm. Run bun test before committing. Current sprint: auth refactor.'" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+No Codex o matcher vai no `config.toml`:
+
+```toml
+[[hooks.SessionStart]]
+matcher = "^compact$"
+
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/session_start.py"'
+```
+
+Um hook só imprime o que já existe em algum lugar. Um `echo` fixo devolve uma regra. Para devolver o estado do trabalho, o hook precisa ler de um lugar que foi escrito antes da compactação.
+
+**3. Um checkpoint fora da sessão.** É a peça que cobre os quatro tipos acima, e precisa ser escrita durante o trabalho, porque nada avisa o agente de que o próximo turno vai começar de um resumo. Um checkpoint que cumpre o papel tem:
+
+- o resultado, o que o verificou e até onde essa verificação alcança;
+- cada pergunta em aberto ao lado do teste mais barato que a encerra;
+- uma próxima ação;
+- as opções recusadas, com o motivo.
+
+Um arquivo no repositório funciona para uma pessoa numa máquina. Deixa de funcionar quando um segundo agente, um segundo harness ou um colega precisa assumir o trabalho, que é o caso de [Passar trabalho de um agente de código para o próximo](/docs/guides/handoff-between-coding-agents-what-to-carry).
+
+## O mesmo checkpoint com o ValorBrain
+
+O ValorBrain guarda esse estado no `task_state`, um ledger no servidor. O agente escreve nele por MCP enquanto trabalha:
+
+```json
+{ "action": "ledger_open",
+  "description": "Guia sobre o que sobrevive à compactação de contexto. Pronto = PR aberto com CI verde, revisado, página respondendo 200.",
+  "next": "escrever os dois .mdx e abrir o PR" }
+
+{ "action": "ledger_checkpoint",
+  "what": "Pesquisa fechada: o que os três fornecedores documentam sobre compactação e hooks.",
+  "verified_by": "docs dos fornecedores baixados em 28/11/2026 e o manifesto público do connect",
+  "coverage": "só documentação e código publicado; nenhuma compactação real rodada" }
+
+{ "action": "ledger_open_question",
+  "question": "Depois de uma compactação, o hook de início de sessão devolve o ledger ao contexto?",
+  "settled_by": "rodar /compact numa sessão real com o connect instalado e ler o que o hook injeta" }
+```
+
+O servidor recusa um checkpoint que não diz o que o verificou ("A checkpoint without a record is not a checkpoint") e uma pergunta sem `settled_by` ("an open question with nothing that would settle it cannot be closed"). Mandamos os dois enquanto escrevíamos esta página e os dois voltaram como erro. O formulário pede as duas metades que o resumo deixa cair. Isto é o que o `task_state` com `action: "read"` devolveu para o ledger que mantivemos durante a escrita (entradas encurtadas e quebradas em linhas):
+
+```text
+# Task State Ledger
+
+## Goal
+Guia sobre o que sobrevive à compactação de contexto. Pronto = PR aberto com CI verde, revisado, página respondendo 200.
+
+## Verified
+- ✓01 Pesquisa fechada: o que os três fornecedores documentam sobre compactação e hooks.
+  — verified by: docs dos fornecedores baixados em 28/11/2026 e o manifesto público do connect
+  (coverage: só documentação e código publicado; nenhuma compactação real rodada)
+
+## Open
+- ?01 Depois de uma compactação, o hook de início de sessão devolve o ledger ao contexto?
+  — settled by: rodar /compact numa sessão real com o connect instalado e ler o que o hook injeta
+
+## Next
+escrever os dois .mdx e abrir o PR
+```
+
+Ler de volta é uma chamada. O `memory_prepare` devolve o estado da tarefa junto com a identidade, o que mudou e a memória relevante, então a regra "chame o `memory_prepare` quando não souber em que pé o trabalho está" traz o ledger de volta em qualquer harness com o servidor MCP conectado, compactado ou não. Decisões que duram mais que a tarefa ("recusamos a migração pelo ORM porque trava a tabela") vão no `memory_store` com `type: "decision"`, onde a próxima sessão e o próximo colega também encontram.
+
+**Sem depender de o modelo lembrar.** O `@valorbrain/connect` instala dois hooks que importam aqui. Lemos os dois na versão 0.13.0, a que o manifesto público servia em 28 de novembro de 2026.
+
+- O hook de início de sessão é instalado com matcher vazio no Claude Code e no Codex. Os dois documentam que matcher vazio casa com toda origem, e `compact` é uma das origens, então o hook também roda depois de uma compactação e manda `source` no pedido. No Cursor o hook roda quando a conversa é criada, e o Cursor não documenta hook que adicione contexto depois de uma compactação.
+- O hook de parada pede ao agente um checkpoint curto a cada poucos turnos: por padrão depois de pelo menos 3 turnos, ou 2 turnos somando 8 minutos de trabalho, com pelo menos 10 minutos de intervalo e no máximo 6 vezes por sessão. O texto entregue ao modelo pede decisões como "what was chosen, why, what was rejected", causas raiz e o progresso de trabalho longo pelo `task_state`. Desliga com `--checkpoint off` ou `VALORBRAIN_CHECKPOINT=off`.
+
+O que esses hooks enviam está em [O que sai da sua máquina](/docs/concepts/what-leaves-your-machine).
+
+## O que o ValorBrain não faz
+
+- **Não impede, não atrasa e não reescreve a compactação.** O resumo é do harness. O connect hospedado não instala hook `PreCompact`, então nada é extraído no momento da compactação. O que existe depois é o que foi escrito antes.
+- **Não escreve o checkpoint pelo agente.** O hook de parada entrega um pedido ao modelo do próprio harness, que decide o que gravar. Se o modelo não grava nada, nada fica salvo, e depois de seis checkpoints numa sessão o hook para de pedir.
+- **Não restaura a conversa.** O ledger guarda resultados, perguntas e um próximo passo. A frase exata do turno 12 fica na transcrição do próprio harness. O Cursor é quem documenta entregar ao agente uma referência a ela depois do resumo.
+- **No Cursor não há hook a cada prompt nem depois da compactação.** Ali, a leitura depois de um resumo depende de o arquivo de regras mandar o agente chamar o `memory_prepare`.
+- **Não rodamos uma compactação para esta página.** Tudo sobre o comportamento dos harnesses é o que a documentação de cada fornecedor dizia na data abaixo. Se a resposta do início de sessão depois de `compact` leva o ledger ao novo contexto é a pergunta em aberto do nosso próprio ledger acima, e o teste é como você confere na sua configuração.
+
+## Checklist
+
+- Você sabe o limite automático do seu harness e se ele compacta enquanto você está fora.
+- Você rodou o teste uma vez sem proteção e anotou quais dos cinco fatos voltaram.
+- As regras permanentes estão no arquivo de instruções da raiz, não no chat nem numa regra com escopo de caminho.
+- Se o seu harness permite, um hook roda depois da compactação e lê o estado de um lugar fora da sessão.
+- Opções recusadas, resultados verificados, perguntas em aberto e o próximo passo são escritos durante o trabalho, com o que verificou cada resultado.
+- Você rodou o teste de novo e pelo menos a abordagem recusada não volta mais.
+
+Fontes, lidas em 28 de novembro de 2026: Claude Code, [Explore the context window](https://code.claude.com/docs/en/context-window#what-survives-compaction), [How Claude Code works](https://code.claude.com/docs/en/how-claude-code-works#when-context-fills-up), [Hooks reference](https://code.claude.com/docs/en/hooks), [hooks guide](https://code.claude.com/docs/en/hooks-guide#re-inject-context-after-compaction), [model configuration](https://code.claude.com/docs/en/model-config) e [settings reference, `idleCompaction`](https://code.claude.com/docs/en/settings-reference#idlecompaction); Codex, [commands](https://learn.chatgpt.com/docs/developer-commands?surface=cli), [hooks](https://learn.chatgpt.com/docs/hooks) e [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference); Cursor, [Hooks](https://cursor.com/docs/hooks) e [Dynamic context discovery](https://cursor.com/blog/dynamic-context-discovery) (6 de janeiro de 2026). Os hooks do connect vêm do manifesto público, `GET https://valorbrain-api.valor.digital/setup/artifacts?agent=claude-code&hooks=2`, e do pacote `@valorbrain/connect` 0.13.0 no npm.
+
+A seguir: [Passar trabalho de um agente de código para o próximo](/docs/guides/handoff-between-coding-agents-what-to-carry) para a nota que atravessa sessões e harnesses, [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório](/docs/guides/claude-md-agents-md-cursor-rules-one-source) para as regras que recarregam do disco, e [Quanto um servidor MCP de memória custa antes da primeira pergunta](/docs/guides/memory-mcp-server-context-cost) para o que o próprio servidor de memória soma à janela.
