@@ -7,6 +7,10 @@ Three hours into a session, the agent proposes the approach you turned down in t
 
 Every coding harness does this, and each one says in its own documentation that the summary loses things. This guide puts side by side what Claude Code, Codex and Cursor document, gives you a drill to see what your own setup keeps, and shows where to put the state that has to outlive the summary.
 
+<a href="/guides/what-survives-context-compaction-agent-sessions-en.png">
+  <img src="/guides/what-survives-context-compaction-agent-sessions-en.png" alt="Card: Three hours in, the agent brings back the approach you turned down early on. Left, the first 20 minutes, what was said in the chat: the request, the code, and you saying “Not the ORM migration, it locks the table for minutes.”, a rejected option with the reason, only said in the chat. A dashed line marks the compaction on the way. Right, three hours in, what the summary kept: the request, kept; the code, kept; your “no” and the reason, left out. And the agent proposes the ORM migration, with no error printed. Below: write it outside the session: rejected options, verified results, open questions, values said in passing." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## What compaction replaces
 
 When the context window fills, the harness replaces the conversation so far with a summary and carries on. The vendors are direct about the trade:
