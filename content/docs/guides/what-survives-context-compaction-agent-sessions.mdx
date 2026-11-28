@@ -7,6 +7,10 @@ Três horas de sessão e o agente propõe a abordagem que você recusou nos prim
 
 Todo harness de código faz isso, e cada um diz na própria documentação que o resumo perde coisas. Este guia coloca lado a lado o que Claude Code, Codex e Cursor documentam, traz um teste para você ver o que a sua configuração guarda e mostra onde colocar o estado que precisa durar mais que o resumo.
 
+<a href="/guides/what-survives-context-compaction-agent-sessions-pt.png">
+  <img src="/guides/what-survives-context-compaction-agent-sessions-pt.png" alt="Card: Três horas de sessão e o agente volta a propor o que você recusou no começo. À esquerda, os primeiros 20 minutos, o que foi dito na conversa: o pedido, o código e você dizendo “A migração pelo ORM não, ela trava a tabela por minutos.”, uma opção recusada com o motivo, que só foi dita no chat. Uma linha tracejada marca a compactação no caminho. À direita, três horas depois, o que o resumo guardou: o pedido, guardado; o código, guardado; o “não” e o motivo ficaram de fora. E o agente propõe a migração pelo ORM, sem nenhum erro aparecer. Embaixo: escreva fora da sessão as opções recusadas, os resultados verificados, as perguntas em aberto e os valores ditos de passagem." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que a compactação substitui
 
 Quando a janela de contexto enche, o harness troca a conversa até ali por um resumo e segue. Os fornecedores são diretos sobre a troca (citações no original):
