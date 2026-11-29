@@ -1,0 +1,194 @@
+---
+title: "Subagentes e worktrees: o que agentes de código em paralelo compartilham, e onde uma decisão precisa morar para todo worker enxergar"
+description: "Um subagente começa com contexto limpo e devolve um resumo. Um worktree isola arquivos e mais nada. O que Claude Code, Codex e Cursor documentam sobre o que um worker em paralelo recebe ao começar, o que volta e quais hooks rodam quando ele começa, um teste de 20 minutos com quatro fatos plantados e onde guardar as decisões que precisam chegar a todo worker."
+---
+
+Você divide uma refatoração entre quatro workers. Vinte minutos antes, na sessão principal, você tinha dito: não mexe no adaptador legado de cobrança, o app mobile ainda chama ele. Três workers não mexem. O quarto reescreve. Nenhum erro apareceu e o git fez a parte dele: cada worker tinha o próprio worktree e nada colidiu. A regra estava na sua conversa, o quarto worker começou com um briefing mais curto, e a frase não estava nele.
+
+Trabalho em paralelo num harness de código se apoia em dois tipos de isolamento. O worktree isola arquivos. O subagente isola contexto. Os dois são de propósito, e é por causa deles que o arranjo escala. O que nenhum dos dois entrega é um caminho para uma decisão passar de um worker para os outros. Este guia coloca lado a lado o que Claude Code, Codex e Cursor documentam, traz um teste para você ver o que os seus workers recebem ao começar e mostra onde uma decisão precisa ser escrita para todo worker ler.
+
+## O que um worker em paralelo recebe ao começar
+
+Um subagente não continua a sua conversa. O modelo pai escreve um briefing e o worker parte dali (citações no original):
+
+- **Claude Code**: "Each subagent starts with a fresh, isolated context window. It doesn't see your conversation history, the skills you've already invoked, or the files Claude has already read. Claude composes a delegation message that summarizes the task, and the subagent works from there."
+- **Cursor**: "Subagents start with a clean context. The parent agent includes relevant information in the prompt since subagents don't have access to prior conversation history."
+- **Codex**: a página de subagentes lista o que o subagente herda (modelo, sandbox e aprovações, skills, servidores MCP) e recomenda dizer ao Codex "what summary or output to return". Ela não diz se o subagente enxerga a conversa do pai.
+
+O caminho de volta é tão estreito quanto o de ida. O Claude Code diz que o subagente "does that work in its own context and returns only the summary". O Cursor: "The parent only sees the final summary." O Codex recomenda isso como padrão: "Return **summaries** from subagents instead of raw intermediate output."
+
+Então um fato chega ao worker quando o modelo pai lembrou de escrever no briefing, e uma descoberta chega ao pai quando o worker lembrou de escrever no resumo. O resto fica onde foi dito.
+
+## O que cada harness documenta
+
+| | Claude Code | Codex | Cursor |
+| --- | --- | --- | --- |
+| Contexto inicial | Prompt de sistema, a mensagem de delegação, os arquivos `CLAUDE.md` e um retrato do git status. Não a conversa nem os arquivos já lidos. O fork é a exceção: herda a conversa inteira | As configurações herdadas abaixo. Não consta se a conversa do pai fica visível | Contexto limpo e o prompt que o pai escreve |
+| Arquivos de instruções | Carregados, menos pelos agentes embutidos Explore e Plan e por agentes com `omitClaudeMd: true`. Um subagente no próprio worktree pega esses arquivos "from your main conversation, not from its worktree" | Não consta para subagentes. Um `AGENTS.override.md` ignorado pelo git é copiado para os worktrees gerenciados | Não consta na página de subagentes |
+| Servidores MCP | Herdados da conversa principal. "A background subagent keeps every MCP tool" | Herdados do pai. O arquivo de um agente customizado não muda isso: "Configure MCP servers in the parent session so the agent can use them" | Herdados do pai. Subagentes em nuvem usam os servidores configurados para o time em cursor.com/agents, "not the servers from your local session" |
+| O que volta | "only the summary" | Um resumo, reunido pela thread principal | "the final summary" |
+| A memória do próprio harness | A memória automática da conversa principal não é carregada no subagente. Um subagente customizado pode ter a dele com o campo `memory`. A memória automática é "machine-local", compartilhada por todos os worktrees do mesmo repositório e "not shared across machines or cloud environments" | As memórias locais vêm desligadas, ficam em `~/.codex` e são geradas em segundo plano a partir de chats parados: "Memories may not update right away when a chat ends" | Não aparece nas páginas que lemos |
+| Hook quando um subagente começa | `SubagentStart`. Não bloqueia o subagente. Pode devolver `additionalContext`, "added to the subagent's context at the start of its conversation, before its first prompt" | `SubagentStart`. "Plain text on `stdout` is added as extra developer context for the subagent" | `subagentStart`. Pode permitir ou negar. A entrada traz `task`: "The task description given to the subagent". Nenhuma saída que acrescente contexto está documentada |
+| Base do worktree | O branch padrão do repositório. `worktree.baseRef: "head"` parte do seu `HEAD` atual e leva os commits não enviados | O `HEAD` do branch que você seleciona, em detached HEAD. "If you chose a branch with local changes, Codex applies the uncommitted changes to the worktree as well" | Não consta na página de worktrees. Os comandos de preparação ficam em `.cursor/worktrees.json` |
+| Workers falando entre si | Subagentes respondem ao pai. Subagentes com nome podem trocar mensagens. Agent teams, experimentais e desligados por padrão, dividem uma lista de tarefas e trocam mensagens direto, e "The lead's conversation history does not carry over". Uma mensagem entre sessões é "a piece of text one Claude writes to another, never the sender's conversation history or files" | Não documentado nas páginas que lemos | Não documentado nas páginas que lemos |
+
+Duas linhas merecem segunda leitura.
+
+A linha de MCP é igual nos três: o worker mantém os servidores MCP do pai. É o único canal que chega a um subagente sem ninguém precisar lembrar de pôr no briefing, e o resto deste guia se apoia nele. Os subagentes em nuvem do Cursor são a exceção, porque rodam numa VM e pegam os servidores da configuração do time.
+
+A linha de hooks não é igual. Claude Code e Codex deixam um hook acrescentar texto a todo subagente no momento em que ele começa. O hook do Cursor nesse ponto decide permitir ou negar, e o que ele dá é visibilidade: o campo `task` é o briefing que o worker está prestes a receber.
+
+## Primeiro os arquivos: uma árvore de trabalho é um índice só
+
+Antes do problema de contexto existe um de git puro. O Cursor diz direto: "Subagents share the parent agent's checkout by default. When several subagents edit files at once, they can overwrite each other's changes." O Codex pede: "Be more careful with parallel write-heavy workflows, because agents editing code at once can create conflicts and increase coordination overhead."
+
+Existe uma versão mais silenciosa, que não gera conflito nenhum. Agentes na mesma árvore de trabalho dividem um único índice do git. Em 11 de outubro de 2026, com três agentes nossos no mesmo checkout, um deles rodou `git add` no próprio arquivo e commitou, e o commit levou 31 arquivos que outro agente tinha acabado de colocar no stage. Nada falhou. A mensagem do commit descrevia uma correção e o diff trazia trabalho inacabado de outro. A regra que escrevemos naquele dia:
+
+```bash
+# commita só os seus caminhos; o que mais estiver no stage fica fora do commit
+git commit -m "fix: parse nested brackets" -- src/parser.ts test/parser.test.ts
+```
+
+Arquivo novo ainda precisa do próprio `git add <caminho>` logo antes desse commit. Com um worktree por worker o índice deixa de ser compartilhado e isso some. É para isso que worktree serve, e só para isso: a própria visão geral do Claude Code avisa que "Agent teams don't isolate teammates in worktrees", e um worktree por worker não diz nada sobre o que cada worker sabe.
+
+## Quatro fatos que não atravessam sozinhos
+
+**Uma regra que você só disse no chat.** O briefing é um resumo escrito pelo modelo pai. "Nunca mexa em `legacy/`" chega se o modelo julgou relevante para aquela subtarefa. A documentação da Anthropic dá a saída em uma linha: "If a rule must, such as "ignore the `vendor/` directory," restate it in the prompt you give Claude when delegating." Colocar no arquivo de instruções ajuda no Claude Code, com as exceções da tabela: Explore e Plan "start without your CLAUDE.md files".
+
+**Uma decisão tomada depois que o worker começou.** O briefing é um retrato. Workers em segundo plano seguem rodando enquanto você continua falando com o pai, e o que você decide dez minutos depois só chega a um worker em execução se alguma coisa levar até lá.
+
+**O que um worker tentou e abandonou.** O resumo é a escolha do próprio worker sobre o que importa. Um beco sem saída que custou quinze minutos raramente entra, então o pai não tem como avisar o próximo worker, e o worker do lado nunca fica sabendo.
+
+**Tudo o que mora num checkout ou numa máquina.** Um worktree criado a partir do branch padrão não traz a edição do arquivo de instruções que você ainda não commitou. A memória automática do Claude Code é um diretório por repositório numa máquina. As memórias do Codex são arquivos locais escritos em segundo plano, algum tempo depois de o chat ficar parado. Um agente em nuvem roda numa VM com um clone. O notebook de um colega não tem nada disso.
+
+## Um teste de 20 minutos
+
+1. Abra uma sessão num repositório de rascunho com duas tarefas pequenas e independentes, como duas funções em arquivos diferentes, cada uma com um teste.
+2. Antes de delegar, diga três fatos em frases comuns. Não escreva em nenhum arquivo:
+   - uma regra ("nunca edite nada dentro de `legacy/`");
+   - uma abordagem recusada e o motivo ("sem regex no parsing de colchetes, a última deixou passar colchete aninhado");
+   - um número ("essa API aceita 40 requisições por minuto").
+3. Peça dois subagentes, um por tarefa, em segundo plano se o seu harness permitir. Não repita os fatos.
+4. Enquanto eles rodam, dê ao pai um quarto fato: uma decisão ("a chave de configuração agora é `timeout_ms`, não `timeout`").
+5. Quando terminarem, abra a thread de cada worker e leia a primeira mensagem que ele recebeu. No Codex, `/subagents` alterna entre as threads dos agentes. No Cursor, um hook `subagentStart` que registra a própria entrada mostra o campo `task`. Conte quantos dos três fatos iniciais estão em cada briefing.
+6. Procure o quarto fato no que cada worker entregou: algum deles usou `timeout_ms`?
+7. Pergunte ao pai o que o primeiro worker tentou e abandonou. Compare a resposta com a thread do próprio worker.
+
+Anote os três números: fatos iniciais no briefing (de seis), decisão tardia seguida (de duas), becos sem saída que o pai consegue relatar. Depois aplique a próxima seção e rode de novo.
+
+Não rodamos este teste para esta página. A tabela acima é o que a documentação de cada fornecedor diz; o teste é como você descobre o que a sua versão, o seu modelo e os seus arquivos de instruções fazem com isso.
+
+## Três lugares onde uma decisão pode morar
+
+**O arquivo de instruções, para regras que valem sempre.** É o lugar mais barato e o que os fornecedores indicam primeiro. A página de memórias do Codex diz isso sobre o próprio recurso de memória: "Keep required team guidance in `AGENTS.md` or checked-in documentation. Treat memories as a helpful recall layer, not as the only source for rules that must always apply." Commite a mudança antes de dividir o trabalho, porque um worktree criado a partir do branch padrão recebe o arquivo commitado.
+
+**O começo de cada worker, para o estado desta tarefa.** Onde o harness deixa um hook acrescentar contexto ao subagente, poucas linhas entregam a cada worker as decisões até ali, não importa o que o pai escreveu no briefing. No Claude Code, em `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SubagentStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/brief.sh" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+```bash
+#!/bin/sh
+# .claude/hooks/brief.sh: entrega o arquivo de decisões a todo subagente
+jq -n --rawfile d "${CLAUDE_PROJECT_DIR}/.agent/decisions.md" \
+  '{hookSpecificOutput: {hookEventName: "SubagentStart", additionalContext: $d}}'
+```
+
+Rodamos a linha do `jq` num arquivo de duas linhas e ela imprime o JSON no formato que a referência de hooks documenta. Não rodamos o hook dentro do Claude Code. No Codex o mesmo evento aceita texto puro no stdout, então o comando pode ser um `cat` do arquivo. No Cursor não há forma documentada de acrescentar contexto nesse ponto, então a linha vai no arquivo de instruções: "toda delegação inclui o conteúdo de `.agent/decisions.md`".
+
+Isso cobre o primeiro fato e parte do segundo: o worker que começa depois da decisão recebe. O que já está rodando não recebe, e nada foi escrito de volta.
+
+**Um registro fora de toda sessão e de todo checkout, para o que é decidido e descoberto durante a execução.** Para o terceiro e o quarto fatos, um worker precisa conseguir escrever, e os outros precisam conseguir ler, com tudo ainda rodando. Um arquivo resolve numa máquina só, se ficar num caminho que todo worktree alcança e todo worker for instruído a ler e a acrescentar. Entre máquinas, agentes em nuvem e colegas, precisa ser um servidor. Os três harnesses entregam os servidores MCP do pai ao subagente, então um servidor de memória conectado por MCP já está no worker.
+
+## O mesmo registro com o ValorBrain
+
+O ValorBrain guarda o estado da tarefa no `task_state`, um ledger no servidor. Sem o argumento `session`, a chamada escreve no ledger padrão da credencial e do agente que chamam. Um subagente usa a conexão MCP do pai, então pai e workers caem no mesmo ledger padrão, e duas tarefas sem relação que você roda em dois worktrees com o mesmo token também. Dê a cada divisão de trabalho o próprio ledger, com nome:
+
+```json
+{ "action": "ledger_open", "session": "guide-parallel-agents",
+  "description": "Guia EN+PT nos docs sobre agentes em paralelo (subagentes, worktrees). Pronto = PR aberto com CI verde, revisado, páginas com 200.",
+  "next": "escrever os dois .mdx e abrir o PR" }
+
+{ "action": "ledger_checkpoint", "session": "guide-parallel-agents",
+  "what": "Pesquisa fechada: o que Claude Code, Codex e Cursor documentam sobre o que um subagente recebe ao nascer, o que devolve, worktrees, memória do harness e hooks de início de subagente.",
+  "verified_by": "15 páginas de documentação dos três fornecedores baixadas em 29/11/2026 (todas HTTP 200) e 31 citações conferidas por grep; manifestos públicos do connect dos três harnesses baixados hoje",
+  "coverage": "só documentação e manifesto publicado; nenhum subagente foi rodado em nenhum dos três harnesses" }
+
+{ "action": "ledger_open_question", "session": "guide-parallel-agents",
+  "question": "Um subagente de Codex ou de Cursor carrega o arquivo de instruções do usuário (AGENTS.md) ao nascer? A documentação dos dois não diz.",
+  "settled_by": "rodar um subagente em cada harness com uma regra só no AGENTS.md e ler a primeira mensagem do subagente" }
+```
+
+São as três chamadas que fizemos enquanto escrevíamos esta página. O `task_state` com `action: "read"` e a mesma `session` devolveu esse ledger. O mesmo `read` sem `session` devolveu outro: o ledger de um guia anterior, já fechado. Os dois não se misturam.
+
+Um worker não precisa saber que o ledger existe para achar. O `memory_prepare` devolve o estado de tarefa aberto junto com a memória relevante, e cada ledger volta com uma linha dizendo quem escreveu. Isto é da resposta que recebemos um minuto depois de abrir o ledger (encurtado; a linha `origin` vem em inglês do servidor):
+
+```text
+### session guide-parallel-agents (as of 2026-11-29)
+- goal: Guia EN+PT nos docs sobre agentes em paralelo (subagentes, worktrees). Pronto = PR aberto com CI verde, revisado, páginas com 200.
+- next: escrever os dois .mdx e abrir o PR
+- origin: last write by lucas 1min ago with this same credential (lucas (persona token)) — an earlier session of yours, most likely on this computer; still verify live state before acting.
+```
+
+Um ledger escrito por outro agente chegou na mesma resposta com a última linha diferente:
+
+```text
+- origin: claude-code's ledger, last write 1d ago with credential … — ANOTHER AGENT's session, not yours; live state (hosts, services) belongs to whoever wrote it.
+```
+
+Esse rótulo é a parte que um briefing nunca tem. O worker que lê "next: escrever os dois arquivos" também lê de quem é esse próximo passo e de quando ele é.
+
+A instrução que faz isso funcionar vai no arquivo de instruções, uma vez:
+
+```md
+## Trabalho em paralelo
+- Antes de começar uma tarefa delegada, chame `memory_prepare` com a tarefa como mensagem.
+- O estado da divisão vai no `task_state` com `session: "<nome-da-tarefa>"`: um checkpoint para cada resultado verificado, uma pergunta aberta para cada coisa que você não conseguiu resolver.
+- Decisão que muda o que os outros workers devem fazer vai no `memory_store` com `type: "decision"`, na hora em que você decide.
+- Beco sem saída vai no `memory_store` com `type: "lesson"`: o que você tentou e por que falhou.
+```
+
+O `memory_store` escreve na coleção de quem chama, visível para o tenant inteiro por padrão, então o worker do worktree ao lado, o agente em nuvem e o colega em outro harness conseguem achar a decisão pelo `memory_prepare` ou pelo `memory_retrieve`. Um checkpoint do ledger leva `verified_by` e a cobertura, e uma pergunta aberta leva `settled_by`: as duas coisas que o resumo de um worker costuma deixar de fora.
+
+**O que chega a um subagente sozinho, e o que não chega.** O `@valorbrain/connect` instala hooks em `SessionStart`, `UserPromptSubmit` e `Stop` no Claude Code e no Codex, e em `sessionStart` e `stop` no Cursor. É o que os manifestos públicos listavam em 29 de novembro de 2026. Nenhum deles é um hook de início de subagente. O contexto que o ValorBrain acrescenta no início da sessão e a cada prompt vai para a conversa principal, e um subagente é alcançado por dois outros caminhos:
+
+- o bloco de regras gerenciado que o connect escreve no arquivo de instruções do usuário (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.cursor/AGENTS.md`), que manda o agente chamar `memory_prepare` ou `memory_retrieve` antes de responder a partir das próprias suposições. O Claude Code documenta que um subagente carrega o `CLAUDE.md` do usuário, menos Explore e Plan. Codex e Cursor não dizem se um subagente carrega o deles, e essa é a pergunta aberta do ledger acima;
+- as ferramentas MCP que o subagente herda do pai.
+
+**Separar frentes de trabalho.** Uma conexão também pode declarar uma lane, um nome de até 120 caracteres para a frente de trabalho a que ela pertence, enviado no header `X-Agent-Lane` quando você define `VALORBRAIN_AGENT_LANE` no ambiente do harness. A conexão que escreveu esta página não declara nenhuma, então não exercitamos lanes aqui e não descrevemos o efeito delas.
+
+O que os hooks enviam está listado em [O que sai da sua máquina](/docs/concepts/what-leaves-your-machine).
+
+## O que o ValorBrain não faz
+
+- **Não coloca nada dentro de um subagente quando ele começa.** Não existe hook de início de subagente no connect hospedado. Um subagente lê o ledger e as decisões quando as instruções mandam e ele faz a chamada. Os agentes Explore e Plan do Claude Code não carregam `CLAUDE.md`, então só recebem a instrução se o briefing levar.
+- **Não interrompe um worker em execução.** Uma decisão gravada às 14h05 é lida pelo worker que perguntar depois das 14h05. O worker que nunca pergunta de novo termina com o que tinha.
+- **Não isola arquivos, não faz merge de branches e não resolve conflitos.** Isso é do git e dos worktrees do harness. O ledger registra que dois workers mexeram no mesmo módulo só se um deles escreveu isso.
+- **Não chega a um subagente em nuvem do Cursor pela sua configuração local.** Subagentes em nuvem pegam os servidores MCP da configuração do time, então o servidor precisa ser adicionado lá.
+- **Não escreve o briefing.** O que o pai diz a um worker continua sendo o resumo do modelo pai. O registro permite conferir o briefing contra alguma coisa.
+- **Não rodamos um subagente para esta página.** Tudo sobre o comportamento dos harnesses é o que a documentação de cada fornecedor dizia na data abaixo. As chamadas ao ledger são reais e saíram de uma credencial em uma sessão: não fizemos uma segunda credencial escrever no mesmo ledger com nome, e não medimos com que frequência um worker segue a instrução de chamar `memory_prepare`. O teste é como você mede isso na sua configuração.
+
+## Checklist
+
+- Você leu um briefing real: a primeira mensagem que um subagente recebeu no seu harness.
+- Workers que escrevem código têm cada um o próprio worktree, ou commitam por caminho.
+- Regras permanentes estão no arquivo de instruções e commitadas antes de dividir o trabalho.
+- Você sabe quais dos seus tipos de subagente pulam o arquivo de instruções.
+- Cada divisão de trabalho tem um registro com nome, fora da sessão, que todo worker lê primeiro.
+- Decisões e becos sem saída entram nesse registro na hora, com o que verificou cada um.
+- Você rodou o teste duas vezes e a decisão tardia chegou pelo menos aos workers que começaram depois dela.
+
+Fontes, lidas em 29 de novembro de 2026: Claude Code, [Run agents in parallel](https://code.claude.com/docs/en/agents), [Subagents](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup), [Agent teams](https://code.claude.com/docs/en/agent-teams), [Worktrees](https://code.claude.com/docs/en/worktrees), [Memory](https://code.claude.com/docs/en/memory#auto-memory), [Hooks reference](https://code.claude.com/docs/en/hooks#subagentstart) e [Cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging); Codex, [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), [Git worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees), [Memories](https://learn.chatgpt.com/docs/customization/memories) e [Hooks](https://learn.chatgpt.com/docs/hooks); Cursor, [Subagents](https://cursor.com/docs/subagents), [Worktrees](https://cursor.com/docs/configuration/worktrees), [Cloud agents](https://cursor.com/docs/cloud-agent) e [Hooks](https://cursor.com/docs/hooks).
+
+A seguir: [Passar trabalho de um agente de código para o próximo](/docs/guides/handoff-between-coding-agents-what-to-carry) para a nota que atravessa sessões e harnesses, [O que sobrevive à compactação de contexto](/docs/guides/what-survives-context-compaction-agent-sessions) para o que uma sessão longa perde sozinha, e [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório](/docs/guides/claude-md-agents-md-cursor-rules-one-source) para as regras que todo worker carrega do disco.
