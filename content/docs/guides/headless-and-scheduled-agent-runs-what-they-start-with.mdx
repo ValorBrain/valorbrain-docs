@@ -187,7 +187,7 @@ Regra permanente é outra coisa e continua no arquivo de instruções commitado.
 
 ## O mesmo registro com o ValorBrain
 
-Um runner de CI não tem o seu diretório home, então nada do que o `@valorbrain/connect` instala está lá: nem hooks, nem bloco de regras, nem credencial salva. O job precisa da entrada de MCP da seção anterior e de algumas linhas no prompt. Os dois cabeçalhos a mais naquela entrada são cabeçalhos do contrato: `X-Source-Agent` diz quem chama, e `X-Run-Kind: routine` diz que a chamada não vem da sessão de uma pessoa. Qual credencial um job deve carregar está em [Tokens](/docs/concepts/tokens): o token pessoal identifica uma pessoa, e existem credenciais de gateway e de integração para sistemas sem uma.
+Um runner de CI não tem o seu diretório home, então nada do que o `@valorbrain/connect` instala está lá: nem hooks, nem bloco de regras, nem credencial salva. O job precisa da entrada de MCP da seção anterior e de algumas linhas no prompt. Os dois cabeçalhos a mais naquela entrada são cabeçalhos do contrato: `X-Source-Agent` diz quem chama, e `X-Run-Kind: routine` diz que a chamada não vem da sessão de uma pessoa. Por padrão, o que o job grava com ele fica fora do feed dos outros agentes (o trabalho recente no `memory_prepare` deles, o briefing do time); uma busca ainda acha, e os runs do próprio job sempre veem. Qual credencial um job deve carregar está em [Tokens](/docs/concepts/tokens): o token pessoal identifica uma pessoa, e existem credenciais de gateway e de integração para sistemas sem uma.
 
 As linhas do prompt:
 

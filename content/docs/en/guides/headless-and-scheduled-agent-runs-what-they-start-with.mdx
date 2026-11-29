@@ -185,7 +185,7 @@ Standing rules are a different thing and still belong in the committed instructi
 
 ## The same record with ValorBrain
 
-A CI runner has no home directory of yours, so nothing `@valorbrain/connect` installs is there: no hooks, no rules block, no saved credential. What the job needs is the MCP entry from the previous section and a few lines in its prompt. The two extra headers on that entry are contract headers: `X-Source-Agent` names the caller, and `X-Run-Kind: routine` says the call does not come from a person's session. Which credential a job should carry is in [Tokens](/en/docs/concepts/tokens): a personal token identifies a person, and gateway and integration credentials exist for systems without one.
+A CI runner has no home directory of yours, so nothing `@valorbrain/connect` installs is there: no hooks, no rules block, no saved credential. What the job needs is the MCP entry from the previous section and a few lines in its prompt. The two extra headers on that entry are contract headers: `X-Source-Agent` names the caller, and `X-Run-Kind: routine` says the call does not come from a person's session. By default, what the job writes with it stays out of other agents' feeds (the recent work in their `memory_prepare`, the team briefing); a search still finds it, and the job's own runs always see it. Which credential a job should carry is in [Tokens](/en/docs/concepts/tokens): a personal token identifies a person, and gateway and integration credentials exist for systems without one.
 
 The prompt lines:
 
