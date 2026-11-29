@@ -45,6 +45,10 @@ jobs:
           exit 1
       - name: Link checker (0 broken links, every page has a .md twin and a 200 sitemap entry)
         run: python3 scripts/check-links.py http://127.0.0.1:3012
+      # The home's canonical, Open Graph and Organization/WebSite JSON-LD, and a
+      # BreadcrumbList on every sitemap page (the signals the GEO audit reads).
+      - name: Structured data and share tags (GEO)
+        run: python3 scripts/check-seo.py http://127.0.0.1:3012
       - name: Markdown twin survives the tunnel's X-Forwarded-Proto
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://127.0.0.1:3012/docs/quickstart.md)
