@@ -9,6 +9,10 @@ Nothing was wrong with the prompt. The runner had no home directory with your `C
 
 This guide puts side by side what Claude Code, Codex and Cursor document about a run with nobody at the keyboard, shows two small tests we ran, gives you a drill to see what your own job starts with, and shows where the result of one run has to be written so the next one reads it.
 
+<a href="/guides/headless-and-scheduled-agent-runs-what-they-start-with-en.png">
+  <img src="/guides/headless-and-scheduled-agent-runs-what-they-start-with-en.png" alt="Card: Five nights, the same issue. Every run exited 0. Left, on your laptop, what the job behaved with: claude -p with a prompt file, which went to CI; ~/.claude/CLAUDE.md with the line “Payments migration tests are quarantined until the 12th.”, which stayed on the laptop; and a memory server (MCP) to look up what it had already reported, which also stayed on the laptop. Lines go from the prompt to five runs in CI, Monday to Friday: no run knew what last night’s run found. Monday opened the flaky-test issue; Tuesday to Friday opened the same issue a 2nd, 3rd, 4th and 5th time. Every run shows exit 0. It also “fixed” a quarantined test twice, and the prompt was fine. Below: where last night’s result has to live: a committed file, the CI cache, the issue tracker, a record outside the runner." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## Three places an unattended run can execute
 
 - **A cron entry or a timer on a machine you own.** Your home directory is there, so the run finds your user-level instruction file, the MCP servers you added, your saved login, the harness's own memory and yesterday's session files.

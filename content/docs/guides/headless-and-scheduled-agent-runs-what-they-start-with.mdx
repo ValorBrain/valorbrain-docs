@@ -9,6 +9,10 @@ O prompt não tinha nada de errado. O runner não tinha um diretório home com o
 
 Este guia coloca lado a lado o que Claude Code, Codex e Cursor documentam sobre um run sem ninguém no teclado, mostra dois testes pequenos que rodamos, traz um teste para você ver com o que o seu job começa, e mostra onde o resultado de um run precisa ser escrito para o próximo ler.
 
+<a href="/guides/headless-and-scheduled-agent-runs-what-they-start-with-pt.png">
+  <img src="/guides/headless-and-scheduled-agent-runs-what-they-start-with-pt.png" alt="Card: Cinco noites, a mesma issue. Todo run saiu com 0. À esquerda, no seu laptop, com o que o job funcionou: claude -p com um arquivo de prompt, que foi para o CI; ~/.claude/CLAUDE.md com a linha “Testes da migração de pagamentos em quarentena até o dia 12.”, que ficou no laptop; e um servidor de memória (MCP) para consultar o que já tinha reportado, que também ficou no laptop. Do prompt saem linhas para cinco runs no CI, de segunda a sexta: nenhum run sabia o que o de ontem encontrou. Na segunda, abriu a issue do teste instável; de terça a sexta, abriu a mesma issue pela 2ª, 3ª, 4ª e 5ª vez. Todo run mostra exit 0. Ele também “consertou” um teste em quarentena duas vezes, e o prompt estava certo. Embaixo: onde o resultado de ontem precisa morar: arquivo commitado, cache do CI, tracker de issues, registro fora do runner." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## Três lugares onde um run sem ninguém olhando executa
 
 - **Uma entrada de cron ou um timer numa máquina sua.** O seu diretório home está lá, então o run encontra o seu arquivo de instruções de usuário, os servidores MCP que você adicionou, o seu login salvo, a memória do próprio harness e os arquivos de sessão de ontem.
