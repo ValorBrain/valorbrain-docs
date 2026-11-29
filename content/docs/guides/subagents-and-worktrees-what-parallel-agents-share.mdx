@@ -113,7 +113,7 @@ Isso cobre o primeiro fato e parte do segundo: o worker que começa depois da de
 
 ## O mesmo registro com o ValorBrain
 
-O ValorBrain guarda o estado da tarefa no `task_state`, um ledger no servidor. Sem o argumento `session`, a chamada escreve no ledger padrão da credencial e do agente que chamam. Um subagente usa a conexão MCP do pai, então pai e workers caem no mesmo ledger padrão, e duas tarefas sem relação que você roda em dois worktrees com o mesmo token também. Dê a cada divisão de trabalho o próprio ledger, com nome:
+O ValorBrain guarda o estado da tarefa no `task_state`, um ledger no servidor. Sem o argumento `session`, a chamada escreve no ledger padrão da credencial e do agente que chamam. Um subagente chama pela entrada do servidor MCP do pai, com o mesmo token e os mesmos headers, então pai e workers caem no mesmo ledger padrão, e duas tarefas sem relação que você roda em dois worktrees com o mesmo token no mesmo harness também. Dê a cada divisão de trabalho o próprio ledger, com nome:
 
 ```json
 { "action": "ledger_open", "session": "guide-parallel-agents",
@@ -132,7 +132,7 @@ O ValorBrain guarda o estado da tarefa no `task_state`, um ledger no servidor. S
 
 São as três chamadas que fizemos enquanto escrevíamos esta página. O `task_state` com `action: "read"` e a mesma `session` devolveu esse ledger. O mesmo `read` sem `session` devolveu outro: o ledger de um guia anterior, já fechado. Os dois não se misturam.
 
-Um worker não precisa saber que o ledger existe para achar. O `memory_prepare` devolve o estado de tarefa aberto junto com a memória relevante, e cada ledger volta com uma linha dizendo quem escreveu. Isto é da resposta que recebemos um minuto depois de abrir o ledger (encurtado; a linha `origin` vem em inglês do servidor):
+Um worker não precisa saber que o ledger existe para achar. O `memory_prepare` devolve ledgers abertos junto com a memória relevante, no máximo dois, o escrito por último primeiro, e cada um volta com uma linha dizendo quem escreveu. Um ledger cuja última escrita foi do mesmo agente sempre entra. Um escrito por outro agente volta quando a mensagem passada ao `memory_prepare` cita o assunto dele: o nome do ledger ou palavras do objetivo. É mais um motivo para dar ao ledger o nome da tarefa. Isto é da resposta que recebemos um minuto depois de abrir o ledger (encurtado; a linha `origin` vem em inglês do servidor):
 
 ```text
 ### session guide-parallel-agents (as of 2026-11-29)
@@ -166,7 +166,7 @@ O `memory_store` escreve na coleção de quem chama, visível para o tenant inte
 - o bloco de regras gerenciado que o connect escreve no arquivo de instruções do usuário (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.cursor/AGENTS.md`), que manda o agente chamar `memory_prepare` ou `memory_retrieve` antes de responder a partir das próprias suposições. O Claude Code documenta que um subagente carrega o `CLAUDE.md` do usuário, menos Explore e Plan. Codex e Cursor não dizem se um subagente carrega o deles, e essa é a pergunta aberta do ledger acima;
 - as ferramentas MCP que o subagente herda do pai.
 
-**Separar frentes de trabalho.** Uma conexão também pode declarar uma lane, um nome de até 120 caracteres para a frente de trabalho a que ela pertence, enviado no header `X-Agent-Lane` quando você define `VALORBRAIN_AGENT_LANE` no ambiente do harness. A conexão que escreveu esta página não declara nenhuma, então não exercitamos lanes aqui e não descrevemos o efeito delas.
+**Separar frentes de trabalho.** Os hooks do connect também podem enviar uma lane, um rótulo para a frente de trabalho, no header `X-Agent-Lane` quando `VALORBRAIN_AGENT_LANE` está definida no ambiente do harness (até 120 caracteres do lado do cliente). O servidor guarda a lane como slug: minúsculas, o que não for letra ou dígito vira hífen, no máximo 48 caracteres. Dois limites pesam no trabalho em paralelo. A entrada do servidor MCP que o connect escreve não tem o header `X-Agent-Lane`, então as chamadas de `task_state` e `memory_store` acima só levam lane se você mesmo acrescentar esse header à entrada; o servidor hospedado nunca lê a variável. E a lane pertence a um ambiente, então o pai e os subagentes dele compartilham a mesma. A conexão que escreveu esta página não declara nenhuma, então não exercitamos lanes aqui e não descrevemos o efeito delas.
 
 O que os hooks enviam está listado em [O que sai da sua máquina](/docs/concepts/what-leaves-your-machine).
 

@@ -113,7 +113,7 @@ This covers the first fact and part of the second: a worker started after the de
 
 ## The same record with ValorBrain
 
-ValorBrain keeps task state in `task_state`, a ledger on the server. With no `session` argument, a call writes to the default ledger of the credential and agent making it. A subagent uses the parent's MCP connection, so parent and workers land in the same default ledger, and so do two unrelated tasks you run in two worktrees with the same token. Give each fan-out its own ledger by naming it:
+ValorBrain keeps task state in `task_state`, a ledger on the server. With no `session` argument, a call writes to the default ledger of the credential and agent making it. A subagent calls through the parent's MCP server entry, with the same token and headers, so parent and workers land in the same default ledger, and so do two unrelated tasks you run in two worktrees with the same token in the same harness. Give each fan-out its own ledger by naming it:
 
 ```json
 { "action": "ledger_open", "session": "guide-parallel-agents",
@@ -132,7 +132,7 @@ ValorBrain keeps task state in `task_state`, a ledger on the server. With no `se
 
 Those are the three calls we made while writing this page (our entries are in Portuguese; translated here). `task_state` with `action: "read"` and the same `session` returned that ledger. The same `read` without `session` returned a different one: the ledger of an earlier guide, already closed. The two do not mix.
 
-A worker does not need to know the ledger exists to find it. `memory_prepare` returns the open task state along with the relevant memory, and each ledger comes back with a line saying who wrote it. This is from the response we got one minute after opening the ledger (translated, shortened):
+A worker does not need to know the ledger exists to find it. `memory_prepare` returns open ledgers along with the relevant memory, two at most, the most recently written first, and each one comes back with a line saying who wrote it. A ledger last written by the same agent always qualifies. One written by another agent comes back when the message passed to `memory_prepare` names its subject: the ledger's name or words from its goal. That is one more reason to name the ledger after the task. This is from the response we got one minute after opening the ledger (translated, shortened):
 
 ```text
 ### session guide-parallel-agents (as of 2026-11-29)
@@ -166,7 +166,7 @@ The line that makes this work goes in the instruction file, once:
 - the managed rules block connect writes to the user-level instruction file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.cursor/AGENTS.md`), which tells the agent to call `memory_prepare` or `memory_retrieve` before answering from its own assumptions. Claude Code documents that a subagent loads the user `CLAUDE.md`, Explore and Plan excepted. Codex and Cursor do not say whether a subagent loads theirs, which is the open question in the ledger above;
 - the MCP tools the subagent inherits from the parent.
 
-**Telling work fronts apart.** A connection can also declare a lane, a name of up to 120 characters for the work front it belongs to, sent in the `X-Agent-Lane` header when you set `VALORBRAIN_AGENT_LANE` in the harness's environment. The connection that wrote this page declares none, so we did not exercise lanes here and do not describe their effect.
+**Telling work fronts apart.** connect's hooks can also send a lane, a label for the work front, in the `X-Agent-Lane` header when `VALORBRAIN_AGENT_LANE` is set in the harness's environment (up to 120 characters on the client side). The server keeps it as a slug: lowercase, anything other than letters and digits turned into hyphens, 48 characters at most. Two limits matter for parallel work. The MCP server entry connect writes has no `X-Agent-Lane` header, so the `task_state` and `memory_store` calls above carry a lane only if you add that header to the entry yourself; the hosted server never reads the variable. And a lane belongs to an environment, so a parent and its subagents share one. The connection that wrote this page declares none, so we did not exercise lanes here and do not describe their effect.
 
 What the hooks send is listed in [What leaves your machine](/en/docs/concepts/what-leaves-your-machine).
 
