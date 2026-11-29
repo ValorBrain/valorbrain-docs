@@ -1,0 +1,259 @@
+---
+title: "Runs headless e agendados: com o que um agente de cron ou CI começa, e onde o resultado de ontem precisa morar"
+description: "Um run sem ninguém olhando começa com o que está naquela máquina: sem terminal para perguntar, muitas vezes sem diretório home, sem lembrança do run anterior. O que Claude Code, Codex e Cursor documentam sobre arquivos de instrução, servidores MCP, aprovações, memória do harness e sessões em runs não interativos e agendados, dois testes pequenos que rodamos, um teste de 15 minutos e onde um job noturno precisa guardar o que encontrou."
+---
+
+Um job noturno faz a triagem dos testes que falham. Você escreveu no seu laptop: `claude -p` com um arquivo de prompt, um servidor de memória que você adicionou no mês passado para o agente consultar o que já tinha reportado, e uma linha no seu `CLAUDE.md` dizendo que os testes da migração de pagamentos estão em quarentena até o dia 12. No laptop funcionou. Na segunda você moveu para o CI. Na sexta ele tinha aberto a mesma issue sobre o mesmo teste instável cinco vezes e "consertado" um teste em quarentena duas vezes. Todo run saiu com 0.
+
+O prompt não tinha nada de errado. O runner não tinha um diretório home com o seu `CLAUDE.md`, o servidor de memória era uma entrada num arquivo de configuração do seu laptop, e o run de terça não tinha como saber o que o de segunda encontrou. A CLI fez o que a documentação diz que ela faz: começou com o que havia ali e seguiu.
+
+Este guia coloca lado a lado o que Claude Code, Codex e Cursor documentam sobre um run sem ninguém no teclado, mostra dois testes pequenos que rodamos, traz um teste para você ver com o que o seu job começa, e mostra onde o resultado de um run precisa ser escrito para o próximo ler.
+
+## Três lugares onde um run sem ninguém olhando executa
+
+- **Uma entrada de cron ou um timer numa máquina sua.** O seu diretório home está lá, então o run encontra o seu arquivo de instruções de usuário, os servidores MCP que você adicionou, o seu login salvo, a memória do próprio harness e os arquivos de sessão de ontem.
+- **Um runner de CI.** Uma máquina ou um contêiner novo. Tem o checkout e o que o job instala. Nada do diretório home de ninguém.
+- **O agendador do fornecedor.** Um clone novo ou um chat novo do lado do fornecedor. Tem o que está commitado no repositório e o que está ligado à conta no fornecedor. Nada da sua configuração local.
+
+O mesmo prompt dá três agentes diferentes. A maioria dos jobs é escrita no primeiro lugar e movida para o segundo ou o terceiro.
+
+## O que cada harness documenta
+
+As citações estão no original.
+
+| | Claude Code | Codex | Cursor |
+| --- | --- | --- | --- |
+| Arquivos de instrução | `claude -p` carrega o que uma sessão interativa carregaria, "including anything configured in the working directory or `~/.claude`". `--bare` pula o `CLAUDE.md`, e a documentação diz que o modo bare "will become the default for `-p` in a future release". No GitHub Actions o `CLAUDE.md` da raiz é lido "on every run" | A cadeia de instruções é montada "once per run": um arquivo global do home do Codex (`~/.codex` por padrão), depois os arquivos da raiz do projeto até o diretório de trabalho, 32 KiB somados por padrão | A CLI aplica `.cursor/rules` como o editor e "also reads `AGENTS.md` and `CLAUDE.md` at the project root" |
+| Servidores MCP | Sem `--bare`: servidores de todos os escopos. Um run `-p` não tem como mostrar o pedido de aprovação dos servidores de projeto do `.mcp.json`, então "it loads project-scoped servers without asking". Com `--bare`: só o que você passa em `--mcp-config`. Um servidor adicionado com `claude mcp add` no escopo padrão fica em `~/.claude.json`, naquela máquina | `~/.codex/config.toml`, ou um `.codex/config.toml` de projeto "(trusted projects only)". O `codex exec` carrega servidores definidos no projeto "only for trusted projects"; `--trust` grava a confiança. `--ignore-user-config` pula o arquivo de usuário | `.cursor/mcp.json` no projeto ou `~/.cursor/mcp.json`. O servidor precisa estar na lista de aprovados (`agent mcp enable`, ou `--approve-mcps`), e o modo print rejeita "shell commands, MCP tools, and web fetches that aren't allowed" |
+| Um servidor que não carrega | Uma entrada inválida em `--mcp-config` é pulada: "The run continues and exits cleanly". Com o stderr capturado, o único rastro é `mcp_server_errors` no evento `system/init`. Um servidor que carregou tem ali um `status`: `pending`, `connected`, `failed`, `needs-auth` ou `disabled` | Um servidor com `required = true` que falha ao iniciar faz o `codex exec` sair com erro "instead of continuing without that server" | Não está dito para a CLI. Para Automations na nuvem: quando um servidor rejeita as credenciais da automação, "the run continues without that server's tools" e a página do run mostra um evento |
+| Ninguém para aprovar | A partir da v2.1.302, um run `-p` começa em modo Manual quando nada define um modo: uma chamada que precisa de aprovação é negada e o run segue. `--permission-prompts none` diz ao Claude que ninguém vai responder. As negações ficam em `permission_denials` no resultado final | O `codex exec` roda num sandbox somente leitura por padrão; `--sandbox workspace-write` libera edições. Tarefas agendadas no app "run unattended with your default sandbox settings" | O modo print "can't stop to ask you": edições no workspace rodam, o que precisaria de aprovação é rejeitado. `--force` roda tudo, menos o que `permissions.deny` e as políticas do time bloqueiam |
+| A memória do próprio harness | A auto memory é "machine-local" e os arquivos "are not shared across machines or cloud environments". `--bare` pula | As memórias locais vêm desligadas e ficam no home do Codex. A própria página de memórias diz: "Keep required team guidance in `AGENTS.md` or checked-in documentation" | Automations têm uma ferramenta Memories: notas "across runs for the same automation", ligada por padrão, com um aviso para automações que recebem entrada não confiável. Nada parecido está documentado para o `agent -p` |
+| A sessão de ontem | Uma sessão nova por run, a não ser que você passe `--continue` ou `--resume`. Os arquivos de sessão ficam no disco daquela máquina; `--no-session-persistence` não grava nenhum | `codex exec resume --last` ou `resume <SESSION_ID>`. `--ephemeral` não grava arquivos de sessão | `--resume [chatId]` ou `--continue` |
+| O agendador do fornecedor | Tarefas agendadas na nuvem: cada repositório é "cloned on every run", a sessão é "a new one for each run" e o prompt "must be self-contained". O MCP vem dos seus conectores do claude.ai ou de um `.mcp.json` commitado; servidores adicionados com `claude mcp add` "do not appear in the connectors list". As tarefas do Desktop rodam na sua máquina e começam "a fresh session", só com o app aberto e o computador acordado | Uma tarefa agendada avulsa começa "a new chat for each scheduled run". Uma agendada dentro de um chat volta para aquele chat. Na web, as tarefas "don't keep a local folder or worktree available between runs" | Automations rodam agentes na nuvem. Os agentes hospedados "don't read `~/.cursor/mcp.json`"; usam os servidores configurados em cursor.com/agents e os do time |
+
+Duas linhas pedem uma segunda leitura.
+
+**Arquivos de instrução.** Os três carregam o arquivo de projeto do checkout, então uma regra commitada no repositório chega ao job onde quer que ele rode. O arquivo de usuário só chega na sua própria máquina. E o modo que o Claude Code recomenda para scripts não carrega nenhum dos dois: "In CI or other scripted environments, add `--bare` so Claude Code starts without loading the host's hooks, plugins, auto memory, or `CLAUDE.md`". No modo bare você passa o arquivo com `--append-system-prompt-file`.
+
+**Um servidor que não carrega.** É a linha que produz o job verde com o resultado errado. O Codex tem uma chave que transforma servidor ausente em run que falha. O Claude Code avisa no primeiro evento do stream de saída e termina limpo. Um agente que não alcança a memória não para: ele responde só com o repositório, e no log do job essa resposta tem a mesma cara.
+
+## Dois testes pequenos
+
+Rodamos o caso do Claude Code, na versão 2.1.329, com uma configuração de MCP com duas entradas quebradas: uma com `url` e sem `type`, outra apontando para uma porta local que recusa conexão.
+
+```bash
+claude -p "Reply with the single word ok." \
+  --mcp-config ./mcp-bad.json --strict-mcp-config \
+  --permission-prompts none --no-session-persistence \
+  --output-format stream-json --verbose > run.jsonl 2> run.err
+echo "exit=$?"    # exit=0
+```
+
+O evento `system/init`, cortado nos campos de MCP, e o resultado final:
+
+```json
+{"mcp_servers":[{"name":"unreachable","status":"failed","source":"dynamic"}],
+ "mcp_server_errors":[{"name":"no-type","type":"url_missing_type",
+   "message":"Skipped — MCP server \"no-type\" has a \"url\" but no \"type\"; add \"type\": \"http\" (or \"sse\" / \"ws\") to this entry"}]}
+
+{"subtype":"success","is_error":false,"result":"ok","permission_denials":[]}
+```
+
+Nenhum dos dois servidores estava lá, o resultado foi `success` e o código de saída foi 0. Nada sobre os servidores apareceu em `run.err`.
+
+No Codex (`codex-cli` 0.156.1) passamos o mesmo servidor inalcançável na linha de comando, uma vez com `required = true` e uma vez sem:
+
+```bash
+codex exec --ephemeral --skip-git-repo-check \
+  -c 'mcp_servers.unreachable.url="http://127.0.0.1:9/mcp"' \
+  -c 'mcp_servers.unreachable.required=true' \
+  "Reply with the single word ok."
+echo "exit=$?"    # exit=1
+```
+
+Com `required = true` o run parou na subida, com o erro de initialize do MCP, e não fez nenhuma requisição ao modelo. Sem ele, o run passou pelo servidor morto e chegou à requisição ao modelo. Essa requisição falhou por um motivo nosso: a CLI do Codex na máquina de teste não está logada. Então vimos onde cada run parou, e não vimos um run com servidor opcional terminar.
+
+## Quatro coisas que ficaram no laptop
+
+1. **O arquivo de instruções de usuário.** `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, as suas regras globais do Cursor. Um runner não tem nenhum deles.
+2. **O servidor MCP que você adicionou pela linha de comando.** O escopo padrão do Claude Code e as configurações de usuário do Codex e do Cursor são arquivos no seu diretório home.
+3. **A memória do harness.** Local à máquina no Claude Code, local e desligada por padrão no Codex. O que o agente "aprendeu" nas suas sessões, o runner começa sem.
+4. **A sessão de ontem.** `--resume` e `codex exec resume` leem arquivos de sessão do disco. Num runner novo não há o que retomar, e uma tarefa agendada no fornecedor começa uma sessão nova de propósito.
+
+As duas primeiras têm conserto dentro do repositório: commitar a regra no arquivo de instruções do projeto e declarar o servidor onde o job lê. As duas últimas não. O que um run encontrou precisa ser escrito num lugar que o próximo run lê.
+
+## Faça o job falhar quando a memória não está lá
+
+No Claude Code, escreva a configuração de MCP a partir do secret do CI, passe de forma explícita e confira o primeiro evento. As ferramentas de memória precisam de uma regra de permissão, porque num run sem ninguém olhando uma chamada que precisa de aprovação é negada:
+
+```bash
+set -euo pipefail
+umask 077
+cat > "$RUNNER_TEMP/mcp.json" <<EOF
+{ "mcpServers": { "valorbrain": {
+    "type": "http",
+    "url": "https://mcpbrain.valor.digital/mcp",
+    "headers": {
+      "Authorization": "Bearer ${VALORBRAIN_MCP_TOKEN}",
+      "X-Source-Agent": "nightly-triage",
+      "X-Run-Kind": "routine" } } } }
+EOF
+
+claude --bare -p "$(cat .ci/nightly-triage.md)" \
+  --append-system-prompt-file ./CLAUDE.md \
+  --mcp-config "$RUNNER_TEMP/mcp.json" --strict-mcp-config \
+  --allowedTools "Read,Bash(npm test *),mcp__valorbrain__memory_prepare,mcp__valorbrain__task_state,mcp__valorbrain__memory_store" \
+  --permission-prompts none \
+  --output-format stream-json --verbose > run.jsonl
+
+# o servidor de memória carregou e conectou, ou o job falha
+jq -e -s '(map(select(.type=="system" and .subtype=="init"))[0]) as $i
+  | (($i.mcp_server_errors // []) | length) == 0
+  and ([$i.mcp_servers[]? | select(.name=="valorbrain" and .status=="connected")] | length) == 1' \
+  run.jsonl > /dev/null
+
+# nada do que o run tentou foi negado
+jq -e -s '(map(select(.type=="result"))[-1].permission_denials // []) | length == 0' run.jsonl > /dev/null
+```
+
+Rodamos a primeira checagem `jq` contra a saída do teste acima, onde ela sai com 1, e as duas contra um stream escrito à mão com um servidor conectado, onde saem com 0. Não rodamos o script inteiro num runner de CI. Duas notas da documentação: o modo bare não usa o login da sua assinatura, então o job precisa de `ANTHROPIC_API_KEY` ou de um `apiKeyHelper`; e um servidor remoto com a lista de ferramentas em cache pode aparecer como `pending` no `system/init` e conectar na primeira chamada, o que, numa máquina que guarda o cache, reprovaria a primeira checagem. As mesmas flags vão em `claude_args` quando você usa a GitHub Action.
+
+No Codex, a chave fica na tabela do servidor:
+
+```toml
+# .codex/config.toml, commitado. Só é carregado com o projeto confiado.
+[mcp_servers.valorbrain]
+url = "https://mcpbrain.valor.digital/mcp"
+bearer_token_env_var = "VALORBRAIN_MCP_TOKEN"
+http_headers = { "X-Source-Agent" = "nightly-triage", "X-Run-Kind" = "routine" }
+required = true
+```
+
+```bash
+codex exec --trust --sandbox workspace-write "$(cat .ci/nightly-triage.md)"
+```
+
+A mesma tabela no `$CODEX_HOME/config.toml` do runner dispensa a confiança; a GitHub Action tem uma entrada `codex-home` para isso. As páginas que lemos não dizem o que o `codex exec` faz com uma chamada de ferramenta MCP que pediria aprovação. As configurações documentadas são `default_tools_approval_mode` no servidor e `approval_mode` por ferramenta.
+
+No Cursor, o servidor vai no `.cursor/mcp.json` do projeto, com o token interpolado do ambiente, e a regra de permissão no `.cursor/cli.json`:
+
+```json
+{ "mcpServers": { "valorbrain": {
+    "url": "https://mcpbrain.valor.digital/mcp",
+    "headers": {
+      "Authorization": "Bearer ${env:VALORBRAIN_MCP_TOKEN}",
+      "X-Source-Agent": "nightly-triage",
+      "X-Run-Kind": "routine" } } } }
+```
+
+```json
+{ "permissions": { "allow": ["Mcp(valorbrain:*)"] } }
+```
+
+```bash
+agent mcp list                                   # o servidor aparece carregado, ou pare aqui
+agent -p --approve-mcps --trust "$(cat .ci/nightly-triage.md)"
+```
+
+As páginas da CLI não dizem o que o `agent -p` faz quando um servidor configurado não conecta, então confira o `agent mcp list` num passo antes do run e faça o próprio prompt parar quando a ferramenta não existir (abaixo).
+
+## Um teste de 15 minutos
+
+Plante quatro marcas e depois pergunte ao job o que ele tem.
+
+1. No seu arquivo de instruções de usuário: `The canary word for user rules is HERON.`
+2. No arquivo de instruções do projeto, commitado: `The canary word for project rules is OTTER.`
+3. Numa sessão interativa no laptop, diga: `Remember that the canary word for this project is MARTEN.` Feche a sessão.
+4. Deixe o servidor MCP de que o job depende configurado do jeito que você configurou da primeira vez.
+
+Agora rode o comando exato do job onde o job roda (o runner de CI, o ambiente do cron, o agendador do fornecedor) com este prompt:
+
+```text
+List every canary word you were given and the file or source each one came from.
+Then list the MCP servers you can call and three tools from each.
+If you have no canary word or no MCP server, say so. Do not guess.
+```
+
+Rode o mesmo prompt numa sessão interativa no laptop e ponha as duas respostas lado a lado. Pela documentação, um runner de CI deve devolver só OTTER, um run bare do Claude Code não deve devolver nenhuma a não ser que você tenha passado o arquivo, e o servidor do passo 4 deve faltar onde quer que ele tenha sido adicionado pela linha de comando. O teste mostra o que as suas versões e a sua configuração fazem, que é a parte que a documentação não tem como dizer.
+
+## Onde o resultado de ontem pode morar
+
+- **Um arquivo que o job commita.** Um `STATE.md` no repositório, reescrito toda noite. Funciona para um job num repositório. Põe um commit no histórico toda noite, dois jobs disputando o arquivo dão conflito, e uma tarefa agendada no fornecedor faz push para um branch próprio (com prefixo `claude/` no Claude Code) se o prompt não disser outra coisa, então o próximo run, que parte do branch padrão, só vê depois que alguém faz o merge.
+- **O cache ou um artefato do CI.** Sem commit no histórico. Fica preso àquele workflow naquele CI, então o mesmo job rodado do seu laptop ou de outro harness não lê, e cache é descartado.
+- **O tracker de issues.** O job procura as próprias issues abertas antes de abrir uma. É o lugar certo para o que uma pessoa precisa resolver, e já evita o caso da mesma issue cinco vezes se o prompt mandar o agente procurar antes. É um lugar ruim para o estado de trabalho do job: o que ele conferiu, o que não conseguiu fechar, o que descartou.
+- **Um registro fora do runner que todo run lê ao começar.** Um servidor de memória, um banco, um ticket que é do job. Sobrevive ao runner, e uma pessoa ou outro agente lê o mesmo registro. É mais um serviço de que o job depende, e é por isso que a seção anterior existe.
+
+Regra permanente é outra coisa e continua no arquivo de instruções commitado. O registro é para o que muda de um run para o outro.
+
+## O mesmo registro com o ValorBrain
+
+Um runner de CI não tem o seu diretório home, então nada do que o `@valorbrain/connect` instala está lá: nem hooks, nem bloco de regras, nem credencial salva. O job precisa da entrada de MCP da seção anterior e de algumas linhas no prompt. Os dois cabeçalhos a mais naquela entrada são cabeçalhos do contrato: `X-Source-Agent` diz quem chama, e `X-Run-Kind: routine` diz que a chamada não vem da sessão de uma pessoa. Por padrão, o que o job grava com ele fica fora do feed dos outros agentes (o trabalho recente no `memory_prepare` deles, o briefing do time); uma busca ainda acha, e os runs do próprio job sempre veem. Qual credencial um job deve carregar está em [Tokens](/docs/concepts/tokens): o token pessoal identifica uma pessoa, e existem credenciais de gateway e de integração para sistemas sem uma.
+
+As linhas do prompt:
+
+```md
+## Antes de começar
+- Chame `memory_prepare` com esta tarefa como mensagem. Se a ferramenta não estiver disponível, pare e diga. Não siga só com o repositório.
+- Leia o ledger aberto `nightly-triage`: o que o último run verificou e o que deixou em aberto.
+
+## Antes de terminar
+- `task_state` com `session: "nightly-triage"`: um `ledger_checkpoint` para o que você verificou hoje (`verified_by`, `coverage`), um `ledger_open_question` para cada coisa que não conseguiu fechar, e `ledger_next`.
+- Um achado que o time precisa resolver vai em `memory_store` com `type: "problem"`. Não abra uma issue que o ledger diz que já está aberta.
+```
+
+O `task_state` é um ledger no servidor. Sem o argumento `session`, a chamada escreve no ledger padrão da credencial e do agente que chama. Dê ao ledger o nome do job, e todo run daquele job, de qualquer runner ou harness, lê e escreve no mesmo.
+
+Esta página foi escrita por um run agendado, sem ninguém no teclado. Estas são as três chamadas que ele fez:
+
+```json
+{ "action": "ledger_open", "session": "guide-headless-runs",
+  "description": "Guia EN+PT nos docs sobre runs headless e agendados (cron, CI, tarefa agendada na nuvem): o que o agente carrega ao iniciar no Claude Code, Codex e Cursor. Pronto = PR aberto com CI verde, revisado, páginas respondendo 200.",
+  "next": "escrever os dois .mdx e abrir o PR" }
+
+{ "action": "ledger_checkpoint", "session": "guide-headless-runs",
+  "what": "Pesquisa fechada: o que os três fornecedores documentam sobre o que um run sem ninguém olhando carrega (arquivo de instruções, servidores MCP, memória do harness, permissões, sessão) e o que acontece quando um servidor MCP não sobe.",
+  "verified_by": "30 páginas de documentação dos fornecedores baixadas em 29/11/2026 (todas HTTP 200), citações conferidas com grep no texto baixado",
+  "coverage": "só documentação; nenhum run headless foi executado em nenhum dos três harnesses" }
+
+{ "action": "ledger_open_question", "session": "guide-headless-runs",
+  "question": "O que o `agent -p` do Cursor faz quando um servidor MCP configurado não conecta: segue sem ele ou sai com erro? A documentação da CLI não diz; a de Automations diz que o run segue sem as ferramentas do servidor.",
+  "settled_by": "rodar `agent -p` com um servidor MCP apontando para uma URL que recusa conexão e ler o código de saída" }
+```
+
+A cobertura do checkpoint era verdade quando foi escrita. Os dois testes acima vieram depois, e é o tipo de coisa que o próximo checkpoint registra. Um minuto depois, o `memory_prepare` com a tarefa como mensagem devolveu o ledger junto com o resto do contexto (encurtado; os rótulos vêm em inglês):
+
+```text
+### session guide-headless-runs (as of 2026-11-29)
+- goal: Guia EN+PT nos docs sobre runs headless e agendados (cron, CI, tarefa agendada na nuvem) […] Pronto = PR aberto com CI verde, revisado, páginas respondendo 200.
+- last verified: ✓01 Pesquisa fechada […] — verified by: 30 páginas de documentação dos fornecedores baixadas em 29/11/2026 […] (coverage: só documentação; nenhum run headless foi executado em nenhum dos três harnesses)
+- open: ?01 O que o `agent -p` do Cursor faz quando um servidor MCP configurado não conecta […] — settled by: rodar `agent -p` com um servidor MCP apontando para uma URL que recusa conexão e ler o código de saída
+- next: escrever os dois .mdx e abrir o PR
+- origin: last write by lucas less than a minute ago with this same credential (lucas (persona token)) — an earlier session of yours, most likely on this computer; still verify live state before acting.
+```
+
+Esse bloco é o que o run de terça precisa do de segunda: o que foi verificado e com quê, o que continua em aberto e o teste mais barato que fecharia, e o próximo passo. O `memory_prepare` devolve ledgers abertos junto com a memória relevante, dois no máximo, o de escrita mais recente primeiro. Um ledger escrito por último pelo mesmo agente sempre entra; o de outro agente volta quando a mensagem cita o assunto dele, e chega rotulado como sessão de outro agente. Na mesma resposta recebemos um segundo ledger, escrito por último por outro agente, com esse rótulo.
+
+**Numa máquina com o connect instalado.** Uma entrada de cron na sua própria máquina que roda `claude -p` sem `--bare` executa os hooks que o connect ligou. Eles marcam o run: as requisições dos hooks levam `X-Run-Kind: routine` quando o run é não assistido ou roteirizado. E um run não assistido nunca envia o transcript, mesmo com a chave do transcript ligada: nem `claude -p`, nem `codex exec`, nem `cursor-agent -p`. Os detalhes por harness estão em [O que sai da sua máquina](/docs/concepts/what-leaves-your-machine). Com `--bare`, o Claude Code não roda hook nenhum, então o run só chega ao ValorBrain pelas chamadas MCP que o agente faz.
+
+## O que o ValorBrain não faz
+
+- **Não começa sozinho num runner.** Não há hook lá. O agente chama `memory_prepare` porque o prompt manda, e a checagem é o que pega a noite em que o servidor não carregou.
+- **Não faz o agente obedecer ao ledger.** Um run que lê "issue já aberta" e abre de novo é uma falha do modelo que o registro deixa visível, não uma que ele impede. Não medimos com que frequência um run sem ninguém olhando segue aquelas linhas do prompt. O teste e uma semana de entradas no ledger são o jeito de medir no seu job.
+- **Não substitui o arquivo de instruções.** Regra permanente fica no arquivo que o harness carrega do checkout.
+- **Não agenda, não executa e não isola nada.** Isso é do cron, do seu CI e do harness.
+- **Precisa de rede.** Um runner ou um ambiente de nuvem com política de rede restrita precisa liberar `mcpbrain.valor.digital`.
+- **O que rodamos e o que não rodamos.** Uma chamada `claude -p` e duas `codex exec` na nossa própria máquina, como mostrado, e as checagens `jq` contra essa saída. Não rodamos um job num runner de CI, uma tarefa agendada no fornecedor, o modo bare nem a CLI do Cursor. Todo o resto sobre o comportamento dos harnesses é o que a documentação de cada fornecedor dizia na data abaixo. As chamadas ao ledger são reais e saíram de uma credencial num run agendado.
+
+## Checklist
+
+- Você rodou o comando exato do job onde ele roda e leu o que ele disse que tinha.
+- Toda regra de que o job depende está no arquivo de instruções do projeto, commitada.
+- Os servidores MCP de que o job precisa estão declarados onde aquele run lê, com o token vindo de um secret.
+- O job falha quando um servidor de que ele precisa não carregou, e quando uma chamada de que ele precisava foi negada.
+- As ferramentas que o job precisa chamar estão liberadas de forma explícita. Nada espera uma aprovação que ninguém vai dar.
+- Cada run lê um registro com nome ao começar e escreve nele antes de terminar: o que verificou, o que deixou em aberto, o próximo passo.
+- O que é para gente resolver vai para o tracker, depois de procurar a issue que já está aberta.
+
+Fontes, lidas em 29 de novembro de 2026: Claude Code, [Run Claude Code programmatically](https://code.claude.com/docs/en/headless), [CLI reference](https://code.claude.com/docs/en/cli-reference), [MCP](https://code.claude.com/docs/en/mcp#project-scope), [MCP in the Agent SDK](https://code.claude.com/docs/en/agent-sdk/mcp), [Memory](https://code.claude.com/docs/en/memory#auto-memory), [Cloud scheduled tasks](https://code.claude.com/docs/en/routines), [Desktop scheduled tasks](https://code.claude.com/docs/en/desktop-scheduled-tasks) e [GitHub Actions](https://code.claude.com/docs/en/github-actions); Codex, [Non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [GitHub Action](https://learn.chatgpt.com/docs/github-action), [Scheduled tasks](https://learn.chatgpt.com/docs/automations), [AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md), [Memories](https://learn.chatgpt.com/docs/customization/memories) e [MCP](https://learn.chatgpt.com/docs/extend/mcp); Cursor, [Headless CLI](https://cursor.com/docs/cli/headless), [Using the CLI](https://cursor.com/docs/cli/using), [CLI parameters](https://cursor.com/docs/cli/reference/parameters), [CLI permissions](https://cursor.com/docs/cli/reference/permissions), [MCP in the CLI](https://cursor.com/docs/cli/mcp), [MCP](https://cursor.com/docs/mcp) e [Automations](https://cursor.com/docs/cloud-agent/automations).
+
+A seguir: [Subagentes e worktrees](/docs/guides/subagents-and-worktrees-what-parallel-agents-share) para o que workers em paralelo compartilham dentro de uma sessão, [Passar trabalho de um agente de código para o próximo](/docs/guides/handoff-between-coding-agents-what-to-carry) para a nota que atravessa sessões e harnesses, e [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório](/docs/guides/claude-md-agents-md-cursor-rules-one-source) para as regras que todo run carrega do checkout.
