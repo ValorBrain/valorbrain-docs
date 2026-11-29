@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Structured data and share tags the GEO audit reads, on every page.
+
+  python3 scripts/check-seo.py [BASE_URL]   (default http://127.0.0.1:3012)
+
+Home (/): one canonical, og:title, og:description and an og:image that answers
+200 image/*; JSON-LD with an Organization (name, url, logo) and a WebSite whose
+publisher points at that Organization's @id.
+
+Every docs page in the sitemap (pt and en): every JSON-LD block parses, and
+there is a BreadcrumbList with at least two items, positions 1..n, every item
+an absolute URL on the canonical host that is in the sitemap (or the home),
+every page of the sitemap above it by URL in between, the last one equal to
+the page's own canonical.
+
+Exit 1 on any failure, listing each one.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from html.parser import HTMLParser
+
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3012").rstrip("/")
+CANONICAL = "https://docs.valorbrain.com.br"
+UA = "valorbrain-docs-seocheck/1.0"
+LOC = re.compile(r"<loc>([^<]+)</loc>")
+
+
+class Head(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.canonicals: list[str] = []
+        self.meta: dict[str, str] = {}
+        self.jsonld: list[str] = []
+        self._in_ld = False
+        self._buf: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: v or "" for k, v in attrs}
+        if tag == "link" and a.get("rel") == "canonical":
+            self.canonicals.append(a.get("href", ""))
+        elif tag == "meta" and (a.get("property") or a.get("name")):
+            self.meta.setdefault(a.get("property") or a.get("name"), a.get("content", ""))
+        elif tag == "script" and a.get("type") == "application/ld+json":
+            self._in_ld, self._buf = True, []
+
+    def handle_data(self, data):
+        if self._in_ld:
+            self._buf.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self._in_ld:
+            self.jsonld.append("".join(self._buf))
+            self._in_ld = False
+
+
+def fetch(url: str) -> tuple[int, str, bytes]:
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status, resp.headers.get("Content-Type", ""), resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers.get("Content-Type", ""), b""
+    except Exception as e:  # network error
+        return 0, str(e), b""
+
+
+def to_base(url: str) -> str:
+    return BASE + url[len(CANONICAL):] if url.startswith(CANONICAL) else url
+
+
+def parse(url: str) -> tuple[Head | None, str]:
+    status, ctype, body = fetch(to_base(url))
+    if status != 200 or "text/html" not in ctype:
+        return None, f"{status} {ctype}"
+    head = Head()
+    head.feed(body.decode("utf-8", "replace"))
+    return head, ""
+
+
+def nodes(head: Head, where: str, problems: list[str]) -> list[dict]:
+    out: list[dict] = []
+    for raw in head.jsonld:
+        try:
+            data = json.loads(raw)
+        except ValueError as e:
+            problems.append(f"{where}: JSON-LD inválido ({e})")
+            continue
+        for node in data if isinstance(data, list) else data.get("@graph", [data]):
+            if isinstance(node, dict):
+                out.append(node)
+    return out
+
+
+def of_type(found: list[dict], name: str) -> list[dict]:
+    return [n for n in found if name in (n.get("@type") if isinstance(n.get("@type"), list) else [n.get("@type")])]
+
+
+def check_home(problems: list[str]) -> None:
+    head, err = parse(CANONICAL + "/")
+    if head is None:
+        problems.append(f"/: {err}")
+        return
+    if len(set(head.canonicals)) != 1 or head.canonicals[0].rstrip("/") != CANONICAL:
+        problems.append(f"/: canonical {head.canonicals or 'ausente'} (esperado {CANONICAL}/)")
+    for key in ("og:title", "og:description", "og:image"):
+        if not head.meta.get(key):
+            problems.append(f"/: {key} ausente")
+    image = head.meta.get("og:image", "")
+    if image:
+        status, ctype, _ = fetch(to_base(image))
+        if status != 200 or not ctype.startswith("image/"):
+            problems.append(f"/: og:image {image} responde {status} {ctype}")
+    found = nodes(head, "/", problems)
+    orgs = [n for n in of_type(found, "Organization") if all(n.get(k) for k in ("name", "url", "logo"))]
+    if not orgs:
+        problems.append("/: sem Organization com name, url e logo no JSON-LD")
+    sites = of_type(found, "WebSite")
+    if not sites:
+        problems.append("/: sem WebSite no JSON-LD")
+    elif orgs and not any((s.get("publisher") or {}).get("@id") == orgs[0].get("@id") for s in sites):
+        problems.append("/: WebSite.publisher não aponta para o @id da Organization")
+
+
+def check_page(url: str, known: set[str]) -> list[str]:
+    problems: list[str] = []
+    where = url[len(CANONICAL):] or "/"
+    head, err = parse(url)
+    if head is None:
+        return [f"{where}: {err}"]
+    lists = of_type(nodes(head, where, problems), "BreadcrumbList")
+    if not lists:
+        return problems + [f"{where}: sem BreadcrumbList"]
+    items = lists[0].get("itemListElement") or []
+    if len(items) < 2:
+        problems.append(f"{where}: BreadcrumbList com {len(items)} item")
+    if [i.get("position") for i in items] != list(range(1, len(items) + 1)):
+        problems.append(f"{where}: posições {[i.get('position') for i in items]}")
+    for item in items:
+        target = item.get("item")
+        if not item.get("name") or not isinstance(target, str):
+            problems.append(f"{where}: item sem name ou item ({item})")
+        elif target.rstrip("/") != CANONICAL and target not in known:
+            problems.append(f"{where}: item {target} fora do sitemap")
+    targets = [i.get("item") for i in items]
+    parts = url[len(CANONICAL):].strip("/").split("/")
+    for depth in range(1, len(parts)):
+        above = CANONICAL + "/" + "/".join(parts[:depth])
+        if above in known and above not in targets:
+            problems.append(f"{where}: {above[len(CANONICAL):]} está no sitemap e falta na trilha")
+    canonical = head.canonicals[0] if head.canonicals else ""
+    if items and items[-1].get("item") != canonical:
+        problems.append(f"{where}: último item {items[-1].get('item')} ≠ canonical {canonical or 'ausente'}")
+    return problems
+
+
+def main() -> int:
+    problems: list[str] = []
+    check_home(problems)
+    status, _, body = fetch(BASE + "/sitemap.xml")
+    if status != 200:
+        problems.append(f"/sitemap.xml: {status}")
+        locs: list[str] = []
+    else:
+        locs = LOC.findall(body.decode("utf-8", "replace"))
+    known = set(locs)
+    pages = [u for u in locs if u.startswith((CANONICAL + "/docs", CANONICAL + "/en/docs"))]
+    if not pages:
+        problems.append("nenhuma página de docs no sitemap")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for found in pool.map(lambda u: check_page(u, known), pages):
+            problems.extend(found)
+    if problems:
+        print(f"[seo] {len(problems)} problema(s) em {BASE}:")
+        for p in problems:
+            print("  -", p)
+        return 1
+    print(f"[seo] ok: home com canonical, Open Graph, Organization e WebSite; {len(pages)} páginas com BreadcrumbList")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
