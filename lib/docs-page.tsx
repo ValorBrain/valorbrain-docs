@@ -18,7 +18,8 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { getMDXComponents } from '@/components/mdx';
-import { gitConfig } from '@/lib/shared';
+import { gitConfig, SITE_URL } from '@/lib/shared';
+import { breadcrumbJsonLd, DOCS_SITE_NAME, JsonLd, type Crumb } from '@/lib/jsonld';
 
 type Slug = string[] | undefined;
 
@@ -36,6 +37,7 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
+      <JsonLd data={breadcrumbJsonLd(docsBreadcrumb(page, locale))} />
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
       <div className="flex flex-row gap-2 items-center border-b pb-6">
@@ -55,6 +57,25 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
       </DocsBody>
     </DocsPage>
   );
+}
+
+/**
+ * Breadcrumb of a docs page: the docs home, then every page above it by URL
+ * (the locale's introduction, the section index, ...), then the page. A level
+ * with no page of its own in the page's locale is skipped, so every item is a
+ * page that answers 200. Always at least two items.
+ */
+export function docsBreadcrumb(page: ReturnType<typeof resolveDocsPage>, locale: Locale): Crumb[] {
+  const pageLocale = page.locale ?? locale;
+  const crumbs: Crumb[] = [{ name: DOCS_SITE_NAME, url: `${SITE_URL}/` }];
+  for (let depth = 0; depth < page.slugs.length; depth++) {
+    const above = source.getPage(page.slugs.slice(0, depth), locale);
+    if (above && (above.locale ?? DEFAULT_LOCALE) === pageLocale) {
+      crumbs.push({ name: above.data.title, url: above.url });
+    }
+  }
+  crumbs.push({ name: page.data.title, url: page.url });
+  return crumbs;
 }
 
 export function docsMetadata(slug: Slug, locale: Locale): Metadata {

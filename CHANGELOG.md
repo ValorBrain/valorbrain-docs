@@ -9,6 +9,15 @@ and the project adheres to
 
 ### Added
 
+- Structured data and share tags for AI search and link previews: the home
+  declares its canonical, Open Graph and Twitter tags with a 1200x630 image
+  (`/og/home.png`) and `Organization` + `WebSite` JSON-LD (the same
+  `Organization` `@id` as valorbrain.com.br); every docs page (pt + en)
+  carries a `BreadcrumbList` that walks each section index above it.
+- `scripts/check-seo.py`: fails when the home loses its canonical, Open Graph
+  tags, image or JSON-LD, or when a sitemap page has no breadcrumb, skips a
+  section above it or ends on a URL that is not its canonical. Run it against
+  a started server: `python3 scripts/check-seo.py http://127.0.0.1:3012`.
 - Devin integration page (pt + en, FB-0196): a custom MCP over HTTP with
   OAuth at Devin's Personal, Organization or Enterprise scope (Access Personal
   on shared scopes), the Connect step for each person, Devin's warning that
