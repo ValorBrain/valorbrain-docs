@@ -66,6 +66,7 @@ z.object({
               title: z.string().min(5).max(200),
               content: z.string().min(20),
               collection: z.string().optional().describe("Default: agent-<you>"),
+              path: z.string().optional(),
               tags: z.array(z.string()).optional(),
               confidence: z.number().min(0).max(1).optional(),
               visibility: z.enum(['tenant', 'private'])
@@ -78,7 +79,7 @@ z.object({
 
 ## task_state
 
-Cross-session working state. goal = what done means (in __goals__ until complete); progress = milestones; read = goals+ledger. Ledger: checkpoint needs verified_by with coverage; question needs settled_by; next never empty; ledger_close (outcome + verified_by) ends it and leaves the queue; ledger_open reopens.
+Working state: goal = done criteria; progress = milestone; read = goals+ledger (limit/offset). Ledger: checkpoint (verified_by+coverage); question (settled_by); next non-empty; ledger_close/ledger_open.
 
 ```
 z.object({
@@ -94,6 +95,8 @@ z.object({
         question: z.string().optional().describe("open question text; checkpoint: the ?NN it settles"),
         settled_by: z.string().optional().describe("cheapest test that refutes it"),
         next: z.string().optional().describe("single next action"),
+        limit: z.number().optional(),
+        offset: z.number().optional(),
       }),
     }
 ```
@@ -768,7 +771,7 @@ z.object({
 
 ## upsert_keyed_fact
 
-Dated fact (fact_key, fact_value, as_of YYYY-MM-DD). Weaker caller vs protected winner → pending proposal. action=proposals lists; approve/decline: id + human_order (human's words).
+Write fact (fact_key, fact_value, as_of YYYY-MM-DD; no action). Queue only: action=proposals|approve|decline (id+human_order).
 
 ```
 z.object({
@@ -815,7 +818,7 @@ z.object({
 
 ## assert_authority_correction
 
-Correct a wrong/stale memory: saves an authority-keyed fact, supersedes prior values, soft-hides prose with losing_values (scope='tenant' opt-in sweep; dry_run previews; >25 needs confirm_prose_demotion). Human statement needs authority='human' + verbatim human_order on personal token; else 'agent'.
+Correct wrong/stale memory: saves authority-keyed fact, supersedes prior values, soft-hides prose with losing_values (scope='tenant' opt-in; dry_run previews; >25 needs confirm_prose_demotion). Human needs authority='human'+human_order on personal token.
 
 ```
 z.object({
@@ -844,6 +847,7 @@ z.object({
                 .boolean()
                 .optional()
                 .describe("Confirm >25 docs"),
+              exclude_docids: z.array(z.string().max(80)).max(200).optional(),
               vault: z.string().optional(),
             }),
     }
@@ -1022,7 +1026,7 @@ Cofre: a memória guarda só `secret://<nome>`; o valor só por get. put cria/at
 
 ```
 z.object({
-        action: z.enum(["put", "get", "list", "rotate", "delete"]),
+        action: z.enum(["put", "get", "list", "describe", "rotate", "delete"]),
         name: z.string().optional().describe("secret://<nome>"),
         value: z.string().optional().describe("put inline (vaza no transcript); prefira from_env/from_file"),
         from_env: z.string().optional().describe("var VALORBRAIN_SECRET_IN_<NOME>"),
