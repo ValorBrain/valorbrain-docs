@@ -7,6 +7,10 @@ Você divide uma refatoração entre quatro workers. Vinte minutos antes, na ses
 
 Trabalho em paralelo num harness de código se apoia em dois tipos de isolamento. O worktree isola arquivos. O subagente isola contexto. Os dois são de propósito, e é por causa deles que o arranjo escala. O que nenhum dos dois entrega é um caminho para uma decisão passar de um worker para os outros. Este guia coloca lado a lado o que Claude Code, Codex e Cursor documentam, traz um teste para você ver o que os seus workers recebem ao começar e mostra onde uma decisão precisa ser escrita para todo worker ler.
 
+<a href="/guides/subagents-and-worktrees-what-parallel-agents-share-pt.png">
+  <img src="/guides/subagents-and-worktrees-what-parallel-agents-share-pt.png" alt="Card: A regra estava na sua conversa. No briefing do quarto worker, não. À esquerda, a sessão principal, o que você disse no chat: 20 minutos antes, “Não mexe no adaptador legado de cobrança, o app mobile ainda chama ele.”; agora, “Divide a refatoração entre quatro workers.” Dali saem linhas para quatro workers em paralelo, cada um no próprio worktree. No briefing escrito pelo pai, os workers 1 a 3 têm “não mexer no adaptador legado” e não mexeram; o worker 4 tem um briefing mais curto, sem a regra, e reescreveu o adaptador. Git: nada colidiu, nenhum erro apareceu. Embaixo: onde a decisão precisa morar: arquivo de instruções, começo de cada worker, registro fora da sessão." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que um worker em paralelo recebe ao começar
 
 Um subagente não continua a sua conversa. O modelo pai escreve um briefing e o worker parte dali (citações no original):
