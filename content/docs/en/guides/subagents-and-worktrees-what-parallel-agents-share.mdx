@@ -7,6 +7,10 @@ You split a refactor across four workers. Twenty minutes earlier, in the main se
 
 Parallel work in a coding harness is built on two kinds of isolation. A worktree isolates files. A subagent isolates context. Both are deliberate, and both are the reason the setup scales. What neither gives you is a way for a decision to cross from one worker to the others. This guide puts side by side what Claude Code, Codex and Cursor document, gives you a drill to see what your own workers start with, and shows where a decision has to be written so that every worker reads it.
 
+<a href="/guides/subagents-and-worktrees-what-parallel-agents-share-en.png">
+  <img src="/guides/subagents-and-worktrees-what-parallel-agents-share-en.png" alt="Card: The rule was in your conversation. The fourth worker’s brief left it out. Left, the main session, what you said in the chat: 20 minutes earlier, “Leave the legacy billing adapter alone, the mobile app still calls it.”; now, “Split the refactor across four workers.” Lines go from there to four workers in parallel, each in its own worktree. In the brief written by the parent, workers 1 to 3 have “leave the legacy adapter alone” and left it alone; worker 4 has a shorter brief without it and rewrote the adapter. Git: nothing collided, no error printed. Below: where the decision has to live: instruction file, the start of each worker, a record outside the session." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## What a parallel worker starts with
 
 A subagent does not continue your conversation. The parent model writes it a brief and the worker starts from that:
