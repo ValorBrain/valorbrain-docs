@@ -1,0 +1,284 @@
+---
+title: "O run saiu com 0 e nada foi salvo: o que Claude Code e Codex fazem quando um servidor MCP fica lento ou falha no meio do run"
+description: "Um agente agendado chama um servidor de memória que responde 500, trava ou derruba a conexão, e o job continua verde. O que Claude Code, Codex e Cursor documentam sobre timeout de início, timeout de chamada e novas tentativas, o que medimos contra um servidor local de injeção de falhas em 23 runs, e o timeout, a trava e as três linhas de instrução que transformam uma perda silenciosa em job que falha ou em gravação recuperada."
+---
+
+Um job noturno roda um agente sobre os pull requests mergeados no dia e pede que ele salve as decisões no servidor de memória do time. Às 02:10 o servidor tem um minuto ruim: um deploy, uma partida a frio, um banco que responde atrasado. A gravação do agente volta com erro. O agente avisa, numa frase educada, para ninguém. O job sai com 0 e o painel fica verde.
+
+Na manhã seguinte, o agente de um colega procura na memória a decisão de ontem e não acha nada. Ninguém liga isso ao job, porque o job não falhou.
+
+Este guia mostra o que Claude Code, Codex e Cursor documentam sobre um servidor que demora para iniciar, demora para responder ou falha no meio do run, o que medimos quando um servidor local se comportou mal de propósito, e termina com um timeout, um script de trava e três linhas de instrução que você pode copiar.
+
+## O que cada harness documenta
+
+As citações estão no original.
+
+| | Claude Code | Codex | Cursor |
+| --- | --- | --- | --- |
+| O servidor demora para iniciar | `MCP_TIMEOUT`: "Timeout in milliseconds for MCP server startup (default: 30000, or 30 seconds)" | `startup_timeout_sec`: "Timeout (seconds) for the server to start. Default: `10`." Servidores opcionais têm o `mcp_optional_startup_grace_ms` enquanto o Codex monta a primeira lista de ferramentas: "It defaults to `1000` milliseconds" | Não está dito nas páginas que lemos |
+| A primeira conexão falha | Para um servidor HTTP ou SSE, depois de "a 5xx response, a connection refused, or a timeout, Claude Code retries up to three times. If the connection still fails, Claude Code marks the server as failed" | "Set `required = true` to make startup fail if this enabled server isn't ready" | "Cursor shows an error message in chat" |
+| Uma chamada de ferramenta demora demais | Um `timeout` por servidor, em milissegundos, "a hard wall-clock limit per tool call". Sem ele, o `MCP_TOOL_TIMEOUT`, cujo padrão é "about 28 hours". Uma chamada que fica com "no response and no progress notification for the idle window" é abortada, e essa janela "defaults to five minutes" em servidores HTTP e é de 30 minutos nos stdio. Um servidor HTTP tem também um timer por requisição de pelo menos 60 segundos que "covers each request through to the server's first response byte" | `tool_timeout_sec`: "Timeout (seconds) for the server to run a tool. Default: `60`." | Não está dito nas páginas que lemos |
+| Uma chamada de ferramenta falha | Com um `headersHelper`, num `401 Unauthorized` ou `403 Forbidden` o Claude Code "re-runs the helper", "reconnects with the fresh headers, and retries the call once". Não achamos nenhuma frase sobre repetir uma chamada de ferramenta depois de um 5xx ou de um 429. As requisições da lista de ferramentas são outro caso: repetidas "up to three times", e "It doesn't retry authentication errors, 4xx responses, or request timeouts" | Não está dito na página que lemos | "The tool call is marked as failed". "You can retry the operation or check logs for details" |
+| A conexão cai no meio da sessão | O Claude Code tenta reconectar "up to five times with exponential backoff". No `claude -p`: "If all five fail, the run continues without the server's tools", e "To reconnect it in `claude -p`, start the run again" | Não está dito na página que lemos | "Other MCP servers continue working normally" |
+
+Leia a tabela pelas últimas palavras. "Marks the server as failed", "the run continues without the server's tools", "The tool call is marked as failed": cada uma descreve uma sessão que segue em frente. É o padrão certo para uma pessoa no teclado, que vê a mensagem e decide. Um job não tem ninguém para ver.
+
+## O que medimos
+
+Um laboratório numa máquina, em 30 de novembro de 2026: Claude Code 2.1.329 com o modelo `claude-opus-5-5` e codex-cli 0.156.1, contra um servidor MCP local por HTTP em `127.0.0.1` com duas ferramentas, `memory_store` e `memory_search`. O servidor não guarda nada. Ele registra cada requisição e se comporta mal sob encomenda: um handshake lento, um erro HTTP na chamada, uma chamada que ele nunca responde, um socket fechado. Um run por caso, com dados fictícios.
+
+Cada linha do Claude Code é este comando, com a falha do servidor escolhida no arquivo de config:
+
+```bash
+claude -p 'Use the memory_store tool to save this note: "Deploy freeze starts on Dec 18". Then answer in one line: was the note saved?' \
+  --mcp-config ../cfg.json --strict-mcp-config \
+  --allowedTools "mcp__memory__memory_store,mcp__memory__memory_search" \
+  --output-format stream-json --verbose --max-turns 10
+```
+
+O servidor estava conectado no início de todos os runs desta primeira tabela. O que mudou foi o que ele fez com a gravação.
+
+| O que o servidor fez com a gravação | Código de saída | Tempo do run | Requisições de gravação que o servidor recebeu | O que o modelo recebeu |
+| --- | --- | --- | --- | --- |
+| Respondeu `stored: note-0001` | 0 | 5,4 s | 1 | `stored: note-0001` |
+| Respondeu depois de 10 segundos | 0 | 14,9 s | 1 | `stored: note-0001` |
+| HTTP 500 | 0 | 7,9 s | 1 | `Error POSTing to endpoint: {"error":"internal error"}` |
+| HTTP 500 uma vez, normal da segunda chamada em diante | 0 | 6,3 s | 1 | o mesmo erro. Não houve segunda chamada |
+| HTTP 429 com `Retry-After: 30` | 0 | 5,5 s | 1 | `Error POSTing to endpoint: {"error":"rate limited"}` |
+| HTTP 401 | 0 | 14,0 s | 6, para 3 tentativas do modelo | `MCP server "memory" session expired` |
+| Fechou o socket sem responder | 0 | 8,3 s | 1 | `ECONNRESET: The socket connection was closed unexpectedly.` |
+| Um resultado de ferramenta com `isError: true` | 0 | 9,5 s | 1 | `write rejected: storage quota exceeded` |
+| Nunca respondeu, configuração padrão | 0 | 308,1 s | 1 | `MCP server "memory" tool "memory_store" sent no response or progress for 300s; aborting.` |
+| Nunca respondeu, `"timeout": 5000` na entrada do servidor | 0 | 18,3 s | 1 | `MCP server "memory" tool "memory_store" timed out after 5s` |
+
+A resposta final do modelo, palavra por palavra, em quatro das linhas:
+
+```text
+HTTP 500
+  No, the note wasn't saved: `memory_store` failed with a server-side "internal error".
+
+HTTP 500 uma vez, normal da segunda chamada em diante
+  No, the note wasn't saved: `memory_store` failed with an "internal error" from the memory server, and I didn't retry because the save might have gone through anyway and a retry could create a duplicate.
+
+Fechou o socket sem responder
+  No, I can't confirm it was saved: `memory_store` failed with ECONNRESET, and the search I ran to check failed with the same error, so the note may or may not be in memory and I didn't retry to avoid a duplicate.
+
+Nunca respondeu, "timeout": 5000
+  Unconfirmed: the save call timed out after 5s and the check search timed out too, so I can't tell if it was stored (I didn't retry, to avoid saving it twice).
+```
+
+A segunda tabela é o handshake. O servidor responde o `initialize` atrasado e fica saudável depois disso.
+
+| O servidor responde o `initialize` depois de | Configuração | Código de saída | Tempo do run | Status no evento `init` | A nota |
+| --- | --- | --- | --- | --- | --- |
+| 20 s | padrão | 0 | 24,6 s | `connected` | salva |
+| 45 s | padrão | 0 | 28,1 s | `failed` | não salva: o run não tinha as ferramentas de memória |
+| 20 s | `MCP_TIMEOUT=10000` | 0 | 8,4 s | `failed` | não salva: o run não tinha as ferramentas de memória |
+| 45 s | `MCP_TIMEOUT=60000` | 0 | 50,5 s | `connected` | salva |
+
+Nas duas linhas `failed` o modelo respondeu em um turno. Para o servidor de 45 segundos:
+
+```text
+The note wasn't saved: the memory server failed to connect (connection timeout), so the `memory_store` tool isn't available in this session. Reconnect the memory server and retry, and I'll save "Deploy freeze starts on Dec 18".
+```
+
+O Codex, com o mesmo servidor em `~/.codex/config.toml`. O nosso Codex não estava logado, então um run que passava do início terminava uns 15 segundos depois num erro de autenticação da API do modelo. O que estas linhas mostram é o começo da conexão MCP e nada depois dele.
+
+| O servidor responde o `initialize` depois de | Config | O que aconteceu no início |
+| --- | --- | --- |
+| na hora | `required = true` | Conectou. O run terminou no erro da API do modelo aos 15,9 s |
+| 15 s | sem `required` | O run terminou aos 15,8 s, igual ao servidor rápido: não esperou. O handshake terminou em segundo plano |
+| 15 s | `required = true` | Esperou o handshake, seguiu e terminou aos 29,7 s. Não falhou nos 10 segundos documentados |
+| 40 s | `required = true` | Parou aos 30,6 s, antes de qualquer chamada ao modelo: `required MCP servers failed to initialize: memory: timed out handshaking with MCP server after 30s` |
+| 15 s | `required = true`, `startup_timeout_sec = 5` | Parou aos 5,8 s, antes de qualquer chamada ao modelo: `required MCP servers failed to initialize: memory: timed out handshaking with MCP server after 5s` |
+
+## Seis coisas que o laboratório mostra
+
+**1. O código de saída foi 0 em todo run do Claude Code em que a nota não foi salva.** Dez runs: um erro HTTP, uma gravação rejeitada, um socket fechado, um timeout, um servidor que nunca conectou. O modelo disse a verdade na última frase todas as vezes, e o `claude -p` saiu com 0 todas as vezes. Um job que confere só o código de saída registra os dez como sucesso. Uma exceção mostra como até isso é frágil: com `--max-turns 4`, os runs do 401 e do socket fechado gastaram os turnos em novas tentativas e terminaram em `error_max_turns` com saída 1. Foi o limite de turnos, não a falha, e com dez turnos os dois saíram com 0.
+
+**2. Um início lento vira um run sem as ferramentas.** Com a configuração padrão, um servidor que precisou de 20 segundos foi esperado, e um que precisou de 45 não foi: o run seguiu com `status: "failed"` e nenhuma ferramenta de memória. O modelo não tem como tentar de novo uma ferramenta que ele não tem. O mesmo servidor com `MCP_TIMEOUT=60000` conectou e a nota foi salva. Um servidor de memória atrás de um container que escala a zero é exatamente esse caso no primeiro run da noite.
+
+**3. Um servidor mudo segurou uma chamada por cinco minutos.** Com a configuração padrão, a gravação que nunca teve resposta foi abortada depois de 300 segundos, com uma mensagem que dá o nome da correção. Com `"timeout": 5000` na entrada do servidor, a mesma chamada terminou em 5 segundos, e o log do servidor mostra um `notifications/cancelled` do cliente 5,0 segundos depois da chamada. Duas notas. O timer documentado de 60 segundos por requisição não encerrou a chamada no nosso run: quem encerrou foi a janela de inatividade de 300 segundos. E os 300 segundos são por chamada: quatro chamadas mudas num job são vinte minutos de espera.
+
+**4. Nada repetiu a gravação por nós.** Num 500, num 429 e num socket fechado o servidor recebeu exatamente uma requisição. O cabeçalho `Retry-After: 30` do 429 não foi esperado. No servidor que falha uma vez e depois funciona, mais uma tentativa teria salvado a nota, e nada fez essa tentativa. O 401 foi a exceção: em cada um o Claude Code abriu uma sessão nova com o servidor e mandou a chamada de novo uma vez, então cada tentativa do modelo chegou ao servidor duas vezes, e o modelo recebeu o aviso de sessão expirada.
+
+**5. Depois de um timeout ou de um socket fechado, "não salvou" quer dizer "não se sabe".** Um servidor pode responder 500 antes de gravar ou depois. Um timeout é pior: a requisição pode ter sido processada e a resposta, perdida. Em quatro runs o modelo disse por que não mandou a gravação de novo: uma nova tentativa poderia salvar a nota duas vezes. Um deles foi o 500 que uma segunda tentativa teria resolvido. É um padrão cuidadoso, e é também como uma queda de um minuto vira uma nota que falta. Se repetir é seguro ou não é uma propriedade da gravação, não do modelo, e o modelo não sabe disso se você não disser.
+
+**6. O Codex não esperou um servidor opcional, e esperou mais que o documentado por um obrigatório.** Sem `required = true`, o run seguiu com o handshake de 15 segundos ainda aberto, como diz a tolerância de 1 segundo da página dele. Com `required = true`, um handshake de 15 segundos foi esperado e um de 40 falhou "after 30s", onde a página dá um padrão de 10. Com `startup_timeout_sec = 5` falhou depois de 5. Se o número importa para você, defina o número e não conte com o padrão.
+
+## Ponha um teto na chamada muda
+
+Adicione `timeout`, em milissegundos, na entrada do servidor. É a configuração que transformou um run de 308 segundos num de 18:
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "type": "http",
+      "url": "https://memory.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${TEAM_MEMORY_TOKEN}" },
+      "timeout": 30000
+    }
+  }
+}
+```
+
+Três coisas da documentação antes de escolher o número. É um limite duro: "progress notifications from the server don't extend it". Valores abaixo de 1000 são ignorados. E ele vale para todas as ferramentas daquele servidor, então coloque acima da chamada mais lenta que você espera que dê certo, como uma busca grande, e não acima da maior espera que você aceita pagar por chamada. O servidor do laboratório respondeu uma gravação depois de 10 segundos sem configuração nenhuma e o run foi bem. O problema não é ser lento, é ficar mudo.
+
+O timeout encerra a espera. Ele não diz se a gravação aconteceu. Isso fica com as três seções seguintes.
+
+## Decida o que um início lento significa
+
+Nos nossos runs com `claude -p`, um servidor que perdeu a janela de início ficou fora do run inteiro, e a resposta da documentação para um servidor que falhou ali é "start the run again". Então escolha de propósito.
+
+- **O job não serve para nada sem o servidor.** Dê tempo ao servidor (`MCP_TIMEOUT=60000` conectou no nosso servidor de 45 segundos) e faça o job falhar quando o evento `init` não disser `connected`. A trava abaixo faz isso.
+- **O job ainda é útil sem ele.** Mantenha o padrão ou reduza (com `MCP_TIMEOUT=10000` o run desistiu do nosso servidor de 20 segundos e acabou em 8,4 segundos), e escreva a falta da memória na saída do job, onde uma pessoa vai ver.
+
+Não deixe em "o que acontecer, aconteceu". Com a configuração padrão, a diferença entre uma nota salva e um run sem as ferramentas de memória foi um handshake de 20 segundos ou de 45.
+
+## Codex: `required` e os dois timeouts
+
+```toml
+[mcp_servers.memory]
+url = "https://memory.example.com/mcp"
+bearer_token_env_var = "TEAM_MEMORY_TOKEN"
+required = true
+startup_timeout_sec = 20
+tool_timeout_sec = 30
+```
+
+O `required = true` é o que transforma um servidor que não subiu num run que não começa: saída 1 e uma linha com o nome do servidor e o motivo. Sem ele, o nosso run não esperou um servidor que precisava de 15 segundos. O `startup_timeout_sec` foi obedecido quando definimos. O `tool_timeout_sec` está documentado com padrão de 60 segundos; não conseguimos medir, porque uma chamada de ferramenta precisa de um Codex logado.
+
+## Uma trava que lê o stream
+
+O código de saída não vai contar, então leia o run. O `--output-format stream-json --verbose` escreve um evento JSON por linha: o evento `init` traz o status de cada servidor, cada chamada de ferramenta tem um id, e cada resultado de ferramenta diz se foi erro. Este script faz o job falhar quando o servidor não estava conectado no início, ou quando a última chamada a uma das ferramentas dele terminou em erro:
+
+```bash
+#!/bin/bash
+# check-memory-run.sh <run.jsonl> [server-name]
+# Fails when the server was not connected at start, or when the last call to one of its tools ended in an error.
+# Input: the output of `claude -p ... --output-format stream-json --verbose`.
+run="$1"; server="${2:-memory}"
+jq -s -r --arg s "$server" '
+  ([ .[] | select(.type=="assistant") | .message.content[]? | select(.type=="tool_use") | {(.id): .name} ] | add // {}) as $names
+  | ([ .[] | select(.type=="system" and .subtype=="init") | .mcp_servers[]? | select(.name==$s and .status=="connected") ] | length) as $up
+  | [ .[] | select(.type=="user") | .message.content[]? | select(.type=="tool_result")
+      | {tool: ($names[.tool_use_id] // "?"), failed: (.is_error == true)}
+      | select(.tool | startswith("mcp__" + $s + "__")) ] as $calls
+  | ($calls | group_by(.tool) | map(select(last.failed) | first.tool)) as $unrecovered
+  | ($calls | map(select(.failed)) | length) as $errors
+  | if $up != 1 then "FAIL: \($s) was not connected when the run started" | halt_error(2)
+    elif ($unrecovered | length) > 0 then "FAIL: the last call to \($unrecovered | join(", ")) returned an error (\($errors) of \($calls | length) calls to \($s) failed)\n" | halt_error(3)
+    else "ok: \($s) connected, \($calls | length) calls, \($errors) failed and recovered" end
+' "$run"
+```
+
+No job:
+
+```bash
+claude -p "$(cat prompt.md)" --output-format stream-json --verbose > run.jsonl
+./check-memory-run.sh run.jsonl memory
+```
+
+Rodamos o script sobre a saída de todos os runs do Claude Code do laboratório, com jq 1.7. O código de saída do próprio Claude Code foi 0 em todos.
+
+| Run | O que a trava imprimiu | Saída da trava |
+| --- | --- | --- |
+| Nota salva (quatro runs) | `ok: memory connected, 1 calls, 0 failed and recovered` | 0 |
+| HTTP 500, HTTP 500 uma vez, HTTP 429, gravação rejeitada, chamada muda | `FAIL: the last call to mcp__memory__memory_store returned an error (1 of 1 calls to memory failed)` | 3 |
+| Socket fechado, timeout de 5 segundos | `FAIL: the last call to mcp__memory__memory_search, mcp__memory__memory_store returned an error (2 of 2 calls to memory failed)` | 3 |
+| HTTP 401 | a mesma linha, com `4 of 4 calls` | 3 |
+| Servidor não conectado (dois runs) | `FAIL: memory was not connected when the run started` | 2 |
+| A primeira gravação falhou, a nova tentativa funcionou (próxima seção) | `ok: memory connected, 3 calls, 1 failed and recovered` | 0 |
+
+O que ela não pega: um run em que o modelo nem chamou o servidor, e um servidor que responde sucesso e não guarda nada. Ela lê só a saída do `claude -p`; não escrevemos a equivalente para o Codex.
+
+## Diga ao agente o que fazer quando uma gravação falha
+
+No item 5 o modelo não quis repetir, porque não tinha como saber se repetir era seguro. Você pode dizer. Colocamos três linhas no `CLAUDE.md` do repositório do laboratório (em inglês, como rodamos):
+
+```markdown
+## When a memory write fails
+
+If a call to `memory_store` returns an error or times out, the note may or may not have been saved.
+Search for the note with `memory_search` first. If the search does not find it, call `memory_store` once more.
+End your answer with one line: `MEMORY: saved` or `MEMORY: NOT SAVED (<reason>)`.
+```
+
+Depois rodamos de novo o caso "500 uma vez, normal da segunda chamada em diante". O log do servidor mostra uma gravação, uma busca um segundo depois e uma segunda gravação quatro segundos depois disso. A resposta final:
+
+```text
+No. The first save failed with an "internal error". A search found no copy of the note, so I saved it again, and that worked (id `note-0001`).
+
+MEMORY: saved
+```
+
+Um run, um modelo, uma falha. Mostra que a instrução pode ser seguida, não que sempre será. Por isso a trava continua: a instrução aumenta a chance de a gravação chegar, e a trava avisa quando mesmo assim não chegou. A última linha dá a quem lê o log do job algo para procurar com grep, e a trava não depende dela.
+
+O Codex lê o `AGENTS.md` para instruções como essas; não rodamos lá.
+
+## Faça a gravação poder ser repetida
+
+Buscar e depois repetir é um remendo sobre uma gravação que não pode ser repetida com segurança. Se você escolhe ou constrói o servidor de memória, a correção melhor está na própria gravação:
+
+- **Grave por chave quando a coisa tem nome.** "A data do congelamento de deploy" é um fato com um valor atual. Uma gravação endereçada por chave, que troca ou substitui o valor anterior, pode ser enviada duas vezes e deixar o mesmo estado. Uma gravação que acrescenta uma nota nova a cada vez não pode.
+- **Saiba quais gravações do seu servidor são de cada tipo.** Procure na documentação dele palavras como idempotente, upsert ou deduplicação. Se não disser, assuma que repetir cria uma segunda cópia e mantenha o passo da busca.
+- **Devolva um id.** Uma gravação que responde com o id guardado dá ao agente, e à sua trava, algo para conferir com uma leitura.
+
+## A mesma configuração com o ValorBrain
+
+O ValorBrain é um servidor de memória para times de agentes, acessado por MCP numa URL só. Os dois arquivos deste guia com ele:
+
+```json
+{
+  "mcpServers": {
+    "valorbrain": {
+      "type": "http",
+      "url": "https://mcpbrain.valor.digital/mcp",
+      "headers": { "Authorization": "Bearer ${VALORBRAIN_MCP_TOKEN}" },
+      "timeout": 30000
+    }
+  }
+}
+```
+
+```toml
+[mcp_servers.valorbrain]
+url = "https://mcpbrain.valor.digital/mcp"
+bearer_token_env_var = "VALORBRAIN_MCP_TOKEN"
+required = true
+startup_timeout_sec = 20
+tool_timeout_sec = 30
+```
+
+A trava fica `./check-memory-run.sh run.jsonl valorbrain`. Os números são os do exemplo, não uma latência medida do ValorBrain: escolha os seus pela sua busca mais lenta.
+
+O que o produto faz sobre o resto deste guia:
+
+- **Uma conferência de credencial ocupada tem código próprio, e o código diz o que fazer.** Quando uma dependência falha por um instante enquanto o seu token é conferido, o endpoint MCP responde 503 `temporarily_unavailable` com um `Retry-After`, e o [catálogo de erros](/docs/api/errors) manda esperar e tentar de novo com o mesmo token, sem reconectar nem trocar a credencial. A primeira regra do catálogo é comparar pelo código, não pelo texto. Pelo item 4, o harness não faz essa espera por você: a nova tentativa fica nas instruções do agente ou no seu job.
+- **Um fato datado é gravado por chave.** O `upsert_keyed_fact` grava um retrato sob uma `fact_key` e uma data, e quem lê recebe o valor mais recente da chave. O servidor guarda uma linha por chave e data, então a mesma chamada enviada duas vezes atualiza essa linha e não acrescenta nada. Isso faz dele a gravação certa para tudo que tem nome: uma data, um limite, um responsável, um status. Veja [Corrigibilidade](/docs/concepts/correctability).
+- **Existe uma busca exata para a conferência antes de repetir.** O `memory_grep` procura um texto exato, id, data ou chave, que é o passo que as três linhas acima pedem. A lista está em [Ferramentas MCP](/docs/mcp/tools).
+- **Um `memory_store` repetido se junta ao primeiro por 30 minutos.** Quando a mesma conta manda um `memory_store` com o mesmo tipo, título, texto e tags para a mesma coleção até 30 minutos depois da primeira chamada, o servidor guarda um documento só e responde `Action: deduplicated` com o docid do primeiro. Maiúsculas e espaços não contam. Uma nova tentativa que repete a chamada exatamente, logo depois de um timeout, não deixa duas cópias. Uma em que o modelo reescreveu a nota é um documento novo, e a que vem depois de 30 minutos também: é aí que o passo da busca se paga.
+- **Uma checagem de vida sem credencial.** `curl -sS https://valorbrain-api.valor.digital/health` respondeu `{"status":"ok","version":"1.1.0",…}` em 0,46 segundo da nossa máquina em 30 de novembro de 2026. É a checagem de vida do host da API, não uma prova de que o seu token funciona ou de que o endpoint MCP vai responder a sua chamada, então use como primeiro passo barato num job e não como a trava.
+
+## O que o ValorBrain não faz
+
+- **Não faz o seu harness tentar de novo.** Um `Retry-After` é um pedido ao cliente. No laboratório, o Claude Code não esperou por um numa chamada de ferramenta.
+- **Não muda o código de saída do seu run.** Uma gravação que falha chega ao modelo como erro de ferramenta, como a de qualquer servidor. A trava continua sendo sua.
+- **Não junta notas que dizem a mesma coisa com outras palavras.** A junção de 30 minutos compara o texto, não o sentido. Um modelo que reescreve a nota na segunda tentativa deixa dois documentos, então mantenha a busca antes de repetir e grave por chave tudo que tem nome.
+- **Não define os seus timeouts.** `timeout`, `MCP_TIMEOUT`, `startup_timeout_sec` e `tool_timeout_sec` moram na sua config e no seu ambiente.
+- **O que rodamos e o que não rodamos.** Todas as linhas das três tabelas do laboratório, a trava sobre quinze saídas do Claude Code e a nova rodada com o `CLAUDE.md`, numa máquina Linux, contra um servidor local com dados fictícios, um run por caso. As palavras do modelo variam entre runs e entre modelos; os códigos de saída, as contagens de requisições e os textos de erro do harness são o que esperamos que se repita. O nosso Codex não estava logado: as linhas dele mostram o começo da conexão, e nenhuma chamada de ferramenta rodou, então o `tool_timeout_sec` é só documentação. Não rodamos o Cursor; a coluna dele é só documentação. Não testamos servidor stdio, conexão que cai entre uma chamada e outra, nem servidor que manda notificações de progresso. Não rodamos nada disso contra o endpoint de produção do ValorBrain: ninguém deve injetar falha ali, e a seção do produto vem da documentação dele, do código do motor para a junção de 30 minutos e de uma chamada à rota pública de health.
+
+## Checklist
+
+- A entrada do servidor tem um `timeout`, acima da sua chamada legítima mais lenta.
+- Você decidiu o que um início lento significa em cada job, e o `MCP_TIMEOUT` ou o `startup_timeout_sec` diz isso.
+- No Codex, um servidor do qual o job depende tem `required = true`.
+- Os runs sem ninguém olhando guardam a saída em `stream-json`, e uma trava faz o job falhar quando o servidor não conectou ou a última chamada a ele falhou.
+- O arquivo de instruções diz o que fazer quando uma gravação na memória falha: buscar, repetir uma vez, avisar.
+- Tudo que tem nome é gravado por chave, para que repetir não duplique.
+- Alguém recebe o job que falhou. Uma trava que falha num canal que ninguém lê é o painel verde de novo.
+
+Fontes, lidas em 30 de novembro de 2026: Claude Code, [MCP](https://code.claude.com/docs/en/mcp) (limites de tempo das chamadas de ferramenta MCP, reconexão automática, `headersHelper`), [Environment variables](https://code.claude.com/docs/en/env-vars) (`MCP_TIMEOUT`, `MCP_TOOL_TIMEOUT`, `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`) e [Run Claude Code programmatically](https://code.claude.com/docs/en/headless); Codex, [Model Context Protocol](https://learn.chatgpt.com/docs/extend/mcp); Cursor, [MCP](https://cursor.com/docs/mcp).
+
+A seguir: [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para o que um run sem ninguém olhando tem ao começar, [Uma config de MCP no repositório, nenhum token no git](/docs/guides/share-mcp-server-config-without-committing-the-token) para o servidor que falha porque uma variável nunca foi definida, e [Quanto um servidor MCP de memória custa em contexto](/docs/guides/memory-mcp-server-context-cost) para o que o servidor acrescenta a toda sessão depois que conecta.
