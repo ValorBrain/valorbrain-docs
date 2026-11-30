@@ -79,7 +79,7 @@ z.object({
 
 ## task_state
 
-Working state: goal = done criteria; progress = milestone; read = goals+ledger (limit/offset). Ledger: checkpoint (verified_by+coverage); question (settled_by); next non-empty; ledger_close/ledger_open.
+Task state (not memory_store): goal = target; progress = step; read = goals+ledger (limit/offset). Ledger: checkpoint (verified_by+coverage), open_question (settled_by), next, open/close.
 
 ```
 z.object({
@@ -153,7 +153,7 @@ z.object({
 
 ## multi_get
 
-Retrieve multiple documents by glob pattern or comma-separated list.
+Read multiple known docs by glob or comma-separated paths (batch get; use memory_retrieve to search).
 
 ```
 z.object({
@@ -255,7 +255,7 @@ z.object({
 
 ## memory_used
 
-Declare the memories used BEFORE the final answer: docids ('#ab12cd') or paths, fact keys in facts (creditados só com receipt) — the COMPLETE set; [] = empty. Declared use, not proof.
+Declare memories used BEFORE final answer: docids ('#ab12cd')/paths, facts (receipt credits); [] if none. Not proof.
 
 ```
 z.object({
@@ -302,7 +302,7 @@ z.object({
               waste_avoided: z.string().max(120).optional(),
               discounted: z.number().int().min(0).max(50).optional(),
               vault: z.string().optional(),
-            }).refine(
+            }).strict().refine(
               // FB-0387 (13/11/2026, otavio): a chamada só com `facts` era rejeitada — o schema
               // declarava `required=[]`, a mensagem pedia `docids` e o fato-chave (que é justificativa
               // legítima de uso) só passava com `docids: []` ou `receipt`. Descobrir isso custou duas
@@ -516,7 +516,7 @@ z.object({
 
 ## entity_cards
 
-Stable identity cards for the tenant + alias curation: alias_propose suggests merging same-thing names; alias_merge merges (tenant decision); alias_reject records NOT-same.
+List/curate entity cards & aliases (list|alias_propose|alias_merge|alias_reject). Use append_entity_card to add card lines.
 
 ```
 z.object({
@@ -538,7 +538,7 @@ z.object({
 
 ## append_entity_card
 
-Append IDENTITY/ATTRIBUTE/RELATIONSHIP/INSTRUCTION entries to an entity card.
+Add IDENTITY/ATTRIBUTE/RELATIONSHIP/INSTRUCTION lines to an entity card by entity_id (write sibling of entity_cards).
 
 ```
 z.object({
@@ -771,7 +771,7 @@ z.object({
 
 ## upsert_keyed_fact
 
-Write fact (fact_key, fact_value, as_of YYYY-MM-DD; no action). Queue only: action=proposals|approve|decline (id+human_order).
+Write dated operative fact (fact_key, fact_value, as_of YYYY-MM-DD; omit action) vs memory_store. Proposals: action=proposals|approve|decline (id+human_order).
 
 ```
 z.object({
@@ -1172,7 +1172,7 @@ z.object({
 
 ## team_inbox
 
-Teammate messages to you; unread count and recent items.
+Read teammate messages (unread count/items). Use team_message to reply; memory_prepare for full context.
 
 ```
 z.object({
@@ -1187,7 +1187,7 @@ z.object({
 
 ## team_briefing
 
-Slice of memory_prepare (compatibility): unread inbox, open handoffs, team mission, recent activity.
+Read-only team slice (inbox, handoffs, mission, activity). Subset of memory_prepare.
 
 ```
 z.object({
