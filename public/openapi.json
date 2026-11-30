@@ -3,7 +3,7 @@
   "info": {
     "title": "ValorBrain Engine API",
     "description": "REST interface for ValorBrain's memory engine — search, retrieval, document lifecycle, RAG chat, knowledge graph, and multi-tenant management.\n",
-    "version": "0.2.0",
+    "version": "1.1.0",
     "contact": {
       "name": "Valor Digital",
       "url": "https://valor.digital"
