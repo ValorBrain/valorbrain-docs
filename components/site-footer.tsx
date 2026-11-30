@@ -36,6 +36,9 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           <a className="hover:text-fd-primary" href="mailto:valorbrain@valor.digital">
             valorbrain@valor.digital
           </a>
+          <a className="hover:text-fd-primary" href="https://wa.me/5547991582170">
+            WhatsApp +55 47 99158-2170
+          </a>
         </nav>
       </div>
     </footer>

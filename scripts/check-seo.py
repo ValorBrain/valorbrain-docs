@@ -13,6 +13,9 @@ an absolute URL on the canonical host that is in the sitemap (or the home),
 every page of the sitemap above it by URL in between, the last one equal to
 the page's own canonical.
 
+Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
+and has the mailto and the WhatsApp link (two contact signals for the audit).
+
 Exit 1 on any failure, listing each one.
 """
 from __future__ import annotations
@@ -36,6 +39,9 @@ TRUST_LINKS = {
     "Privacidade": "https://valorbrain.com.br/legal/privacy/",
 }
 CONTACT_MAILTO = "mailto:valorbrain@valor.digital"
+# The public sales WhatsApp (valorbrain.com.br src/content/sales-channels.ts).
+# With the mailto it makes the two contact signals the GEO audit asks for.
+CONTACT_WHATSAPP = "https://wa.me/5547991582170"
 
 
 class Head(HTMLParser):
@@ -116,6 +122,8 @@ def check_footer_links(head: Head, where: str, problems: list[str]) -> None:
             problems.append(f"{where}: rodapé sem link para {label} ({target})")
     if CONTACT_MAILTO not in hrefs:
         problems.append(f"{where}: rodapé sem mailto para valorbrain@valor.digital")
+    if normalized_href(CONTACT_WHATSAPP) not in hrefs:
+        problems.append(f"{where}: rodapé sem link de WhatsApp ({CONTACT_WHATSAPP})")
 
 
 def nodes(head: Head, where: str, problems: list[str]) -> list[dict]:
