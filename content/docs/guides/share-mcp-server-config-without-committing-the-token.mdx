@@ -16,6 +16,10 @@ A versão cuidadosa falha de outro jeito. Você troca o valor por `${TEAM_MEMORY
 
 Este guia coloca lado a lado o que Claude Code, Codex e Cursor documentam sobre uma config de servidor que mora no repositório, mostra o que medimos com a variável definida, ausente, vazia ou com valor padrão, e termina com os três arquivos, uma checagem e uma trava que você pode copiar.
 
+<a href="/guides/share-mcp-server-config-without-committing-the-token-pt.png">
+  <img src="/guides/share-mcp-server-config-without-committing-the-token-pt.png" alt="Card: Na tela, [REDACTED]. No .mcp.json, o seu token. À esquerda, um terminal com o Claude Code 2.1.329: o comando claude mcp add --transport http --scope project memory https://memory.example.com/mcp --header com Authorization: Bearer lab-token-ana, e a resposta: Added HTTP MCP server memory with URL https://memory.example.com/mcp to project config, Headers com Authorization: [REDACTED], marcado “parece resolvido”, e File modified: .mcp.json. À direita, o arquivo .mcp.json que ele escreveu, marcado “o valor em texto puro”: mcpServers, memory, type http, a url e, em headers, a linha Authorization: Bearer lab-token-ana, destacada em vermelho e ligada à linha do [REDACTED]. Embaixo: git commit, depois o token no histórico de todo clone, depois o agente de cada colega lê e grava como você. Numa faixa escura, a versão cuidadosa: ${TEAM_MEMORY_TOKEN}, a pessoa nova nunca exporta, servidor failed, todo run sai com 0." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que cada harness documenta
 
 As citações estão no original.
