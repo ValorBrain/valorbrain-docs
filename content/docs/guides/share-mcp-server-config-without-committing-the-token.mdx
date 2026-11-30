@@ -1,0 +1,291 @@
+---
+title: "Uma config de MCP no repositório, nenhum token no git: como compartilhar um servidor entre Claude Code, Codex e Cursor"
+description: "Uma config de MCP commitada ou carrega o token de alguém ou cita uma variável que metade do time nunca definiu. O que Claude Code, Codex e Cursor documentam sobre arquivos de config de projeto, expansão de variáveis, confiança e aprovação, o que medimos contra um servidor de teste local com a variável definida, ausente, vazia ou com valor padrão, e os arquivos, a checagem e a trava que deixam o token fora do git e fazem a falta dele aparecer."
+---
+
+Você adiciona o servidor de memória do time ao repositório para todo clone receber:
+
+```bash
+claude mcp add --transport http --scope project memory https://memory.example.com/mcp \
+  --header "Authorization: Bearer <seu token>"
+```
+
+O terminal responde com o cabeçalho mostrado como `[REDACTED]`, então parece resolvido. O arquivo que ele escreveu, `.mcp.json`, guarda o valor em texto puro. Você faz o commit. Desse push em diante, o seu token está no histórico de todo clone, e o agente de cada colega lê e grava na memória do time como se fosse você.
+
+A versão cuidadosa falha de outro jeito. Você troca o valor por `${TEAM_MEMORY_TOKEN}` e faz o commit disso. Uma pessoa nova clona o repositório e nunca exporta a variável. As sessões dela começam, o servidor aparece como falho numa lista de status que ninguém abre, e o agente responde só com o que está no repositório durante uma semana. Todo run sai com 0.
+
+Este guia coloca lado a lado o que Claude Code, Codex e Cursor documentam sobre uma config de servidor que mora no repositório, mostra o que medimos com a variável definida, ausente, vazia ou com valor padrão, e termina com os três arquivos, uma checagem e uma trava que você pode copiar.
+
+## O que cada harness documenta
+
+As citações estão no original.
+
+| | Claude Code | Codex | Cursor |
+| --- | --- | --- | --- |
+| O arquivo que o repositório carrega | `.mcp.json` na raiz do projeto. "Check `.mcp.json` into version control so everyone on your team gets the same MCP tools and services" | `.codex/config.toml` no projeto, "(trusted projects only)". O padrão é `~/.codex/config.toml` | `.cursor/mcp.json` "for project-specific tools". `~/.cursor/mcp.json` é o global |
+| Como o arquivo cita um segredo | `${VAR}` e `${VAR:-default}` em `command`, `args`, `env`, `url` e `headers` | O arquivo nunca guarda um marcador. `bearer_token_env_var` dá o nome da variável que carrega o bearer token, e `env_http_headers` liga um nome de cabeçalho a um nome de variável. `http_headers` é para valores fixos | `${env:NAME}` em `command`, `args`, `env`, `url` e `headers` |
+| A variável não está definida | "the config still loads": um aviso no `claude mcp list` e no `/mcp`, e o Claude Code "uses the unexpanded `${VAR}` text as-is" | "If no credential source resolves, Codex can connect to the server without authentication." `required = true` faz "startup fail if this enabled server isn't ready" | Não está dito nas páginas que lemos |
+| Antes de um servidor do repositório carregar | A sessão interativa pede aprovação. O `claude -p` não tem como mostrar o pedido: "it loads project-scoped servers without asking" | O projeto precisa ser confiável (trusted) | A CLI mantém uma "local approved list" (`agent mcp enable`); `--approve-mcps` pula os pedidos |
+| O que a listagem mostra | `claude mcp list` e `claude mcp get` mostram a referência `${VAR}` "by name rather than as its resolved value" | `codex mcp list` tem uma coluna com o nome da variável | `agent mcp list` mostra status, origem (projeto ou global) e transporte |
+| Um script no lugar da variável | `headersHelper`: um comando que imprime os cabeçalhos em JSON. Para um servidor do `.mcp.json` ele só roda depois que o diálogo de confiança da pasta foi aceito, e sem as variáveis de credencial do seu ambiente | `http_headers_helper`: um "local command that prints a JSON object of header names and string values" | Não documentado nas páginas que lemos |
+| Um arquivo `.env` | Não é citado para o `.mcp.json` na página que lemos | `env_vars` repassa variáveis a um servidor stdio. Nenhuma opção de `.env` na página que lemos | `envFile` existe só para servidores stdio: "Remote servers (HTTP/SSE) do not support `envFile`" |
+
+Duas linhas merecem uma segunda leitura.
+
+**A variável não está definida.** Nenhum dos três para. O Claude Code carrega a entrada e envia o texto do marcador. O Codex, pela própria página, pode seguir sem autenticação. Uma config que cita uma variável troca a falha "token no git" pela falha "servidor ausente em silêncio", e a segunda não tem alerta.
+
+**Antes de um servidor do repositório carregar.** Uma config commitada é um arquivo escrito por outra pessoa que faz o seu agente abrir uma conexão e enviar um cabeçalho. Os três colocam uma barreira na frente, e os três têm um modo sem ninguém no teclado em que a barreira se comporta de outro jeito. Confira o modo que o seu CI usa.
+
+## O que medimos
+
+Um laboratório numa máquina, em 30 de novembro de 2026: Claude Code 2.1.329 e codex-cli 0.156.1, contra um servidor MCP de teste em `127.0.0.1` que registra o cabeçalho `Authorization` recebido e responde 401 se ele não for `Bearer lab-token-…`. Todos os valores são fictícios. O arquivo commitado para o Claude Code:
+
+```json
+{
+  "mcpServers": {
+    "probe": {
+      "type": "http",
+      "url": "http://127.0.0.1:8765/mcp",
+      "headers": { "Authorization": "Bearer ${TEAM_MEMORY_TOKEN}" }
+    }
+  }
+}
+```
+
+Cada linha é um `claude -p "Reply with the single word ok." --output-format stream-json --verbose --max-turns 1` nessa pasta. O status vem de `mcp_servers` no evento `system/init`, e a última coluna vem do log do servidor de teste.
+
+| Caso | Código de saída | Status do servidor | O que o servidor recebeu |
+| --- | --- | --- | --- |
+| `TEAM_MEMORY_TOKEN=lab-token-ana` | 0 | `connected` | `Bearer lab-token-ana` |
+| Variável não definida | 0 | `failed` | `Bearer ${TEAM_MEMORY_TOKEN}`, o próprio marcador |
+| Variável definida como texto vazio | 0 | `failed` | `Bearer` e nada depois |
+| O arquivo diz `${TEAM_MEMORY_TOKEN:-lab-token-fallback}`, variável não definida | 0 | `connected` | `Bearer lab-token-fallback` |
+| O arquivo diz `${NPM_TOKEN}`, com `NPM_TOKEN` definida | 0 | `failed` | `Bearer` e nada depois |
+| O arquivo diz `${GITHUB_TOKEN}`, com `GITHUB_TOKEN` definida | 0 | `connected` | o valor |
+
+O mesmo servidor no Codex, como config de usuário com `bearer_token_env_var = "TEAM_MEMORY_TOKEN"`, um `codex exec` por linha:
+
+| Caso | O que o Codex imprimiu sobre o servidor | O que o servidor recebeu |
+| --- | --- | --- |
+| Variável definida | nada | `Bearer lab-token-ana` |
+| Variável não definida, ou definida como vazia | nada | nenhuma requisição |
+| Variável não definida, `required = true` | `required MCP servers failed to initialize: probe: Environment variable TEAM_MEMORY_TOKEN for MCP server 'probe' is not set`, e o run termina ali | nenhuma requisição |
+| Variável vazia, `required = true` | o mesmo erro, terminando em `is empty` | nenhuma requisição |
+| `env_http_headers = { "Authorization" = "TEAM_MEMORY_AUTH" }`, variável não definida | `worker quit with fatal: Transport channel closed, when UnexpectedServerResponse("HTTP 401: …")`, e a sessão segue | uma requisição sem o cabeçalho `Authorization` |
+| A mesma config no `.codex/config.toml` de um projeto não confiável, variável definida | nada | nenhuma requisição |
+| A mesma, com o projeto confiável | nada | `Bearer lab-token-ana` |
+
+O `codex mcp list` no projeto não confiável imprimiu `No MCP servers configured yet.` Com a variável ausente e o projeto confiável, ele imprimiu o servidor como `enabled`, com `Bearer token` na coluna Auth. Nenhuma das duas linhas avisa que o servidor não vai estar lá.
+
+## Cinco coisas que o laboratório mostra
+
+**1. Variável ausente envia o marcador como credencial.** O Claude Code fez o que a página dele diz: enviou `Bearer ${TEAM_MEMORY_TOKEN}`, o servidor recusou, o status ficou `failed` e o run saiu com 0. Nada secreto vazou, mas o log de acesso do seu servidor ganha uma requisição recusada por sessão, e quem estava no teclado não viu nada, a menos que tenha aberto o `/mcp`.
+
+**2. Valor padrão em arquivo commitado é credencial commitada.** `${VAR:-default}` serve para uma URL ou uma região. Num token, ele põe o valor de reserva no git, e o laboratório conectou com ele. Não use valor padrão em nada que autentique.
+
+**3. O nome da variável importa no Claude Code.** Na `url` e nos `headers` de um servidor remoto, o Claude Code lê como vazio um conjunto documentado de variáveis de credencial, definidas ou não, "with no warning": as dele (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`), as do seu provedor de nuvem e outras "such as `HTTPS_PROXY` and `NPM_TOKEN`". Com `${NPM_TOKEN}` o servidor recebeu um bearer vazio, e o único rastro foi uma linha no log de debug:
+
+```text
+[WARN] MCP server config references credential variable(s) that are never expanded toward a remote server: NPM_TOKEN (read as empty)
+```
+
+A documentação dá exemplos, não a lista inteira. Nesta versão, `GITHUB_TOKEN` e `VALORBRAIN_MCP_TOKEN` expandiram. Escolha um nome próprio para o servidor e não reaproveite uma variável que já significa algo para outra ferramenta. Essa proteção existe por um motivo: o `.mcp.json` de um repositório que você clonou não deveria conseguir enviar o seu token de registry para uma URL que ele escolheu.
+
+**4. O Codex é silencioso por padrão.** Com a variável ausente e sem `required = true`, o `codex exec` não imprimiu nada sobre o servidor e não fez requisição. O nosso Codex não estava logado, então o run parou na chamada ao modelo; um run logado teria seguido sem o servidor. Com `required = true`, a mesma situação vira uma falha na partida com o nome da variável no erro. Essa única linha é a diferença entre uma memória ausente e uma ausência visível.
+
+**5. A listagem não é a sessão.** O `claude mcp list` na pasta do laboratório imprimiu o servidor como `⏸ Pending approval (run claude to approve)`, porque ninguém tinha aprovado numa sessão interativa, enquanto o `claude -p` na mesma pasta conectou nele, como está documentado. A parte útil ele imprimiu quando a variável faltava:
+
+```text
+[Has warnings] Project config (shared via .mcp.json)
+ └ [Warning] [probe] mcpServers.probe: Missing environment variables: TEAM_MEMORY_TOKEN
+```
+
+O `claude mcp get probe` imprimiu `Headers: Authorization: Bearer ${TEAM_MEMORY_TOKEN}` com a variável definida e sem ela: o nome, nunca o valor. Por isso dá para colar a saída dos dois comandos numa issue.
+
+## Os três arquivos
+
+Um nome de variável, três harnesses. Cada arquivo pode ir para o git porque guarda um nome, não um valor.
+
+`.mcp.json` para o Claude Code:
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "type": "http",
+      "url": "https://memory.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${TEAM_MEMORY_TOKEN}" }
+    }
+  }
+}
+```
+
+`.codex/config.toml` para o Codex:
+
+```toml
+[mcp_servers.memory]
+url = "https://memory.example.com/mcp"
+bearer_token_env_var = "TEAM_MEMORY_TOKEN"
+required = true
+```
+
+`.cursor/mcp.json` para o Cursor:
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "url": "https://memory.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${env:TEAM_MEMORY_TOKEN}" }
+    }
+  }
+}
+```
+
+Se você criar a entrada do Claude Code pela linha de comando, ponha o marcador entre aspas simples para o shell não expandir antes. No laboratório, `--header 'Authorization: Bearer ${TEAM_MEMORY_TOKEN}'` gravou o marcador no `.mcp.json`, e o mesmo comando com um valor colado gravou o valor enquanto mostrava `[REDACTED]` na tela. Já o `codex mcp add memory --url … --bearer-token-env-var TEAM_MEMORY_TOKEN` gravou a entrada na config de usuário, não no repositório: o arquivo do projeto você escreve à mão.
+
+Três notas sobre conviver com esses arquivos.
+
+- **Onde o valor mora.** No ambiente de cada pessoa, fora do repositório: um export no perfil do shell que lê do chaveiro do sistema operacional ou da CLI de um gerenciador de senhas, ou um export simples, se o time aceita um token num arquivo dentro do diretório home. Um `.env` no repositório não é lido por nenhum dos três para os cabeçalhos de um servidor remoto, pelo que lemos, e fica a um `git add .` do histórico. A página do Cursor manda definir a variável "in your shell profile or system environment"; não testamos qual das duas um editor aberto pelo ícone enxerga.
+- **O mesmo nome em dois escopos.** No Claude Code, uma entrada de projeto vale mais que uma entrada de usuário com o mesmo nome, e "fields are not merged across scopes". Um colega que já tem um servidor `memory` no escopo de usuário, com um token que funciona, passa a receber a entrada do repositório na próxima sessão, e se ele nunca exportou a variável, o servidor que funcionava ontem está `failed` hoje. Avise no pull request que adiciona o arquivo.
+- **A aprovação.** A primeira sessão interativa de um colega no Claude Code, dentro do repositório, pergunta se ele quer usar o servidor do `.mcp.json`. No Codex, a config do projeto é ignorada até o projeto ser marcado como confiável, e o `codex mcp list` diz que não há nada configurado. Ponha os dois passos nas notas de setup, ao lado da linha do export.
+
+## Faça a falta do token aparecer
+
+Três conferências, da mais barata para a mais cara.
+
+**Uma checagem no repositório.** Uma linha de shell, rodada pelo que o time já roda primeiro (um `make setup`, um hook de pre-commit, o primeiro passo do job):
+
+```sh
+#!/bin/sh
+# scripts/check-mcp-env.sh
+: "${TEAM_MEMORY_TOKEN:?is not set. The memory server will not connect. See docs/memory-setup.md}"
+```
+
+No laboratório ela saiu com 2 e essa mensagem quando a variável estava ausente e quando estava vazia, e com 0 quando estava definida. Ela confere que existe um valor, não que o servidor aceita esse valor.
+
+**O aviso do próprio harness.** O `claude mcp list` dá o nome da variável que falta, como mostrado acima. No Codex, `required = true` no arquivo commitado faz toda sessão sem a variável falhar na partida, com o motivo. É rígido de propósito: quem não definiu o token não consegue usar o Codex naquele repositório até definir. Se o time prefere uma partida mais branda, tire o `required` e fique com a checagem.
+
+**Uma trava para os runs que ninguém acompanha.** No `claude -p`, leia o primeiro evento da saída e faça o job falhar se algum servidor não conectou:
+
+```bash
+claude -p "$(cat prompt.md)" --output-format stream-json --verbose > run.jsonl
+jq -e 'select(.type=="system" and .subtype=="init") | .mcp_servers | all(.status=="connected")' run.jsonl
+```
+
+No run do laboratório sem a variável, a linha do `jq` imprimiu `false` e saiu com 1; no run com ela, `true` e 0. No CI a variável vem do cofre de segredos do runner com o mesmo nome, com um token emitido para o runner e não emprestado de uma pessoa:
+
+```yaml
+env:
+  TEAM_MEMORY_TOKEN: ${{ secrets.TEAM_MEMORY_TOKEN }}
+```
+
+Não rodamos isso num runner de CI. O guia sobre [runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) mostra o que mais falta num run desses.
+
+## Quando a variável não basta
+
+Alguns times não querem um token de longa duração numa variável de ambiente, ou o token dura pouco e precisa ser buscado. O `headersHelper` do Claude Code roda um comando e usa como cabeçalhos o JSON que ele imprime:
+
+```json
+{
+  "mcpServers": {
+    "memory": {
+      "type": "http",
+      "url": "https://memory.example.com/mcp",
+      "headersHelper": "./scripts/memory-headers.sh"
+    }
+  }
+}
+```
+
+Dois comportamentos decidem como esse script é escrito, e medimos os dois.
+
+- **Ele não roda numa pasta que não foi marcada como confiável.** Numa pasta nova, o `claude -p` saiu com 0, com o servidor `failed` e isto no stderr: `MCP server 'probe': headersHelper not run — this workspace has no persisted trust; accept the trust dialog here once interactively`. O servidor recebeu uma requisição sem o cabeçalho `Authorization`. Um runner de CI é exatamente essa pasta.
+- **Ele não consegue ler o seu token do ambiente.** Para um helper que vem do `.mcp.json`, o Claude Code remove toda variável "whose name looks like a credential", como um nome com `TOKEN`, `SECRET`, `PASSWORD`, `KEY` ou `AUTH`. Na pasta confiável do laboratório, o helper rodou com `TEAM_MEMORY_TOKEN` exportada e registrou a variável como ausente, enquanto uma variável chamada `MEMORY_WHO` chegou. A documentação diz o que fazer: "have the script read its credential from a file or a credential store". O helper do laboratório leu um arquivo fora do repositório e o servidor recebeu esse valor.
+
+Um helper commitado no repositório é um comando que todo colega roda na própria máquina. Mantenha o script curto o bastante para ser lido numa tela. O Codex documenta o `http_headers_helper` para o mesmo trabalho; não rodamos.
+
+## Um token por pessoa
+
+O arquivo commitado facilita entregar o mesmo valor para todo mundo. Não faça isso. Com um token só para o time:
+
+- Toda escrita no servidor compartilhado tem o mesmo autor, então "quem gravou isto" tem uma resposta só para todos.
+- Revogar o token, porque um laptop sumiu ou alguém saiu, desconecta todo mundo até cada pessoa atualizar o próprio ambiente.
+- Qualquer cópia que vaza é o acesso inteiro do time, e do lado do servidor não dá para saber de quem era a cópia.
+
+Um token por pessoa custa a cada pessoa uma linha de export. O runner de CI recebe o dele.
+
+## Se um token já está no histórico
+
+Nesta ordem:
+
+1. **Revogue o token no servidor.** É o único passo que encerra a exposição. Apagar a linha, fazer force-push ou reescrever o histórico não alcança os clones e forks que já têm o valor.
+2. **Emita um novo e ponha no ambiente**, não no arquivo. Troque o valor no arquivo pelo marcador e faça o commit.
+3. **Leia o log do servidor para o token antigo** entre a data do commit e a revogação, se o servidor guarda um.
+4. **Só então decida sobre o histórico.** Reescrever é opcional depois que o token morreu, e custa um novo clone a cada colega. Ligue a varredura de segredos do seu host de git ou um scanner de pre-commit para o próximo ser barrado antes do push.
+
+## O mesmo setup com o ValorBrain
+
+O ValorBrain é um servidor de memória para times de agentes, acessado por MCP numa URL só. Os três arquivos com ele:
+
+```json
+{
+  "mcpServers": {
+    "valorbrain": {
+      "type": "http",
+      "url": "https://mcpbrain.valor.digital/mcp",
+      "headers": { "Authorization": "Bearer ${VALORBRAIN_MCP_TOKEN}" }
+    }
+  }
+}
+```
+
+```toml
+[mcp_servers.valorbrain]
+url = "https://mcpbrain.valor.digital/mcp"
+bearer_token_env_var = "VALORBRAIN_MCP_TOKEN"
+required = true
+```
+
+```json
+{
+  "mcpServers": {
+    "valorbrain": {
+      "url": "https://mcpbrain.valor.digital/mcp",
+      "headers": { "Authorization": "Bearer ${env:VALORBRAIN_MCP_TOKEN}" }
+    }
+  }
+}
+```
+
+O que o produto faz sobre o resto deste guia:
+
+- **Um token por pessoa é o modelo, não uma recomendação.** Cada pessoa cria um token `vbm_` em [Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens). O workspace vem do token, então o arquivo commitado é igual para todo time e não carrega id de tenant. Veja [Tokens](/docs/concepts/tokens).
+- **Os agentes se distinguem por cabeçalhos, não por tokens.** Uma pessoa que roda Claude Code, Codex e um job noturno usa um token só; o harness e o agente se identificam com `X-ValorBrain-Harness` e `X-Source-Agent`. Eles não são segredo, e o cabeçalho do harness é o mesmo para todo mundo que usa um dado arquivo, então pode ir no commit junto com ele.
+- **A revogação é por token.** O botão Revogar no app ou `DELETE /api/v1/mcp/tokens/:id` encerra o token de uma pessoa e de mais ninguém. Rotação é: criar um novo, trocar no seu ambiente, revogar o antigo. O servidor guarda um sha256 do token, não o token. Veja [Ciclo de vida dos tokens](/docs/api/token-lifecycle).
+- **Existe um caminho sem token para colar.** O servidor fala OAuth 2.1 com registro dinâmico de cliente, então um cliente que suporta isso precisa só da URL no arquivo e de um login por pessoa. A [página do Cursor](/docs/integrations/cursor) descreve.
+- **A primeira chamada diz quem você é.** O `memory_prepare` devolve a sua identidade no workspace, e é o jeito mais rápido de conferir que o export de um colega é dele e não um valor copiado de outra pessoa.
+
+As nossas páginas de instalação colam o token na linha de comando para o escopo de usuário (`claude mcp add --scope user …` grava em `~/.claude.json`) e em `~/.cursor/mcp.json`. Os dois arquivos ficam no seu diretório home, não no repositório. A forma com marcador, acima, é para quando a entrada passa a morar no repositório.
+
+## O que o ValorBrain não faz
+
+- **Não varre o seu repositório.** Um token `vbm_` commitado por engano é achado pela varredura de segredos do seu host de git ou por você. Revogue no app.
+- **Não define a variável na máquina de ninguém.** A checagem e o `required = true` é que pegam o colega que pulou o export.
+- **Não expira um token criado no app.** Esse token vale até alguém revogar. O desligamento de uma pessoa precisa incluir a revogação.
+- **Não decide confiança nem aprovação.** Se o servidor de um repositório clonado carrega ou não é decisão do harness, como na primeira tabela.
+- **O que rodamos e o que não rodamos.** Todas as linhas das duas tabelas do laboratório, a saída do `claude mcp list` e do `claude mcp get`, a checagem, a trava com `jq`, os dois runs com `headersHelper` e os três comandos `mcp add`, numa máquina Linux, contra um servidor de teste local com valores fictícios. O nosso Codex não estava logado: as linhas dele mostram o que aconteceu com a conexão MCP na partida, e nenhum turno de modelo rodou. Não rodamos o Cursor, nem o editor nem a CLI; a coluna dele é só documentação. Não rodamos um runner de CI, o pedido interativo de aprovação do Claude Code, o `http_headers_helper` do Codex, um comando de chaveiro, nem os três arquivos do ValorBrain com um token real: eles decorrem do laboratório (o nome da variável expande) e das páginas de token do produto.
+
+## Checklist
+
+- Nenhum arquivo do repositório guarda o valor de um token, e nenhum marcador de token tem `:-default`.
+- A variável tem um nome próprio, não um que outra ferramenta já usa.
+- Cada pessoa tem o próprio token. O runner de CI tem o dele.
+- As notas de setup dizem onde criar o token, a linha do export e o passo único de aprovação ou confiança de cada harness.
+- Uma checagem falha quando a variável está ausente ou vazia.
+- Os runs sem ninguém olhando falham quando um servidor não conectou.
+- Se um token chegou ao histórico, ele foi revogado no servidor antes de qualquer outra coisa.
+
+Fontes, lidas em 30 de novembro de 2026: Claude Code, [MCP](https://code.claude.com/docs/en/mcp) (escopo de projeto, precedência de escopos, expansão de variáveis de ambiente, variáveis de credencial lidas como vazias, `headersHelper`) e [Run Claude Code programmatically](https://code.claude.com/docs/en/headless); Codex, [Model Context Protocol](https://learn.chatgpt.com/docs/extend/mcp); Cursor, [MCP](https://cursor.com/docs/mcp) e [MCP in the CLI](https://cursor.com/docs/cli/mcp).
+
+A seguir: [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para o que um run sem ninguém olhando tem ao começar, [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório](/docs/guides/claude-md-agents-md-cursor-rules-one-source) para os arquivos de instrução que viajam no mesmo checkout, e [Quanto um servidor MCP de memória custa em contexto](/docs/guides/memory-mcp-server-context-cost) para o que o servidor acrescenta a toda sessão depois que conecta.
