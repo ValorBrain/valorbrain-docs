@@ -24,6 +24,7 @@
     "what-survives-context-compaction-agent-sessions",
     "subagents-and-worktrees-what-parallel-agents-share",
     "headless-and-scheduled-agent-runs-what-they-start-with",
-    "share-mcp-server-config-without-committing-the-token"
+    "share-mcp-server-config-without-committing-the-token",
+    "when-the-mcp-server-is-slow-or-fails-mid-run"
   ]
 }
