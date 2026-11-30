@@ -24,11 +24,18 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
+from urllib.parse import urlparse, urlunparse
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3012").rstrip("/")
 CANONICAL = "https://docs.valorbrain.com.br"
 UA = "valorbrain-docs-seocheck/1.0"
 LOC = re.compile(r"<loc>([^<]+)</loc>")
+TRUST_LINKS = {
+    "Sobre": "https://valorbrain.com.br/about/",
+    "Contato": "https://valorbrain.com.br/contact/",
+    "Privacidade": "https://valorbrain.com.br/legal/privacy/",
+}
+CONTACT_MAILTO = "mailto:valorbrain@valor.digital"
 
 
 class Head(HTMLParser):
@@ -37,15 +44,22 @@ class Head(HTMLParser):
         self.canonicals: list[str] = []
         self.meta: dict[str, str] = {}
         self.jsonld: list[str] = []
+        self.footer_hrefs: list[str] = []
+        self._footer_depth = 0
         self._in_ld = False
         self._buf: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         a = {k: v or "" for k, v in attrs}
+        if tag == "footer":
+            self._footer_depth += 1
         if tag == "link" and a.get("rel") == "canonical":
             self.canonicals.append(a.get("href", ""))
         elif tag == "meta" and (a.get("property") or a.get("name")):
             self.meta.setdefault(a.get("property") or a.get("name"), a.get("content", ""))
+        elif tag == "a" and a.get("href"):
+            if self._footer_depth:
+                self.footer_hrefs.append(a["href"])
         elif tag == "script" and a.get("type") == "application/ld+json":
             self._in_ld, self._buf = True, []
 
@@ -54,6 +68,8 @@ class Head(HTMLParser):
             self._buf.append(data)
 
     def handle_endtag(self, tag):
+        if tag == "footer" and self._footer_depth:
+            self._footer_depth -= 1
         if tag == "script" and self._in_ld:
             self.jsonld.append("".join(self._buf))
             self._in_ld = False
@@ -81,6 +97,25 @@ def parse(url: str) -> tuple[Head | None, str]:
     head = Head()
     head.feed(body.decode("utf-8", "replace"))
     return head, ""
+
+
+def normalized_href(href: str) -> str:
+    if href.startswith("mailto:"):
+        return href.lower()
+    parsed = urlparse(href)
+    path = parsed.path or "/"
+    if not path.endswith("/"):
+        path += "/"
+    return urlunparse((parsed.scheme.lower(), parsed.netloc.lower(), path, "", "", ""))
+
+
+def check_footer_links(head: Head, where: str, problems: list[str]) -> None:
+    hrefs = {normalized_href(href) for href in head.footer_hrefs}
+    for label, target in TRUST_LINKS.items():
+        if normalized_href(target) not in hrefs:
+            problems.append(f"{where}: rodapé sem link para {label} ({target})")
+    if CONTACT_MAILTO not in hrefs:
+        problems.append(f"{where}: rodapé sem mailto para valorbrain@valor.digital")
 
 
 def nodes(head: Head, where: str, problems: list[str]) -> list[dict]:
@@ -116,6 +151,7 @@ def check_home(problems: list[str]) -> None:
         status, ctype, _ = fetch(to_base(image))
         if status != 200 or not ctype.startswith("image/"):
             problems.append(f"/: og:image {image} responde {status} {ctype}")
+    check_footer_links(head, "/", problems)
     found = nodes(head, "/", problems)
     orgs = [n for n in of_type(found, "Organization") if all(n.get(k) for k in ("name", "url", "logo"))]
     if not orgs:
@@ -133,6 +169,7 @@ def check_page(url: str, known: set[str]) -> list[str]:
     head, err = parse(url)
     if head is None:
         return [f"{where}: {err}"]
+    check_footer_links(head, where, problems)
     lists = of_type(nodes(head, where, problems), "BreadcrumbList")
     if not lists:
         return problems + [f"{where}: sem BreadcrumbList"]
@@ -180,7 +217,7 @@ def main() -> int:
         for p in problems:
             print("  -", p)
         return 1
-    print(f"[seo] ok: home com canonical, Open Graph, Organization e WebSite; {len(pages)} páginas com BreadcrumbList")
+    print(f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; {len(pages)} páginas com BreadcrumbList e rodapé")
     return 0
 
 
