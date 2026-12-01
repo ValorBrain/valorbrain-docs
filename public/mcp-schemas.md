@@ -1144,7 +1144,7 @@ z.object({
 
 ## team_handoff
 
-Durable async work: create assigns work to a teammate (blocked_on_human parks it on a human), consume closes it, list shows the open ones.
+Async work: create hands work to a teammate (blocked_on_human parks it on a human), consume closes it, list shows open ones.
 
 ```
 z.object({
@@ -1156,15 +1156,15 @@ z.object({
               // '[]'::jsonb — so "what was done" had only `summary` (max 500)
               // to hold action + context + evidence + next step, and the
               // renderer's Decisions section was always empty for MCP writes.
-              decisions: z.array(z.string()).max(20).optional()
-                .describe("what was done/decided"),
+              decisions: z.array(z.string()).max(20).optional(),
               open_questions: z.array(z.string()).optional(),
               files_changed: z.array(z.string()).optional(),
               priority: z.enum(["low", "normal", "high", "critical"]).optional().default("normal"),
               status: z.enum(["pending", "blocked_on_human"]).optional().default("pending")
-                .describe("pending=actionable; blocked_on_human=parked on human"),
+                .describe("blocked_on_human=parked on a human"),
+              to_project: z.string().optional().describe("project slug/id that also reads it"),
               handoff_id: z.union([z.string(), z.number()]).optional().describe("consume: handoff #id"),
-              note: z.string().max(500).optional().describe("consume: completion note"),
+              note: z.string().max(500).optional().describe("completion note"),
               vault: z.string().optional(),
             }),
     }
