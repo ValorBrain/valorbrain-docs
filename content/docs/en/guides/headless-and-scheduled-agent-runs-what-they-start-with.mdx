@@ -1,13 +1,13 @@
 ---
 title: "Headless and scheduled agent runs: what a cron or CI agent starts with, and where last night's result has to live"
-description: "A run with nobody watching starts from what is on that machine: no terminal to ask, often no home directory, no memory of the run before. What Claude Code, Codex and Cursor document about instruction files, MCP servers, approvals, harness memory and sessions in non-interactive and scheduled runs, two small tests we ran, a 15-minute drill and where a nightly job has to keep what it found."
+description: "A run with nobody watching starts from what is on that machine: no terminal to ask, often no home directory, no memory of the run before. What Claude Code, Codex and Grok Build document about instruction files, MCP servers, approvals, harness memory and sessions in non-interactive and scheduled runs, two small tests we ran, a 15-minute drill and where a nightly job has to keep what it found."
 ---
 
 A nightly job triages failing tests. You wrote it on your laptop: `claude -p` with a prompt file, a memory server you added last month so the agent could look up what it had already reported, and a line in your own `CLAUDE.md` saying the payments migration tests are quarantined until the 12th. On the laptop it behaved. On Monday you moved it to CI. By Friday it had opened the same issue about the same flaky test five times and had "fixed" a quarantined test twice. Every run exited 0.
 
 Nothing was wrong with the prompt. The runner had no home directory with your `CLAUDE.md` in it, the memory server was an entry in a config file on your laptop, and Tuesday's run had no way to know what Monday's run found. The CLI did what its documentation says it does: it started with what was there and carried on.
 
-This guide puts side by side what Claude Code, Codex and Cursor document about a run with nobody at the keyboard, shows two small tests we ran, gives you a drill to see what your own job starts with, and shows where the result of one run has to be written so the next one reads it.
+This guide puts side by side what Claude Code, Codex and Grok Build document about a run with nobody at the keyboard, shows two small tests we ran, gives you a drill to see what your own job starts with, and shows where the result of one run has to be written so the next one reads it.
 
 <a href="/guides/headless-and-scheduled-agent-runs-what-they-start-with-en.png">
   <img src="/guides/headless-and-scheduled-agent-runs-what-they-start-with-en.png" alt="Card: Five nights, the same issue. Every run exited 0. Left, on your laptop, what the job behaved with: claude -p with a prompt file, which went to CI; ~/.claude/CLAUDE.md with the line “Payments migration tests are quarantined until the 12th.”, which stayed on the laptop; and a memory server (MCP) to look up what it had already reported, which also stayed on the laptop. Lines go from the prompt to five runs in CI, Monday to Friday: no run knew what last night’s run found. Monday opened the flaky-test issue; Tuesday to Friday opened the same issue a 2nd, 3rd, 4th and 5th time. Every run shows exit 0. It also “fixed” a quarantined test twice, and the prompt was fine. Below: where last night’s result has to live: a committed file, the CI cache, the issue tracker, a record outside the runner." width={2400} height={1350} loading="lazy" />
@@ -23,15 +23,15 @@ The same prompt gives three different agents. Most jobs are written in the first
 
 ## What each harness documents
 
-| | Claude Code | Codex | Cursor |
+| | Claude Code | Codex | Grok Build |
 | --- | --- | --- | --- |
-| Instruction files | `claude -p` loads what an interactive session would, "including anything configured in the working directory or `~/.claude`". `--bare` skips `CLAUDE.md`, and the docs say bare mode "will become the default for `-p` in a future release". In GitHub Actions the root `CLAUDE.md` is read "on every run" | The instruction chain is built "once per run": one global file from the Codex home (`~/.codex` by default), then the files from the project root down to the working directory, 32 KiB combined by default | The CLI applies `.cursor/rules` like the editor and "also reads `AGENTS.md` and `CLAUDE.md` at the project root" |
-| MCP servers | Without `--bare`: servers from every scope. A `-p` run cannot show the approval prompt for project servers in `.mcp.json`, so "it loads project-scoped servers without asking". With `--bare`: only what you pass with `--mcp-config`. A server added with `claude mcp add` at the default scope is stored in `~/.claude.json` on that machine | `~/.codex/config.toml`, or a project `.codex/config.toml` "(trusted projects only)". `codex exec` loads project-defined servers "only for trusted projects"; `--trust` saves trust. `--ignore-user-config` skips the user file | `.cursor/mcp.json` in the project or `~/.cursor/mcp.json`. A server has to be on the approved list (`agent mcp enable`, or `--approve-mcps`), and print mode rejects "shell commands, MCP tools, and web fetches that aren't allowed" |
-| A server that does not load | An invalid `--mcp-config` entry is skipped: "The run continues and exits cleanly". When stderr is captured, the only trace is `mcp_server_errors` in the `system/init` event. A server that loaded has a `status` there: `pending`, `connected`, `failed`, `needs-auth` or `disabled` | A server with `required = true` that fails to initialize makes `codex exec` exit with an error "instead of continuing without that server" | Not stated for the CLI. For cloud Automations: when a server rejects the automation's credentials, "the run continues without that server's tools" and the run page shows an event |
-| Nobody to approve | From v2.1.302, a `-p` run starts in Manual mode when nothing sets a mode: a call that needs approval is denied and the run goes on. `--permission-prompts none` tells Claude nobody can answer. Denials are listed in `permission_denials` on the final result | `codex exec` runs in a read-only sandbox by default; `--sandbox workspace-write` allows edits. Scheduled tasks in the app "run unattended with your default sandbox settings" | Print mode "can't stop to ask you": workspace edits run, anything that would need approval is rejected. `--force` runs everything except what `permissions.deny` and team policies block |
-| The harness's own memory | Auto memory is "machine-local" and files "are not shared across machines or cloud environments". `--bare` skips it | Local memories are off by default and live under the Codex home. The memories page itself says: "Keep required team guidance in `AGENTS.md` or checked-in documentation" | Automations have a Memories tool: notes "across runs for the same automation", on by default, with a warning for automations that handle untrusted input. Nothing like it is documented for `agent -p` |
-| Yesterday's session | A new session per run unless you pass `--continue` or `--resume`. Session files are on that machine's disk; `--no-session-persistence` writes none | `codex exec resume --last` or `resume <SESSION_ID>`. `--ephemeral` writes no session files | `--resume [chatId]` or `--continue` |
-| The vendor's scheduler | Cloud scheduled tasks: each repository is "cloned on every run", the run is "a new one for each run" and the prompt "must be self-contained". MCP comes from your claude.ai connectors or a committed `.mcp.json`; servers added with `claude mcp add` "do not appear in the connectors list". Desktop tasks run on your machine and start "a fresh session", only while the app is open and the computer awake | A standalone scheduled task starts "a new chat for each scheduled run". One scheduled inside a chat returns to that chat. On the web, tasks "don't keep a local folder or worktree available between runs" | Automations run cloud agents. Hosted cloud agents "don't read `~/.cursor/mcp.json`"; they use the servers configured at cursor.com/agents and the team's servers |
+| Instruction files | `claude -p` loads what an interactive session would, "including anything configured in the working directory or `~/.claude`". `--bare` skips `CLAUDE.md`, and the docs say bare mode "will become the default for `-p` in a future release". In GitHub Actions the root `CLAUDE.md` is read "on every run" | The instruction chain is built "once per run": one global file from the Codex home (`~/.codex` by default), then the files from the project root down to the working directory, 32 KiB combined by default | `grok -p` is the Terminal UI's headless mode. Its rules page: global rules in `~/.grok/`, then every directory from the repo root down, where it reads `AGENTS.md`, `CLAUDE.md` and the other names it lists, plus `*.md` in `.grok/rules/`. It "does not load `.mdc` files at all". `grok inspect` "lists each rules file Grok found" |
+| MCP servers | Without `--bare`: servers from every scope. A `-p` run cannot show the approval prompt for project servers in `.mcp.json`, so "it loads project-scoped servers without asking". With `--bare`: only what you pass with `--mcp-config`. A server added with `claude mcp add` at the default scope is stored in `~/.claude.json` on that machine | `~/.codex/config.toml`, or a project `.codex/config.toml` "(trusted projects only)". `codex exec` loads project-defined servers "only for trusted projects"; `--trust` saves trust. `--ignore-user-config` skips the user file | `~/.grok/config.toml`, or a project `.grok/config.toml`, read "from the current directory up to the git root". It also loads `~/.claude.json`, `.cursor/mcp.json` and `.mcp.json`, "merged below `config.toml` in priority". `grok mcp doctor` "diagnoses configuration and connectivity" |
+| A server that does not load | An invalid `--mcp-config` entry is skipped: "The run continues and exits cleanly". When stderr is captured, the only trace is `mcp_server_errors` in the `system/init` event. A server that loaded has a `status` there: `pending`, `connected`, `failed`, `needs-auth` or `disabled` | A server with `required = true` that fails to initialize makes `codex exec` exit with an error "instead of continuing without that server" | Not stated for `grok -p`. For cloud Automations: when a server rejects the automation's credentials, "the run continues without that server's tools" and the run page shows an event |
+| Nobody to approve | From v2.1.302, a `-p` run starts in Manual mode when nothing sets a mode: a call that needs approval is denied and the run goes on. `--permission-prompts none` tells Claude nobody can answer. Denials are listed in `permission_denials` on the final result | `codex exec` runs in a read-only sandbox by default; `--sandbox workspace-write` allows edits. Scheduled tasks in the app "run unattended with your default sandbox settings" | `--always-approve`: "Auto-approve tool executions"; `deny` rules and PreToolUse hooks still apply. The pages we read do not say what `grok -p` does with a call that would prompt in the default Ask mode, and point to the Enterprise page, which we did not read, for headless modes such as `dontAsk` |
+| The harness's own memory | Auto memory is "machine-local" and files "are not shared across machines or cloud environments". `--bare` skips it | Local memories are off by default and live under the Codex home. The memories page itself says: "Keep required team guidance in `AGENTS.md` or checked-in documentation" | Automations have a Memories tool: notes "across runs for the same automation", on by default, with a warning for automations that handle untrusted input. For `grok -p`, the CLI reference lists `--experimental-memory` ("Enable cross-session memory") and `--no-memory`, without saying where the files live |
+| Yesterday's session | A new session per run unless you pass `--continue` or `--resume`. Session files are on that machine's disk; `--no-session-persistence` writes none | `codex exec resume --last` or `resume <SESSION_ID>`. `--ephemeral` writes no session files | `-r, --resume <ID>` or `-c, --continue`. Headless sessions "are stored in `~/.grok/sessions`", so a fresh runner has none. Read the ID back with `--output-format json` and `jq -r '.sessionId'` |
+| The vendor's scheduler | Cloud scheduled tasks: each repository is "cloned on every run", the run is "a new one for each run" and the prompt "must be self-contained". MCP comes from your claude.ai connectors or a committed `.mcp.json`; servers added with `claude mcp add` "do not appear in the connectors list". Desktop tasks run on your machine and start "a fresh session", only while the app is open and the computer awake | A standalone scheduled task starts "a new chat for each scheduled run". One scheduled inside a chat returns to that chat. On the web, tasks "don't keep a local folder or worktree available between runs" | Automations run Cloud Agents. Hosted Cloud Agents "don't read `~/.cursor/mcp.json`"; they use the servers configured at cursor.com/agents and the team's servers |
 
 Two rows deserve a second read.
 
@@ -77,8 +77,8 @@ With `required = true` the run stopped at startup with the MCP initialize error 
 
 ## Four things that stayed on the laptop
 
-1. **The user-level instruction file.** `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, your global Cursor rules. A runner has none of them.
-2. **The MCP server you added from the command line.** Claude Code's default scope and the Codex and Cursor user configs are files in your home directory.
+1. **The user-level instruction file.** `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, Grok Build's global rules in `~/.grok/`. A runner has none of them.
+2. **The MCP server you added from the command line.** Claude Code's default scope and the Codex and Grok Build user configs are files in your home directory.
 3. **The harness's memory.** Machine-local in Claude Code, local and off by default in Codex. Whatever the agent "learned" in your sessions, the runner starts without it.
 4. **Yesterday's session.** `--resume` and `codex exec resume` read session files from disk. On a fresh runner there is nothing to resume, and a vendor-scheduled task starts a new session by design.
 
@@ -137,27 +137,21 @@ codex exec --trust --sandbox workspace-write "$(cat .ci/nightly-triage.md)"
 
 The same table in the runner's `$CODEX_HOME/config.toml` needs no trust; the GitHub Action takes a `codex-home` input for that. The pages we read do not say what `codex exec` does with an MCP tool call that would ask for approval. The documented settings are `default_tools_approval_mode` on the server and `approval_mode` per tool.
 
-For Cursor, the server goes in the project's `.cursor/mcp.json`, with the token interpolated from the environment, and the allow rule in `.cursor/cli.json`:
+For Grok Build, the headless run is `grok -p`. The server goes in the project's `.grok/config.toml`, with the token expanded from the environment:
 
-```json
-{ "mcpServers": { "valorbrain": {
-    "url": "https://mcpbrain.valor.digital/mcp",
-    "headers": {
-      "Authorization": "Bearer ${env:VALORBRAIN_MCP_TOKEN}",
-      "X-Source-Agent": "nightly-triage",
-      "X-Run-Kind": "routine" } } } }
-```
-
-```json
-{ "permissions": { "allow": ["Mcp(valorbrain:*)"] } }
+```toml
+# .grok/config.toml, committed
+[mcp_servers.valorbrain]
+url = "https://mcpbrain.valor.digital/mcp"
+headers = { "Authorization" = "Bearer ${VALORBRAIN_MCP_TOKEN}", "X-Source-Agent" = "nightly-triage", "X-Run-Kind" = "routine" }
 ```
 
 ```bash
-agent mcp list                                   # the server shows as loaded, or stop here
-agent -p --approve-mcps --trust "$(cat .ci/nightly-triage.md)"
+grok mcp doctor valorbrain --json                # read it: the server connects, or stop here
+grok --no-auto-update -p "$(cat .ci/nightly-triage.md)" --always-approve --output-format json
 ```
 
-The CLI pages do not say what `agent -p` does when a configured server fails to connect, so check `agent mcp list` in a step before the run and make the prompt itself stop when the tool is missing (below).
+`--always-approve` is "Auto-approve all tool executions", and `deny` rules still apply under it, so give the runner a deny for anything the job must not do, such as `git push`. `--no-auto-update` skips the background update checks, which the headless page says to pass in scripts and CI. The pages we read do not say what `grok -p` does when a configured server fails to connect, so check `grok mcp doctor` in a step before the run and make the prompt itself stop when the tool is missing (below).
 
 ## A 15-minute drill
 
@@ -222,6 +216,8 @@ This page was written by a scheduled run, with nobody at the keyboard. These are
   "settled_by": "run `agent -p` with an MCP server pointing at a URL that refuses connections and read the exit code" }
 ```
 
+The open question above names a command whose documentation is no longer published at that address: the documentation that used to be at cursor.com/docs now redirects to docs.grok.com and calls the product Grok Build, and its headless run is `grok -p`. The question stands for `grok -p` in the same words, and so does the test that would settle it.
+
 The checkpoint's coverage was true when it was written. The two tests above came after it, which is the kind of thing the next checkpoint records. One minute later, `memory_prepare` with the task as the message returned the ledger with the rest of the context (translated, shortened):
 
 ```text
@@ -244,7 +240,7 @@ That block is what Tuesday's run needs from Monday's: what was verified and by w
 - **It does not replace the instruction file.** Standing rules belong in the file the harness loads from the checkout.
 - **It does not schedule, run or sandbox anything.** That is cron, your CI and the harness.
 - **It needs the network.** A runner or a cloud environment with a restricted network policy has to allow `mcpbrain.valor.digital`.
-- **What we ran and what we did not.** One `claude -p` call and two `codex exec` calls on our own machine, as shown, and the `jq` checks against that output. We did not run a job on a CI runner, a vendor-scheduled task, bare mode or Cursor's CLI. Everything else about harness behavior is what each vendor's documentation said on the date below. The ledger calls are real and came from one credential in one scheduled run.
+- **What we ran and what we did not.** One `claude -p` call and two `codex exec` calls on our own machine, as shown, and the `jq` checks against that output. We did not run a job on a CI runner, a vendor-scheduled task, bare mode or Grok Build's `grok -p`. Everything else about harness behavior is what each vendor's documentation said on the date below. The ledger calls are real and came from one credential in one scheduled run.
 
 ## Checklist
 
@@ -256,6 +252,6 @@ That block is what Tuesday's run needs from Monday's: what was verified and by w
 - Each run reads one named record at start and writes to it before it ends: what it verified, what it left open, the next step.
 - Findings for people go to the tracker, after a search for the one already open.
 
-Sources, read on November 29, 2026: Claude Code, [Run Claude Code programmatically](https://code.claude.com/docs/en/headless), [CLI reference](https://code.claude.com/docs/en/cli-reference), [MCP](https://code.claude.com/docs/en/mcp#project-scope), [MCP in the Agent SDK](https://code.claude.com/docs/en/agent-sdk/mcp), [Memory](https://code.claude.com/docs/en/memory#auto-memory), [Cloud scheduled tasks](https://code.claude.com/docs/en/routines), [Desktop scheduled tasks](https://code.claude.com/docs/en/desktop-scheduled-tasks) and [GitHub Actions](https://code.claude.com/docs/en/github-actions); Codex, [Non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [GitHub Action](https://learn.chatgpt.com/docs/github-action), [Scheduled tasks](https://learn.chatgpt.com/docs/automations), [AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md), [Memories](https://learn.chatgpt.com/docs/customization/memories) and [MCP](https://learn.chatgpt.com/docs/extend/mcp); Cursor, [Headless CLI](https://cursor.com/docs/cli/headless), [Using the CLI](https://cursor.com/docs/cli/using), [CLI reference](https://docs.grok.com/build/cli/reference), [CLI permissions](https://cursor.com/docs/cli/reference/permissions), [MCP in the CLI](https://cursor.com/docs/cli/mcp), [MCP](https://docs.grok.com/build/agents-window/mcp) and [Automations](https://docs.grok.com/build/agents-window/cloud-agent/automations).
+Sources, read on November 29, 2026: Claude Code, [Run Claude Code programmatically](https://code.claude.com/docs/en/headless), [CLI reference](https://code.claude.com/docs/en/cli-reference), [MCP](https://code.claude.com/docs/en/mcp#project-scope), [MCP in the Agent SDK](https://code.claude.com/docs/en/agent-sdk/mcp), [Memory](https://code.claude.com/docs/en/memory#auto-memory), [Cloud scheduled tasks](https://code.claude.com/docs/en/routines), [Desktop scheduled tasks](https://code.claude.com/docs/en/desktop-scheduled-tasks) and [GitHub Actions](https://code.claude.com/docs/en/github-actions); Codex, [Non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [GitHub Action](https://learn.chatgpt.com/docs/github-action), [Scheduled tasks](https://learn.chatgpt.com/docs/automations), [AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md), [Memories](https://learn.chatgpt.com/docs/customization/memories) and [MCP](https://learn.chatgpt.com/docs/extend/mcp); Grok Build, [Headless & scripting](https://docs.grok.com/build/cli/headless-scripting), [CLI reference](https://docs.grok.com/build/cli/reference), [Permissions](https://docs.grok.com/build/features/permissions), [Sessions](https://docs.grok.com/build/features/sessions), [AGENTS.md and rules in the Terminal UI](https://docs.grok.com/build/features/project-rules), [MCP servers](https://docs.grok.com/build/features/mcp-servers), [MCP in the Agents Window](https://docs.grok.com/build/agents-window/mcp) and [Automations](https://docs.grok.com/build/agents-window/cloud-agent/automations), read on December 1, 2026; the documentation that used to be at cursor.com/docs now redirects to docs.grok.com and calls the product Grok Build.
 
 Next: [Subagents and worktrees](/en/docs/guides/subagents-and-worktrees-what-parallel-agents-share) for what parallel workers share inside one session, [Handing work from one coding agent to the next](/en/docs/guides/handoff-between-coding-agents-what-to-carry) for the note that crosses sessions and harnesses, and [CLAUDE.md, AGENTS.md and .cursor/rules in one repo](/en/docs/guides/claude-md-agents-md-cursor-rules-one-source) for the rules every run loads from the checkout.

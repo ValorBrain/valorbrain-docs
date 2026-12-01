@@ -1,31 +1,31 @@
 ---
 title: "Handing work from one coding agent to the next: what the handoff has to carry"
-description: "Resume brings back a conversation in the same tool on the same machine. What Claude Code, Cursor and Codex restore as of November 26, 2026, the six things a handoff note needs, and a five-question check that shows whether yours works."
+description: "Resume brings back a conversation in the same tool on the same machine. What Claude Code, Grok Build and Codex restore, the six things a handoff note needs, and a five-question check that shows whether yours works."
 ---
 
 A session in Claude Code spends two hours on a webhook retry bug. It rules out two fixes, lands a third on a branch, and stops with one test still red. The next morning a teammate opens the same branch in Codex. The repository tells them what changed. It does not tell them which fixes were already tried and dropped, whether the red test is the bug or a flaky fixture, or that the migration on that branch must not run yet. So the second agent tries the first rejected fix again.
 
 Every tool has a resume command, and it solves a narrower problem than this one. Resume reopens a conversation in the tool that wrote it. A handoff moves work to another tool, another person, another machine, or to the same session after its early turns were summarized away. This guide covers what resume gives you, what a handoff has to carry, and how to check that yours carries it.
 
-Everything said here about the tools was read in their own documentation on November 26, 2026. These pages change often, so open the links before you rely on a detail.
+Everything said here about the tools was read in their own documentation on November 26, 2026, and the Grok Build parts on December 1, 2026: the documentation that used to be at cursor.com/docs now redirects to docs.grok.com and calls the product Grok Build. These pages change often, so open the links before you rely on a detail.
 
 ## What resume gives you
 
-| | Claude Code | Cursor CLI | Codex |
+| | Claude Code | Grok Build (Terminal UI, `grok`) | Codex |
 |---|---|---|---|
-| Reopen the latest session | `claude --continue` | `agent --continue` or `agent resume` | `codex resume --last` |
-| Pick a specific one | `claude --resume`, or `/resume` inside a session | `agent ls`, then `agent --resume="chat-id"` | `codex resume` with a session ID; `codex fork` to branch from one and keep the original transcript |
-| Another machine or surface | Sessions are stored locally, per project directory. The desktop app, claude.ai/code and the VS Code extension each keep their own session list, and the desktop app can also resume a CLI session | Prepend `&` to a message to push the conversation to a Cloud Agent, then pick it up on web or mobile | The CLI reopens chats from the current repository or searches across local chats |
+| Reopen the latest session | `claude --continue` | `grok -c`, or `grok --resume` with no ID: "the most recent for this directory" | `codex resume --last` |
+| Pick a specific one | `claude --resume`, or `/resume` inside a session | `grok sessions list`, then `grok --resume <session-id>`; `/resume` opens a picker inside the TUI. `--fork-session` branches a resumed session instead of continuing it | `codex resume` with a session ID; `codex fork` to branch from one and keep the original transcript |
+| Another machine or surface | Sessions are stored locally, per project directory. The desktop app, claude.ai/code and the VS Code extension each keep their own session list, and the desktop app can also resume a CLI session | Cloud send: type `&` on an empty prompt and press Enter (Grok Build 2.0 or later). A cloud agent gets the conversation "as is", the session's model, and your code from `origin`: unpushed and uncommitted work goes to a temporary branch. That branch leaves out files git ignores and uncommitted files on a fixed list of credential names, such as `.env`, `*.pem` and `*.key`; "Any other file that holds a secret is pushed", and so is a file already committed, whatever its name | The CLI reopens chats from the current repository or searches across local chats |
 
-Sources: Claude Code, [Manage sessions](https://code.claude.com/docs/en/sessions) and [What survives compaction](https://code.claude.com/docs/en/context-window#what-survives-compaction); Cursor, [CLI overview](https://cursor.com/docs/cli/overview) and [Using the CLI](https://cursor.com/docs/cli/using); Codex, [command reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli) and [CLI](https://learn.chatgpt.com/docs/codex/cli).
+Sources: Claude Code, [Manage sessions](https://code.claude.com/docs/en/sessions) and [What survives compaction](https://code.claude.com/docs/en/context-window#what-survives-compaction); Grok Build, [Sessions](https://docs.grok.com/build/features/sessions) and [Cloud send](https://docs.grok.com/build/features/cloud-send), read on December 1, 2026; Codex, [command reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli) and [CLI](https://learn.chatgpt.com/docs/codex/cli).
 
 Three details in those pages decide when resume is not enough.
 
-**Each command reopens that tool's own sessions.** None of the pages describes opening a session that another tool started. Claude Code keeps transcripts as JSONL under `~/.claude/projects/`, and its docs say the entry format is internal and changes between versions, so a script that converts one tool's transcript for another can break on any release.
+**Each command reopens that tool's own sessions.** None of the pages describes opening a session that another tool started. Claude Code keeps transcripts as JSONL under `~/.claude/projects/`, and its docs say the entry format is internal and changes between versions, so a script that converts one tool's transcript for another can break on any release. Grok Build saves sessions under `~/.grok/sessions/`, and `grok export <id>` writes one out as Markdown: readable by a person or another agent, and still the whole conversation rather than what the next agent needs.
 
-**"Latest" depends on where you are standing.** Claude Code stores sessions per project directory and its picker starts from the current worktree. `codex resume --last` is scoped to the current working directory unless you pass `--all`. A second checkout, a worktree or a container is a different place, and the session you want may not be in the list. Claude Code also removes transcripts after 30 days by default (`cleanupPeriodDays`).
+**"Latest" depends on where you are standing.** Claude Code stores sessions per project directory and its picker starts from the current worktree. `codex resume --last` is scoped to the current working directory unless you pass `--all`. Grok Build keys sessions by working directory too. A second checkout, a worktree or a container is a different place, and the session you want may not be in the list. Claude Code also removes transcripts after 30 days by default (`cleanupPeriodDays`).
 
-**A resumed long session is a summary plus recent turns.** `/compact` in Codex replaces earlier turns with a summary. When a Claude Code session was compacted, resume continues from the last compaction's summary and the messages after it. The messages that compaction summarized are not loaded again. After compaction Claude Code re-reads up to five of the files it had read or edited, most recently modified first. A tool call that was running when the process ended is not rerun, and background shell commands are not restored. The reason a fix was rejected in the first hour survives only if the summary happened to keep it.
+**A resumed long session is a summary plus recent turns.** `/compact` in Codex replaces earlier turns with a summary, and Grok Build's `/compact` "compresses the conversation history". Cloud send does not undo that: it sends the conversation as is, so what the session no longer holds, the cloud agent does not get either. When a Claude Code session was compacted, resume continues from the last compaction's summary and the messages after it. The messages that compaction summarized are not loaded again. After compaction Claude Code re-reads up to five of the files it had read or edited, most recently modified first. A tool call that was running when the process ended is not rerun, and background shell commands are not restored. The reason a fix was rejected in the first hour survives only if the summary happened to keep it.
 
 So resume covers one case well: you, in the same tool, in the same directory, soon after, in a session short enough that nothing was summarized. For everything else, write the handoff down.
 
@@ -146,7 +146,7 @@ This fixes recipient, status and the list. It does not fix a bad note. A handoff
 
 You can test a handoff the same way whichever version you use. It takes about ten minutes.
 
-1. Open a fresh session in a different tool from the one that did the work. If the work was done in Claude Code, use Codex or Cursor.
+1. Open a fresh session in a different tool from the one that did the work. If the work was done in Claude Code, use Codex or Grok Build.
 2. Give it the repository and the handoff. Do not give it the old conversation.
 3. Ask it five questions and tell it to answer only from what it was given:
    - What is the goal, and how will we know it is done?
