@@ -148,6 +148,8 @@ Antes de chamar a API de outro repositório ou mudar um schema compartilhado, pr
 Se um fato com chave e este arquivo discordarem, siga o fato e diga isso: ele tem data e fonte.
 ```
 
+A terceira linha é a que pega o endpoint congelado. O `memory_prepare` não devolve todas as chaves da memória: devolve os fatos com chave cuja chave ou valor tem palavras em comum com o pedido, cerca de uma dúzia por padrão. "Crie uma página de histórico de pedidos" pode não trazer `api.orders.v1`; uma busca por `/v1/orders`, feita antes de o agente acrescentar a chamada, traz.
+
 Na máquina de quem desenvolve, um comando adiciona o servidor, escreve as regras de memória no arquivo de instruções do harness e instala hooks, para que a leitura não dependa do modelo lembrar do ponteiro:
 
 ```bash

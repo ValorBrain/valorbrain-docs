@@ -148,6 +148,8 @@ Before calling another repository's API or changing a shared schema, search the 
 If a keyed fact and this file disagree, follow the fact and say so: it has a date and a source.
 ```
 
+The third line is the one that catches the frozen endpoint. `memory_prepare` does not return every key in the memory: it returns the keyed facts whose key or value shares words with the request, about a dozen by default. "Add an order history page" may not bring `api.orders.v1`; a search for `/v1/orders`, made before the agent adds the call, does.
+
 On a developer's machine, one command adds the server, writes the memory rules into the harness's instruction file and installs hooks, so the read does not depend on the model remembering the pointer:
 
 ```bash
