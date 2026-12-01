@@ -9,6 +9,10 @@ Na manhã seguinte, o agente de um colega procura na memória a decisão de onte
 
 Este guia mostra o que Claude Code, Codex e Cursor documentam sobre um servidor que demora para iniciar, demora para responder ou falha no meio do run, o que medimos quando um servidor local se comportou mal de propósito, e termina com um timeout, um script de trava e três linhas de instrução que você pode copiar.
 
+<a href="/guides/when-the-mcp-server-is-slow-or-fails-mid-run-pt.png">
+  <img src="/guides/when-the-mcp-server-is-slow-or-fails-mid-run-pt.png" alt="Card: O run saiu com 0. Nada foi salvo. À esquerda, uma janela de terminal escura, claude -p com um servidor MCP local, Claude Code 2.1.329, em 30/11/2026, em duas colunas: o que o servidor fez e a nota. Seis casos: HTTP 500, ninguém tentou de novo, não salva; HTTP 429, ninguém esperou o Retry-After: 30, não salva; isError: true, gravação rejeitada, não salva; ECONNRESET, fechou o socket, não se sabe; ficou mudo, abortada aos 300 s, não se sabe; handshake de 45 s, run sem as ferramentas, não salva. De cada caso sai uma linha, e as seis terminam no mesmo ponto do painel do job noturno, à direita: se o job confere só a saída, sucesso, exit 0, dez marcas verdes, nos 10 runs em que a nota não foi salva. Embaixo, o que o agente avisou, para ninguém: No, the note wasn’t saved: memory_store failed with a server-side “internal error”. Numa faixa escura, a trava que lê o stream: check-memory-run.sh, sai 2 quando o servidor não conectou, sai 3 quando a última chamada falhou." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que cada harness documenta
 
 As citações estão no original.
