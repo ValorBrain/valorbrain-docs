@@ -21,7 +21,7 @@ Source: `src/tool-catalog.ts` in the engine. New tokens default to the **agent**
 - **`memory_draft`** · ChatGPT profile only: HTTP signed, non-persistent draft; requires user identity and write scope
 - **`memory_store`** · REST `POST /api/v1/memory/store`
 - **`memory_used`** · quality feedback loop — skill must require it
-- **`upsert_keyed_fact`** · REST `POST /api/v1/keyed-facts` · action=proposals|approve|decline: fact proposals decided in the conversation; approve/decline need a person-bound token + human_order (REST twin: /api/v1/keyed-facts/proposals)
+- **`upsert_keyed_fact`** · REST `POST /api/v1/keyed-facts` · action=proposals|approve|decline: fact proposals decided in the conversation; approve/decline need a person-bound token + human_order (REST twin: /api/v1/keyed-facts/proposals); action=check: similar keys before a write, writes nothing; action=retire: ends a key from as_of, today or later (same authority rule as a write; a human fact needs human_order); a fact_key ending in @AAAA-MM-DD is refused, the date goes in as_of
 - **`assert_authority_correction`** · correctability priority
 - **`authority_restore_demotion`** · FB-0092/0093 — undo prose demotion (restore confidence, unhide, cancel pending work) by fact_key/demotion_work_id
 - **`record_lesson`**
