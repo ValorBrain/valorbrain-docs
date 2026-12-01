@@ -1,0 +1,185 @@
+---
+title: "A decisão num repositório, o agente em outro: o que Claude Code, Codex e Cursor leem entre repositórios"
+description: "O time da API escreve uma regra no AGENTS.md dele e, no dia seguinte, um agente no repositório do front quebra a regra. O que Claude Code, Codex e Cursor documentam sobre arquivos de instrução fora do repositório em que o agente abriu, o que medimos com --add-dir, imports, symlinks e uma pasta acima dos repositórios, e onde precisa morar uma decisão que atravessa repositórios."
+---
+
+O time da API congela o `/v1/orders`. O pull request que faz isso também acrescenta uma linha no `api/AGENTS.md`: "`/v1/orders` congelado desde 2026-11-20; quem chamar de novo usa `/v2/orders`." Revisado, mergeado, pronto.
+
+Na manhã seguinte alguém abre o Claude Code no repositório `web` e pede uma página de histórico de pedidos. O agente acha `/v1/orders` no cliente que já existe, acrescenta mais uma chamada e os testes passam. Ninguém errou. O agente no `web` nunca leu um arquivo do `api`.
+
+Todas as ferramentas deste guia leem instruções do repositório em que você as abre. Um time com um repositório de front, um de API e um de infra tem decisões que pertencem a dois ou três deles ao mesmo tempo: um contrato de API, um endpoint descontinuado, um ambiente compartilhado, uma biblioteca que todo mundo precisa parar de usar. Este guia mostra o que cada ferramenta documenta sobre arquivos de instrução fora do repositório de partida, o que medimos na nossa própria máquina e onde uma decisão como a do endpoint congelado precisa morar para o agente do outro repositório enxergar.
+
+## O que cada ferramenta documenta
+
+| | Claude Code | Codex | Cursor |
+| --- | --- | --- | --- |
+| De onde vêm as instruções do projeto | `CLAUDE.md` e `CLAUDE.local.md` "from your current working directory and every directory above it", e `AGENTS.md` quando não há `CLAUDE.md` ali | "Starting at the project root (typically the Git root), Codex walks down to your current working directory" | `.cursor/rules`, `AGENTS.md` na raiz do projeto e em subpastas |
+| Um segundo repositório aberto na sessão | `--add-dir`: "By default, CLAUDE.md files from these directories are not loaded." Com `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` o `CLAUDE.md` deles carrega, e "Their `AGENTS.md` doesn't load" | `--add-dir`: "Additional directories that should be writable alongside the primary workspace". A página do `AGENTS.md` não lista outra fonte | Não consta na página que lemos |
+| Trazer um arquivo de outro lugar | Imports `@caminho`. Um import que "resolves outside your working directory" é externo: "The first time Claude Code encounters external imports in a project, it shows an approval dialog". Uma regra por symlink apontando para fora recebe o mesmo tratamento | Não consta: um arquivo por pasta no caminho da raiz até a pasta atual | "Rules aren't imported on their own": regras de um repositório do GitHub entram por um plugin publicado |
+| Instruções para todos os repositórios de uma vez | Um `CLAUDE.md` gerenciado (`/etc/claude-code/CLAUDE.md` no Linux) e o `~/.claude/CLAUDE.md` | `AGENTS.md` ou `AGENTS.override.md` na pasta do Codex (`~/.codex`) | Team Rules, "managed from the dashboard. Available on Team and Enterprise plans", aplicadas na ordem "Team Rules → Project Rules → User Rules" |
+
+Duas coisas chamam atenção. Nas três ferramentas, as opções entre repositórios são arquivos da máquina (um por notebook, por runner de CI, por ferramenta) ou um painel do fornecedor. E os dois caminhos de dentro do repositório que o Claude Code oferece para chegar a outro repositório, o import e o symlink, param numa aprovação na primeira vez.
+
+## O que medimos
+
+Numa máquina Linux, em 1º de dezembro de 2026, com Claude Code 2.1.329 e codex-cli 0.156.1. Cada caso cria dois repositórios git novos lado a lado, `api` e `web`, com a linha do endpoint congelado no `api/AGENTS.md`, e inicia um run headless a partir do `web`.
+
+Nenhuma das duas ferramentas estava logada nessa máquina naquele dia, então nenhuma chamada ao modelo rodou. Não precisava: as duas montam os arquivos de instrução antes da primeira requisição ao modelo. No Claude Code registramos cada arquivo carregado com um hook `InstructionsLoaded`, mais a linha que o leitor embutido de `AGENTS.md` escreve no log de debug (esse leitor não dispara hook). Em três casos conferimos também o texto marcador no transcript da sessão. No Codex procuramos no registro de sessão que ele grava antes da primeira requisição.
+
+O comando do Claude Code, com as flags de cada caso:
+
+```bash
+cd web
+claude -p hi --settings ./instructions-log.json --debug-file ./debug.log
+```
+
+| Caso, aberto no `web` | O que o Claude Code carregou |
+| --- | --- |
+| Nada além disso | nada |
+| `--add-dir ../api`, `api` só tem `AGENTS.md` | nada |
+| O mesmo mais `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` | nada |
+| O mesmo, e `api/CLAUDE.md` com uma linha própria mais `@AGENTS.md` | `api/CLAUDE.md`. Não o `AGENTS.md` que ele importa |
+| `web/.claude/rules/api-decisions.md` como symlink para `../../../api/AGENTS.md` | nada |
+| `web/CLAUDE.md` contendo `@../api/AGENTS.md` | `web/CLAUDE.md`. Não o `AGENTS.md` que ele importa |
+| Um `CLAUDE.md` na pasta acima dos dois repositórios | esse arquivo |
+| Um `AGENTS.md` na pasta acima dos dois repositórios | esse arquivo |
+| O mesmo, e o `web` com o próprio `AGENTS.md` | os dois, primeiro o da pasta de cima |
+
+| Caso, aberto no `web` com o Codex | O que o Codex carregou |
+| --- | --- |
+| `AGENTS.md` no `web`, na pasta de cima e no `api`, com `--add-dir ../api` | só `web/AGENTS.md` |
+| O mesmo sem `web/AGENTS.md` | nada |
+
+## Cinco coisas que o laboratório mostra
+
+**1. `--add-dir` dá acesso aos arquivos, não às instruções do outro time.** Nas duas ferramentas. No Claude Code, até a variável de ambiente que carrega o `CLAUDE.md` da pasta adicionada pula o `AGENTS.md` dela, exatamente como a documentação diz. O repositório que migrou para `AGENTS.md` para que toda ferramenta leia um arquivo só é justamente o que some.
+
+**2. Um link para fora do repositório cai num run headless.** O import no `web/CLAUDE.md`, o import dentro do `api/CLAUDE.md` adicionado e a regra por symlink apontam para fora da pasta de trabalho, então o Claude Code os trata como externos. No teclado, a primeira sessão mostra um diálogo de aprovação. No `claude -p` não há ninguém para aprovar, e o transcript confirma que o texto nunca chegou. O agente que perde o endpoint congelado é o agendado, aquele que ninguém acompanha.
+
+**3. Uma pasta acima funciona no Claude Code e não no Codex.** O Claude Code sobe além da raiz do git, então um `CLAUDE.md` ou `AGENTS.md` numa pasta `~/work/` que guarda todos os checkouts carrega para todos eles. O Codex começa na raiz do git e desce, e o mesmo arquivo nunca chegou nele. A pasta de cima tem outro problema: não está em repositório nenhum. Ninguém revisa, não tem histórico e só existe nas máquinas em que alguém a criou, o que raramente inclui o CI.
+
+**4. O Codex lê uma única cadeia de pastas.** Com o `api` adicionado, um `AGENTS.md` na pasta de cima e o `web` com o próprio arquivo, o Codex leu `web/AGENTS.md` e mais nada. Sem esse arquivo, não leu nada.
+
+**5. Até os casos que carregam leem o que está no disco.** O checkout do `api` ao lado do `web` num notebook tem a idade do último `git pull`. Se foi clonado há três semanas, o agente recebe a regra como ela era há três semanas, sem uma data na linha para avisar.
+
+## Onde fica uma decisão entre repositórios
+
+Separe as decisões por quem precisa vê-las.
+
+| Fica no arquivo do próprio repositório | Fica num lugar que todo repositório lê |
+| --- | --- |
+| Como este repositório compila, testa e faz deploy | Um contrato entre repositórios: um endpoint, um schema, um formato de evento |
+| Convenções deste código | Uma descontinuação que outros repositórios precisam parar de chamar |
+| "Nunca edite arquivos gerados" | O estado de um ambiente compartilhado: congelado, migrando, só leitura |
+| Onde consultar as decisões vigentes | A própria decisão, com data e quem decidiu |
+
+Para a coluna da direita há três opções honestas.
+
+**Arquivos da máquina.** Um `CLAUDE.md` gerenciado, um `~/.codex/AGENTS.md` e as Team Rules do Cursor alcançam todos os repositórios. São três lugares para editar uma decisão, nenhum tem data, e os dois primeiros existem por máquina: cada notebook e cada runner de CI precisa da mesma cópia.
+
+**Um repositório de decisões, lido atualizado.** Um repositório pequeno `decisions` com uma linha por chave e uma data, e uma linha no `AGENTS.md` de cada repositório mandando o agente ler com `git show origin/main:decisions.md` de um clone que o job atualiza antes. Não precisa de produto. Depende do agente seguir a linha, e nada impede uma segunda linha para a mesma chave.
+
+**Uma memória compartilhada via MCP.** A decisão é gravada uma vez, por chave, e todo agente em todo repositório lê o mesmo valor vigente pelo mesmo servidor. É o que construímos, e a próxima seção mostra.
+
+Qualquer que seja a escolha, ponha uma trava no que não pode acontecer. Um check no CI do repositório `web` que falha com uma nova referência a `/v1/orders` barra a chamada. Uma frase, num arquivo ou numa memória, não barra.
+
+## Confira o que seus agentes carregam: dez minutos
+
+Salve isto como `instructions-log.json` em qualquer lugar:
+
+```json
+{
+  "hooks": {
+    "InstructionsLoaded": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -c '{file_path, load_reason, parent_file_path}' >> /tmp/instructions-loaded.log"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Depois, de cada repositório, inicie uma sessão do jeito que o seu time e o seu CI realmente iniciam, com as mesmas flags e o mesmo ambiente:
+
+```bash
+rm -f /tmp/instructions-loaded.log
+claude -p "List the decisions you were given about other repositories." \
+  --settings /caminho/para/instructions-log.json --debug-file /tmp/cc-debug.log
+cat /tmp/instructions-loaded.log
+grep -o 'AGENTS.md loaded: .*' /tmp/cc-debug.log
+```
+
+O log lista cada `CLAUDE.md`, regra e import que carregou, com o `load_reason` (`session_start` ou `include`) e o arquivo que o importou. O `grep` mostra os `AGENTS.md` que o leitor embutido carregou, que o hook não informa. No Codex, faça a mesma pergunta num `codex exec` e compare a resposta com os arquivos que você esperava.
+
+Depois anote, para cada decisão que atravessa repositórios, quais repositórios conseguem vê-la. Cada célula vazia é um endpoint congelado esperando ser chamado.
+
+## O mesmo cenário com o ValorBrain
+
+O ValorBrain é um servidor de memória para times de agentes, acessado via MCP numa única URL a partir de todo repositório e toda ferramenta. O endpoint congelado vira um fato com chave, gravado uma vez por quem registra a decisão:
+
+```json
+{
+  "tool": "upsert_keyed_fact",
+  "arguments": {
+    "fact_key": "api.orders.v1",
+    "fact_value": "congelado desde 2026-11-20; quem chamar de novo usa /v2/orders; quem já chama migra até 2027-01-31",
+    "as_of": "2026-11-20",
+    "evidence": "Decisão do time da API, PR que congelou o /v1/orders",
+    "authority": "agent"
+  }
+}
+```
+
+Um valor mais novo para a mesma chave substitui o anterior, e `keyed_facts_as_of` devolve o que valia em qualquer data passada. O `authority: "agent"` acima é o que um agente grava quando registra uma decisão que uma pessoa tomou; uma pessoa gravando com o próprio token pode registrar como `"human"`, com as próprias palavras em `human_order`, e aí uma gravação de autoridade menor para a mesma chave espera como proposta em vez de substituir. [Corrigibilidade](/docs/concepts/correctability) tem as regras.
+
+O `AGENTS.md` de cada repositório, `api` e `web` igualmente, guarda o mesmo ponteiro:
+
+```markdown
+## Decisões que atravessam repositórios
+
+Contratos, descontinuações e estado de ambientes compartilhados não estão neste arquivo.
+No início de uma tarefa, chame `memory_prepare` e leia os fatos com chave que ele devolve.
+Antes de chamar a API de outro repositório ou mudar um schema compartilhado, procure o assunto na memória.
+Se um fato com chave e este arquivo discordarem, siga o fato e diga isso: ele tem data e fonte.
+```
+
+A terceira linha é a que pega o endpoint congelado. O `memory_prepare` não devolve todas as chaves da memória: devolve os fatos com chave cuja chave ou valor tem palavras em comum com o pedido, cerca de uma dúzia por padrão. "Crie uma página de histórico de pedidos" pode não trazer `api.orders.v1`; uma busca por `/v1/orders`, feita antes de o agente acrescentar a chamada, traz.
+
+Na máquina de quem desenvolve, um comando adiciona o servidor, escreve as regras de memória no arquivo de instruções do harness e instala hooks, para que a leitura não dependa do modelo lembrar do ponteiro:
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+```
+
+No Claude Code e no Codex um hook busca a memória no início da sessão e a cada prompt; o Cursor tem hook de início de sessão e não tem hook de prompt. Um runner de CI não recebe nada disso: precisa da entrada MCP e de algumas linhas no prompt do job, como mostra [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with). [Uma configuração MCP no repositório, sem token no git](/docs/guides/share-mcp-server-config-without-committing-the-token) mostra como versionar a entrada do servidor uma vez por repositório sem o token de ninguém.
+
+## O que o ValorBrain não faz
+
+- **Não alcança um harness que não está conectado a ele.** Um agente num repositório sem o servidor, ou num job de CI sem o token, não lê nada dele. A conferência de dez minutos acima continua sendo o jeito de descobrir.
+- **Não barra a chamada.** Um fato avisa o agente; o check de CI no `web` impede o merge. Mantenha os dois.
+- **Não conhece uma decisão que ninguém escreveu.** O pull request do time da API precisa registrar o fato, do mesmo jeito que atualizou o `AGENTS.md`. Uma linha no template de pull request ("Esta mudança altera um contrato que outros repositórios usam? Registre.") é o lembrete mais barato.
+- **Não substitui o arquivo do próprio repositório.** Comandos de build, convenções e regras sobre um código ficam ao lado do código, versionados com ele.
+
+## O que rodamos e o que não rodamos
+
+Nove casos no Claude Code e dois no Codex, um run cada, numa máquina Linux, com repositórios descartáveis e texto de teste. Nenhuma chamada ao modelo rodou em nenhuma das ferramentas: as duas estavam deslogadas naquele dia, e as duas montam as instruções antes da primeira requisição, que é o que o laboratório mede. Os resultados do Claude Code vêm do hook `InstructionsLoaded` e do log de debug, e três deles (os dois imports e o `CLAUDE.md` da pasta de cima) foram conferidos no transcript da sessão. Não testamos o diálogo de aprovação interativo para imports externos, então não sabemos se uma aprovação dada uma vez no teclado vale para runs headless posteriores naquela máquina. Não rodamos o Cursor; a coluna dele é só documentação. Se um modelo segue uma instrução depois que ela carrega é outra pergunta, que este laboratório não responde.
+
+O script do laboratório é um único arquivo bash que cria os repositórios em `/tmp`, roda cada caso e apaga tudo no fim.
+
+## Checklist
+
+- Toda decisão de que mais de um repositório depende está listada, com os repositórios que precisam vê-la.
+- Você rodou a conferência de dez minutos a partir de cada repositório, do jeito que o seu CI inicia o agente, não só do seu notebook.
+- Nenhuma regra entre repositórios depende de um import `@../outro-repo`, de um symlink para fora do repositório ou de uma pasta de cima que o CI não tem.
+- A decisão mora num lugar só, com data e fonte, e o `AGENTS.md` de cada repositório aponta para ele.
+- O que não pode acontecer é um check de CI, não uma frase.
+- O template de pull request pergunta se a mudança afeta outro repositório e onde registrar.
+
+Fontes, lidas em 1º de dezembro de 2026: Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory) (como o `CLAUDE.md` carrega, pastas adicionais, imports, regras por symlink, `AGENTS.md`); Codex, [Custom instructions with AGENTS.md](https://developers.openai.com/codex/guides/agents-md) e `codex --help` para o `--add-dir`; Cursor, [Rules](https://cursor.com/docs/rules) (regras de projeto, Team Rules, `AGENTS.md`).
+
+Próximos: [CLAUDE.md, AGENTS.md e .cursor/rules num repositório só](/docs/guides/claude-md-agents-md-cursor-rules-one-source) para o mesmo problema dentro de um repositório, [Passar trabalho de um agente de código para o próximo](/docs/guides/handoff-between-coding-agents-what-to-carry) para o que levar entre ferramentas e pessoas, e [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para o que um job sem ninguém olhando tem no começo.

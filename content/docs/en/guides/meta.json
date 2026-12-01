@@ -25,6 +25,7 @@
     "subagents-and-worktrees-what-parallel-agents-share",
     "headless-and-scheduled-agent-runs-what-they-start-with",
     "share-mcp-server-config-without-committing-the-token",
-    "when-the-mcp-server-is-slow-or-fails-mid-run"
+    "when-the-mcp-server-is-slow-or-fails-mid-run",
+    "decisions-across-repositories-what-agents-read"
   ]
 }
