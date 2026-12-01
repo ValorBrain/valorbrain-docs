@@ -18,6 +18,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { getMDXComponents } from '@/components/mdx';
+import { GuideCta, guideCtaSlug } from '@/components/guide-cta';
 import { gitConfig, SITE_URL } from '@/lib/shared';
 import { breadcrumbJsonLd, DOCS_SITE_NAME, JsonLd, type Crumb } from '@/lib/jsonld';
 
@@ -34,6 +35,7 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
   const MDX = page.data.body;
   // Public twin (`/docs/x.md`), not the internal route behind the rewrite.
   const markdownUrl = `${page.url}.md`;
+  const ctaSlug = guideCtaSlug(page.slugs);
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
@@ -55,6 +57,8 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
           })}
         />
       </DocsBody>
+      {/* Outside DocsBody (no prose styles), before the prev/next footer. */}
+      {ctaSlug && <GuideCta slug={ctaSlug} locale={locale} />}
     </DocsPage>
   );
 }
