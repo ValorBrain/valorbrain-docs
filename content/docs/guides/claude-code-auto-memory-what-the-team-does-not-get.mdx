@@ -1,0 +1,161 @@
+---
+title: "O Claude lembrou num notebook só: o que a auto memory do Claude Code compartilha com o time"
+description: "O agente de uma pessoa descobre que o sandbox de pagamentos do staging está só leitura, e no dia seguinte o agente do colega e o job noturno de CI batem na mesma parede. O que Claude Code, Codex e Cursor documentam sobre a própria memória, o que medimos sobre onde a auto memory do Claude Code carrega, onde ela é cortada e o que o autoMemoryDirectory muda, e onde um time deve guardar o que um agente aprende."
+---
+
+Terça à tarde, a sessão do Claude Code da Marta recebe um 403 do sandbox de pagamentos no staging. Vinte minutos depois a causa está clara: o provedor está migrando, o sandbox fica só leitura até 5 de dezembro, e os testes de integração que criam cobranças precisam usar o mock local até lá. O Claude diz "Saved 1 memory". A Marta segue em frente.
+
+Quarta de manhã, o agente do Tiago, em outro notebook, passa quarenta minutos no mesmo 403. À noite, o agente agendado do CI abre uma issue sobre isso. O segundo checkout do repositório da própria Marta, o das revisões, também nunca ouviu falar. Ninguém errou. A memória é um arquivo markdown em `~/.claude/projects/` no notebook da Marta, e é o único lugar em que ela existe.
+
+A auto memory é uma das coisas mais úteis que o Claude Code ganhou: o agente anota o que aprende sem ninguém pedir. Ela foi feita para uma pessoa numa máquina, e a documentação diz isso. Este guia mostra o que cada ferramenta documenta sobre a própria memória, o que medimos sobre onde a auto memory do Claude Code carrega e onde ela para, e onde um time deve colocar o que um agente aprende e todos os outros precisam saber.
+
+## O que cada ferramenta documenta
+
+| | Claude Code | Codex | Cursor |
+| --- | --- | --- | --- |
+| Onde fica a memória da própria ferramenta | `~/.claude/projects/<project>/memory/`: um índice `MEMORY.md` e um arquivo de tópico por memória. "The `<project>` path is derived from the git repository" | Na pasta do Codex (`~/.codex`), em `memories/` ou `memories_v2/`. "Treat these files as generated state" | Não achamos página atual sobre um recurso de memória: o endereço de memories respondeu 404 em 1º de dezembro de 2026. O contexto persistente documentado são as Rules |
+| Quem compartilha | "Auto memory is machine-local. All worktrees and subdirectories within the same git repository share one auto memory directory. Files are not shared across machines or cloud environments" | A configuração vale "for the selected machine"; as memórias locais "are off by default" | Team Rules, "managed from the dashboard", nos planos Team e Enterprise |
+| O que chega ao modelo no início | "The first 200 lines or 25KB of `MEMORY.md`, whichever comes first". Arquivos de tópico não carregam na partida: "Claude reads them on demand" | As memórias são geradas em segundo plano depois que o chat fica parado; `memories.use_memories` decide se elas entram | Não se aplica |
+| Mudar de lugar ou desligar | `autoMemoryDirectory` ("must be an absolute path or start with `~/`"), `autoMemoryEnabled: false`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, `--bare` | `[features] memories = true` para ligar; `/memories` por chat | Não se aplica |
+| O que diz sobre regras do time | "To add instructions to CLAUDE.md instead, ask Claude directly" | "Keep required team guidance in `AGENTS.md` or checked-in documentation. Treat memories as a helpful recall layer, not as the only source for rules that must always apply" | As Rules são a camada compartilhada e versionada |
+
+Os dois fornecedores que têm memória local dizem a mesma coisa com outras palavras: ela é lembrança pessoal numa máquina, e o que o time precisa seguir mora num arquivo do repositório.
+
+## O que medimos
+
+Numa máquina Linux, em 1º de dezembro de 2026, com o Claude Code 2.1.329. Cada caso cria um repositório git novo e uma pasta de configuração própria (`CLAUDE_CONFIG_DIR`), escreve um `MEMORY.md` com uma linha marcadora e um arquivo de tópico com outro marcador, e inicia um run headless.
+
+Em vez de ler logs, apontamos o Claude Code para um substituto local da Messages API: um servidor Python de umas sessenta linhas em `127.0.0.1` que grava cada requisição e responde "ok". Com uma chave de mentira e sem conta, nenhuma chamada ao modelo acontece, e vemos o texto exato que o modelo teria recebido. A auto memory chega na primeira mensagem do usuário, num bloco que começa com "Contents of …/MEMORY.md (user's auto-memory, persists across conversations)".
+
+```bash
+ANTHROPIC_BASE_URL=http://127.0.0.1:18731 ANTHROPIC_API_KEY=local-lab-placeholder \
+  CLAUDE_CONFIG_DIR="$W/cfg" claude -p hi
+```
+
+| Onde o run começou | O que chegou ao modelo |
+| --- | --- |
+| Raiz do repositório | o índice |
+| Uma subpasta do repositório | o índice |
+| Um git worktree do repositório | o índice, da pasta do checkout principal |
+| O mesmo repositório, outra pasta de configuração (no lugar de outro notebook ou de um runner de CI) | nada |
+| Um segundo clone do mesmo repositório em outro caminho, mesma máquina | nada |
+| Qualquer um dos acima, o arquivo de tópico que o índice cita | nunca na partida |
+
+| Tamanho do `MEMORY.md` | O que chegou ao modelo |
+| --- | --- |
+| 250 linhas curtas | linhas 1 a 200, e um aviso |
+| 160 linhas de 250 bytes (39,1 KB) | linhas 1 a 100 (25.000 bytes), e um aviso |
+| 32 linhas de frontmatter, depois 200 linhas | as 200 linhas do corpo: o frontmatter não contou |
+
+| `autoMemoryDirectory` e chaves de desligar | O que chegou ao modelo |
+| --- | --- |
+| Uma pasta compartilhada, nas configurações do usuário | o índice dessa pasta |
+| Um caminho absoluto, no `.claude/settings.json` commitado | o índice dessa pasta |
+| `./.claude/memory`, no `.claude/settings.json` commitado | o índice da pasta padrão: o caminho relativo foi ignorado, sem aviso |
+| Um caminho absoluto nas configurações commitadas, com `permissions.blockReadsOutsideWorkingDirectories` ligado | nada |
+| Uma pasta dentro do repositório, nas configurações do usuário | o índice dessa pasta |
+| `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, `--bare`, ou `autoMemoryEnabled: false` nas configurações commitadas | nada |
+
+## Cinco coisas que o laboratório mostra
+
+**1. A auto memory segue o caminho numa máquina, não o repositório.** Uma subpasta e um worktree acharam a memória. Um segundo clone do mesmo repositório na mesma máquina não achou, e outra pasta de configuração também não. Nos nossos runs, a pasta do projeto tinha o nome do caminho do checkout, com `/` e `.` trocados por `-`. O notebook de um colega, um runner de CI, um agente na nuvem e o seu próprio segundo clone começam todos sem nada.
+
+**2. O índice carrega, as memórias que ele aponta não.** A linha do `MEMORY.md` chegou ao modelo; o arquivo de tópico que ela citava não. O Claude só lê um arquivo de tópico quando decide que precisa dele, com as mesmas ferramentas de arquivo que usa para o código. Uma memória que mora num arquivo de tópico é uma que o modelo precisa lembrar de ir buscar.
+
+**3. O corte é silencioso para quem está olhando.** Um índice de 250 linhas perdeu as linhas 201 a 250. Um índice de linhas longas perdeu tudo depois de 25.000 bytes, que caiu na linha 101. Nas duas vezes o Claude Code acrescentou um aviso, e o aviso foi para o modelo, não para o terminal: no `claude -p` nada foi impresso. O texto enviado foi: "WARNING: MEMORY.md is 39.1KB (limit: 24.4KB) — index entries are too long. Only part of it was loaded: 60 of 160 lines were cut off, starting at line 101". As linhas do fim do índice são as que caem, e ninguém que acompanha um job agendado vê isso.
+
+**4. O `autoMemoryDirectory` muda a memória de lugar, não compartilha.** Qualquer caminho absoluto funcionou, vindo das configurações do usuário ou das configurações commitadas do repositório. Um caminho relativo, a única configuração que significaria a mesma pasta em todo checkout, foi descartado sem uma palavra e a pasta padrão foi usada. Um caminho absoluto só é o mesmo para todo mundo se todos os discos forem iguais, e com o `blockReadsOutsideWorkingDirectories` ligado uma pasta escolhida pelas configurações do repositório não carregou. Apontar as configurações de usuário de cada pessoa para uma pasta commitada no repositório carregou. Isso também significa que toda sessão, em todo branch, edita um único arquivo de índice no git, sem data em nenhuma linha e sem revisão antes de um agente escrever. Não testamos escritas simultâneas.
+
+**5. As chaves de desligar funcionam, e um job de CI deve usar uma.** A variável de ambiente, o `--bare` e o `autoMemoryEnabled: false` nas configurações commitadas deixaram o índice de fora. Num runner novo não há nada para carregar mesmo. Num runner próprio que mantém a pasta home e faz checkout sempre no mesmo caminho, o que um job anterior deixou nessa pasta carregaria no seguinte, pela mesma regra da primeira tabela. Não rodamos um job de CI para ver isso.
+
+## Onde deve ficar o que um agente aprende
+
+Separe pelo que precisa saber a seguir.
+
+| Um arquivo commitado (`CLAUDE.md`, `AGENTS.md`) | Uma memória que o time inteiro lê | Auto memory |
+| --- | --- | --- |
+| Como buildar, testar e rodar: "use pnpm, nunca npm" | Um estado com data: "o sandbox de pagamentos está só leitura até 5 de dezembro" | Como você gosta das respostas |
+| Do que os testes precisam: "testes de integração precisam de um Redis local" | Uma decisão que vai mudar, com quem decidiu | Seu ambiente local: portas, caminhos, seu editor |
+| Convenções deste código | O que um run descobriu e o próximo run, em qualquer lugar, precisa saber | Atalhos que só fazem sentido na sua máquina |
+| Revisado num pull request, versionado com o código | Escrito uma vez, lido de todo repositório, toda ferramenta, toda máquina | Uma pessoa, uma máquina |
+
+A primeira coluna não precisa de produto, só do hábito: quando o agente disser que salvou algo de que um colega também precisaria, peça que ele coloque no `CLAUDE.md` ou no `AGENTS.md` e abra o pull request. A segunda coluna é a que a auto memory nunca pretendeu cobrir.
+
+## Confira a sua auto memory: cinco minutos
+
+Liste todo índice de auto memory da sua máquina com o tamanho:
+
+```bash
+for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/memory/MEMORY.md; do
+  [ -f "$f" ] || continue
+  printf '%5d lines %7d bytes  %s\n' "$(wc -l < "$f")" "$(wc -c < "$f")" "$f"
+done
+```
+
+O `wc` conta o frontmatter também, então o número real é um pouco menor. Um índice perto de 200 linhas ou de 25.000 bytes já está sendo cortado, ou vai ser logo, e as linhas do fim são as que o modelo deixou de ver.
+
+Depois abra a pasta do repositório em que você mais trabalha, com `/memory` numa sessão ou no seu editor, e leia cada linha com uma pergunta: o agente de um colega ou o job de CI também precisaria disso? Cada sim é uma linha que só funciona no seu notebook. Mova para o arquivo commitado ou para a memória do time, e apague daqui para as duas cópias não divergirem.
+
+## O mesmo setup com o ValorBrain
+
+O ValorBrain é um servidor de memória para times de agentes, acessado por MCP num endereço só a partir de todo repositório, ferramenta e máquina. A descoberta do sandbox vira um fato com chave, escrito pelo agente que a fez:
+
+```json
+{
+  "tool": "upsert_keyed_fact",
+  "arguments": {
+    "fact_key": "staging.payments.sandbox",
+    "fact_value": "read-only until 2026-12-05 (provider migration); integration tests that create charges use the local mock",
+    "as_of": "2026-12-01",
+    "evidence": "403 from the sandbox on POST /charges; provider status page",
+    "authority": "agent"
+  }
+}
+```
+
+Em 5 de dezembro alguém escreve o valor novo na mesma chave e ele substitui o antigo; o `keyed_facts_as_of` continua devolvendo o que valia em qualquer data anterior. O agente de um colega, o job de CI e o segundo checkout da Marta leem o mesmo valor, porque nenhum deles lê de um disco.
+
+Umas linhas no arquivo de instruções commitado dizem a todo agente qual memória é qual:
+
+```markdown
+## What to remember, and where
+
+Auto memory is for personal preferences on this machine.
+Anything a teammate's agent or a CI job would also need goes to the team memory:
+a state or a decision with a date with `upsert_keyed_fact`, a finding with `memory_store`.
+Build commands and conventions go in this file, by pull request.
+```
+
+Na máquina de quem desenvolve, um comando adiciona o servidor, escreve as regras de memória no arquivo de instruções de usuário do harness e instala hooks:
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+```
+
+No Claude Code e no Codex um hook busca a memória no início da sessão e a cada prompt; o Cursor tem hook de início de sessão e nenhum de prompt. O `memory_prepare` devolve os fatos com chave cuja chave tem uma palavra em comum com o pedido, ou cujo valor tem duas, até 12 por padrão, então um pedido sobre o sandbox de pagamentos traz `staging.payments.sandbox` e "renomeie este componente" não traz. Um runner de CI não recebe nenhum hook: precisa da entrada do MCP e de umas linhas no prompt do job, como mostra [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with).
+
+## O que o ValorBrain não faz
+
+- **Não salva sozinho, a não ser que você ligue.** Os hooks de início e de prompt buscam a memória. O de stop manda contadores e, quando o servidor responde com um checkpoint, o próprio modelo do agente decide o que registrar. Um fato é escrito quando o agente chama a ferramenta, porque as instruções dele mandam, e as quatro linhas acima são o que faz isso acontecer. Com `--transcript on` (desligado por padrão), o hook de stop também envia a transcrição da sessão e o servidor extrai dela decisões e episódios. [O que sai da sua máquina](/docs/concepts/what-leaves-your-machine) lista exatamente o que cada hook envia.
+- **Não alcança um harness que não está conectado a ele.** Um agente sem o servidor, ou um job de CI sem o token, não lê nada dele.
+- **Não substitui o arquivo commitado.** "Use pnpm" e "testes de integração precisam de um Redis local" ficam ao lado do código, revisados e versionados com ele.
+- **Não limpa a sua auto memory.** As linhas que você moveu para a memória do time continuam no `MEMORY.md` até você apagar, e uma linha local velha ainda pode contradizer o fato compartilhado.
+
+## O que rodamos e o que não rodamos
+
+Dezesseis casos no Claude Code, um run cada, numa máquina Linux, com repositórios descartáveis, texto de teste e um substituto local da API. Nenhuma chamada ao modelo rodou, então o laboratório mede o que o modelo recebe, não o que ele faz com isso, nem o que o Claude decide salvar numa sessão de verdade. Não testamos as escritas: o lembrete perto do limite, o erro acima dele, duas sessões escrevendo numa pasta compartilhada. Não testamos o diálogo de confiança que uma sessão interativa mostra antes de aceitar o `autoMemoryDirectory` de um repositório, o `CLAUDE_CODE_PROJECT_DIR_NAME`, nem caminhos de macOS e Windows. Não rodamos as memórias do Codex, que vêm desligadas; a coluna dele, como a do Cursor, é só documentação.
+
+O laboratório é um script bash e o servidor substituto. Os dois criam tudo em `/tmp` e apagam no fim.
+
+## Checklist
+
+- Você sabe onde cada agente seu guarda a própria memória, e que a máquina de um colega e o CI não têm essa memória.
+- Todo índice de auto memory de que você depende está bem abaixo de 200 linhas e de 25.000 bytes.
+- Nada que o time precisa seguir mora só num arquivo de tópico ou só na auto memory.
+- O que o agente de um colega também precisaria está no arquivo commitado ou numa memória que todo repositório lê, com data.
+- Jobs de CI rodam com a auto memory desligada (`--bare`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` ou `autoMemoryEnabled: false`), para um job não depender do que um anterior deixou no runner.
+- Todo `autoMemoryDirectory` nas configurações commitadas é um caminho absoluto, e você conferiu que ele carrega com o `blockReadsOutsideWorkingDirectories` do jeito que o seu time usa.
+
+Fontes, lidas em 1º de dezembro de 2026: Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory#auto-memory) (onde fica a auto memory, limites, `autoMemoryDirectory`, chaves de desligar); Codex, [Memories](https://learn.chatgpt.com/docs/customization/memories); Cursor, [Rules](https://cursor.com/docs/rules).
+
+Próximos: [Subagentes e worktrees](/docs/guides/subagents-and-worktrees-what-parallel-agents-share) para a mesma pergunta dentro de uma máquina, [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório](/docs/guides/claude-md-agents-md-cursor-rules-one-source) para manter o arquivo commitado num lugar só, e [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para o que um job sem ninguém olhando tem no começo.
