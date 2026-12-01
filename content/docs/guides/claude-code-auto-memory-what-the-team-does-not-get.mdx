@@ -1,6 +1,6 @@
 ---
 title: "O Claude lembrou num notebook só: o que a auto memory do Claude Code compartilha com o time"
-description: "O agente de uma pessoa descobre que o sandbox de pagamentos do staging está só leitura, e no dia seguinte o agente do colega e o job noturno de CI batem na mesma parede. O que Claude Code, Codex e Cursor documentam sobre a própria memória, o que medimos sobre onde a auto memory do Claude Code carrega, onde ela é cortada e o que o autoMemoryDirectory muda, e onde um time deve guardar o que um agente aprende."
+description: "O agente de uma pessoa descobre que o sandbox de pagamentos do staging está só leitura, e no dia seguinte o agente do colega e o job noturno de CI batem na mesma parede. O que Claude Code, Codex e Grok Build documentam sobre a própria memória, o que medimos sobre onde a auto memory do Claude Code carrega, onde ela é cortada e o que o autoMemoryDirectory muda, e onde um time deve guardar o que um agente aprende."
 ---
 
 Terça à tarde, a sessão do Claude Code da Marta recebe um 403 do sandbox de pagamentos no staging. Vinte minutos depois a causa está clara: o provedor está migrando, o sandbox fica só leitura até 5 de dezembro, e os testes de integração que criam cobranças precisam usar o mock local até lá. O Claude diz "Saved 1 memory". A Marta segue em frente.
@@ -11,9 +11,9 @@ A auto memory é uma das coisas mais úteis que o Claude Code ganhou: o agente a
 
 ## O que cada ferramenta documenta
 
-| | Claude Code | Codex | Cursor |
+| | Claude Code | Codex | Grok Build |
 | --- | --- | --- | --- |
-| Onde fica a memória da própria ferramenta | `~/.claude/projects/<project>/memory/`: um índice `MEMORY.md` e um arquivo de tópico por memória. "The `<project>` path is derived from the git repository" | Na pasta do Codex (`~/.codex`), em `memories/` ou `memories_v2/`. "Treat these files as generated state" | Não achamos página atual sobre um recurso de memória: o endereço de memories respondeu 404 em 1º de dezembro de 2026. O contexto persistente documentado são as Rules |
+| Onde fica a memória da própria ferramenta | `~/.claude/projects/<project>/memory/`: um índice `MEMORY.md` e um arquivo de tópico por memória. "The `<project>` path is derived from the git repository" | Na pasta do Codex (`~/.codex`), em `memories/` ou `memories_v2/`. "Treat these files as generated state" | Agents Window: não achamos página sobre um recurso de memória, e o endereço antigo de memories agora redireciona para Rules. Terminal UI: a referência da CLI lista `--experimental-memory` ("Enable cross-session memory") e `grok memory clear` (com `--workspace`, `--global` ou `--all`), e não diz onde ficam esses arquivos nem se mais alguém os lê. O contexto compartilhado documentado são as Rules |
 | Quem compartilha | "Auto memory is machine-local. All worktrees and subdirectories within the same git repository share one auto memory directory. Files are not shared across machines or cloud environments" | A configuração vale "for the selected machine"; as memórias locais "are off by default" | Team Rules, "managed from the dashboard", nos planos Team e Enterprise |
 | O que chega ao modelo no início | "The first 200 lines or 25KB of `MEMORY.md`, whichever comes first". Arquivos de tópico não carregam na partida: "Claude reads them on demand" | As memórias são geradas em segundo plano depois que o chat fica parado; `memories.use_memories` decide se elas entram | Não se aplica |
 | Mudar de lugar ou desligar | `autoMemoryDirectory` ("must be an absolute path or start with `~/`"), `autoMemoryEnabled: false`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, `--bare` | `[features] memories = true` para ligar; `/memories` por chat | Não se aplica |
@@ -132,7 +132,7 @@ Na máquina de quem desenvolve, um comando adiciona o servidor, escreve as regra
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
 ```
 
-No Claude Code e no Codex um hook busca a memória no início da sessão e a cada prompt; o Cursor tem hook de início de sessão e nenhum de prompt. O `memory_prepare` devolve os fatos com chave cuja chave tem uma palavra em comum com o pedido, ou cujo valor tem duas, até 12 por padrão, então um pedido sobre o sandbox de pagamentos traz `staging.payments.sandbox` e "renomeie este componente" não traz. Um runner de CI não recebe nenhum hook: precisa da entrada do MCP e de umas linhas no prompt do job, como mostra [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with).
+No Claude Code e no Codex um hook busca a memória no início da sessão e a cada prompt; o harness `cursor` recebe hook de início de sessão e nenhum de prompt. O `memory_prepare` devolve os fatos com chave cuja chave tem uma palavra em comum com o pedido, ou cujo valor tem duas, até 12 por padrão, então um pedido sobre o sandbox de pagamentos traz `staging.payments.sandbox` e "renomeie este componente" não traz. Um runner de CI não recebe nenhum hook: precisa da entrada do MCP e de umas linhas no prompt do job, como mostra [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with).
 
 ## O que o ValorBrain não faz
 
@@ -143,7 +143,7 @@ No Claude Code e no Codex um hook busca a memória no início da sessão e a cad
 
 ## O que rodamos e o que não rodamos
 
-Dezesseis casos no Claude Code, um run cada, numa máquina Linux, com repositórios descartáveis, texto de teste e um substituto local da API. Nenhuma chamada ao modelo rodou, então o laboratório mede o que o modelo recebe, não o que ele faz com isso, nem o que o Claude decide salvar numa sessão de verdade. Não testamos as escritas: o lembrete perto do limite, o erro acima dele, duas sessões escrevendo numa pasta compartilhada. Não testamos o diálogo de confiança que uma sessão interativa mostra antes de aceitar o `autoMemoryDirectory` de um repositório, o `CLAUDE_CODE_PROJECT_DIR_NAME`, nem caminhos de macOS e Windows. Não rodamos as memórias do Codex, que vêm desligadas; a coluna dele, como a do Cursor, é só documentação.
+Dezesseis casos no Claude Code, um run cada, numa máquina Linux, com repositórios descartáveis, texto de teste e um substituto local da API. Nenhuma chamada ao modelo rodou, então o laboratório mede o que o modelo recebe, não o que ele faz com isso, nem o que o Claude decide salvar numa sessão de verdade. Não testamos as escritas: o lembrete perto do limite, o erro acima dele, duas sessões escrevendo numa pasta compartilhada. Não testamos o diálogo de confiança que uma sessão interativa mostra antes de aceitar o `autoMemoryDirectory` de um repositório, o `CLAUDE_CODE_PROJECT_DIR_NAME`, nem caminhos de macOS e Windows. Não rodamos as memórias do Codex, que vêm desligadas; a coluna dele, como a do Grok Build, é só documentação.
 
 O laboratório é um script bash e o servidor substituto. Os dois criam tudo em `/tmp` e apagam no fim.
 
@@ -156,6 +156,6 @@ O laboratório é um script bash e o servidor substituto. Os dois criam tudo em 
 - Jobs de CI rodam com a auto memory desligada (`--bare`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` ou `autoMemoryEnabled: false`), para um job não depender do que um anterior deixou no runner.
 - Todo `autoMemoryDirectory` nas configurações commitadas é um caminho absoluto, e você conferiu que ele carrega com o `blockReadsOutsideWorkingDirectories` do jeito que o seu time usa.
 
-Fontes, lidas em 1º de dezembro de 2026: Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory#auto-memory) (onde fica a auto memory, limites, `autoMemoryDirectory`, chaves de desligar); Codex, [Memories](https://learn.chatgpt.com/docs/customization/memories); Cursor, [Rules](https://cursor.com/docs/rules).
+Fontes, lidas em 1º de dezembro de 2026: Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory#auto-memory) (onde fica a auto memory, limites, `autoMemoryDirectory`, chaves de desligar); Codex, [Memories](https://learn.chatgpt.com/docs/customization/memories); Grok Build, [Rules](https://docs.grok.com/build/agents-window/rules) e [CLI reference](https://docs.grok.com/build/cli/reference); a documentação que ficava em cursor.com/docs agora redireciona para docs.grok.com e chama o produto de Grok Build.
 
 Próximos: [Subagentes e worktrees](/docs/guides/subagents-and-worktrees-what-parallel-agents-share) para a mesma pergunta dentro de uma máquina, [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório](/docs/guides/claude-md-agents-md-cursor-rules-one-source) para manter o arquivo commitado num lugar só, e [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para o que um job sem ninguém olhando tem no começo.

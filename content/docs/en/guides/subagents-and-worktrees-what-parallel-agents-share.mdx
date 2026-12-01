@@ -1,11 +1,11 @@
 ---
 title: "Subagents and worktrees: what parallel coding agents share, and where a decision has to live so every worker sees it"
-description: "A subagent starts with a clean context and hands back a summary. A worktree isolates files and nothing else. What Claude Code, Codex and Cursor document about what a parallel worker starts with, what comes back and which hooks run when one starts, a 20-minute drill with four planted facts, and where to keep the decisions that have to reach every worker."
+description: "A subagent starts with a clean context and hands back a summary. A worktree isolates files and nothing else. What Claude Code, Codex and Grok Build document about what a parallel worker starts with, what comes back and which hooks run when one starts, a 20-minute drill with four planted facts, and where to keep the decisions that have to reach every worker."
 ---
 
 You split a refactor across four workers. Twenty minutes earlier, in the main session, you had said: leave the legacy billing adapter alone, the mobile app still calls it. Three workers leave it alone. The fourth rewrites it. No error was printed and git did its job: every worker had its own worktree and nothing collided. The rule was in your conversation, the fourth worker was started with a shorter brief, and the sentence was not in it.
 
-Parallel work in a coding harness is built on two kinds of isolation. A worktree isolates files. A subagent isolates context. Both are deliberate, and both are the reason the setup scales. What neither gives you is a way for a decision to cross from one worker to the others. This guide puts side by side what Claude Code, Codex and Cursor document, gives you a drill to see what your own workers start with, and shows where a decision has to be written so that every worker reads it.
+Parallel work in a coding harness is built on two kinds of isolation. A worktree isolates files. A subagent isolates context. Both are deliberate, and both are the reason the setup scales. What neither gives you is a way for a decision to cross from one worker to the others. This guide puts side by side what Claude Code, Codex and Grok Build document, gives you a drill to see what your own workers start with, and shows where a decision has to be written so that every worker reads it.
 
 <a href="/guides/subagents-and-worktrees-what-parallel-agents-share-en.png">
   <img src="/guides/subagents-and-worktrees-what-parallel-agents-share-en.png" alt="Card: The rule was in your conversation. The fourth worker’s brief left it out. Left, the main session, what you said in the chat: 20 minutes earlier, “Leave the legacy billing adapter alone, the mobile app still calls it.”; now, “Split the refactor across four workers.” Lines go from there to four workers in parallel, each in its own worktree. In the brief written by the parent, workers 1 to 3 have “leave the legacy adapter alone” and left it alone; worker 4 has a shorter brief without it and rewrote the adapter. Git: nothing collided, no error printed. Below: where the decision has to live: instruction file, the start of each worker, a record outside the session." width={2400} height={1350} loading="lazy" />
@@ -16,16 +16,16 @@ Parallel work in a coding harness is built on two kinds of isolation. A worktree
 A subagent does not continue your conversation. The parent model writes it a brief and the worker starts from that:
 
 - **Claude Code**: "Each subagent starts with a fresh, isolated context window. It doesn't see your conversation history, the skills you've already invoked, or the files Claude has already read. Claude composes a delegation message that summarizes the task, and the subagent works from there."
-- **Cursor**: "Subagents start with a clean context. The parent agent includes relevant information in the prompt since subagents don't have access to prior conversation history."
+- **Grok Build**: "Subagents start with a clean context. The parent agent includes relevant information in the prompt since subagents don't have access to prior conversation history."
 - **Codex**: the subagents page lists what a subagent inherits (model, sandbox and approval settings, skills, MCP servers) and recommends telling Codex "what summary or output to return". It does not say whether a subagent sees the parent conversation.
 
-The way back is as narrow as the way in. Claude Code says the subagent "does that work in its own context and returns only the summary". Cursor: "The parent only sees the final summary." Codex recommends it as the pattern: "Return **summaries** from subagents instead of raw intermediate output."
+The way back is as narrow as the way in. Claude Code says the subagent "does that work in its own context and returns only the summary". Grok Build: "The parent only sees the final summary." Codex recommends it as the pattern: "Return **summaries** from subagents instead of raw intermediate output."
 
 So a fact reaches a worker when the parent model thought of writing it into the brief, and a finding reaches the parent when the worker thought of writing it into the summary. Everything else stays where it was said.
 
 ## What each harness documents
 
-| | Claude Code | Codex | Cursor |
+| | Claude Code | Codex | Grok Build |
 | --- | --- | --- | --- |
 | Starting context | System prompt, the delegation message, the `CLAUDE.md` files, a git status snapshot. Not the conversation and not the files already read. A fork is the exception: it inherits the whole conversation | The inherited settings below. Whether the parent conversation is visible is not stated | A clean context and the prompt the parent writes |
 | Instruction files | Loaded, except by the built-in Explore and Plan agents and by agents with `omitClaudeMd: true`. A subagent in its own worktree takes them "from your main conversation, not from its worktree" | Not stated for subagents. An ignored `AGENTS.override.md` is copied into managed worktrees automatically | Not stated on the subagents page |
@@ -38,13 +38,13 @@ So a fact reaches a worker when the parent model thought of writing it into the 
 
 Two cells deserve a second read.
 
-The MCP row is the same in all three: the worker keeps the parent's MCP servers. That is the one channel that reaches a subagent without anyone remembering to put it in the brief, and the rest of this guide leans on it. Cursor's cloud subagents are the exception, because they run on a VM and take their servers from the team configuration.
+The MCP row is the same in all three: the worker keeps the parent's MCP servers. That is the one channel that reaches a subagent without anyone remembering to put it in the brief, and the rest of this guide leans on it. Grok Build's cloud subagents are the exception, because they run on a VM and take their servers from the team configuration.
 
-The hook row is not the same. Claude Code and Codex let a hook add text to every subagent at the moment it starts. Cursor's hook at that point decides allow or deny, and what it gives you is visibility: the `task` field is the brief the worker is about to receive.
+The hook row is not the same. Claude Code and Codex let a hook add text to every subagent at the moment it starts. Grok Build's hook at that point decides allow or deny, and what it gives you is visibility: the `task` field is the brief the worker is about to receive.
 
 ## Files first: one working tree is one index
 
-Before the context problem there is a plain git one. Cursor says it directly: "Subagents share the parent agent's checkout by default. When several subagents edit files at once, they can overwrite each other's changes." Codex asks you to "be more careful with parallel write-heavy workflows, because agents editing code at once can create conflicts".
+Before the context problem there is a plain git one. Grok Build says it directly: "Subagents share the parent agent's checkout by default. When several subagents edit files at once, they can overwrite each other's changes." Codex asks you to "be more careful with parallel write-heavy workflows, because agents editing code at once can create conflicts".
 
 There is a quieter version that produces no conflict at all. Agents in the same working tree share one git index. On October 11, 2026, with three of our agents in one checkout, one agent ran `git add` on its file and committed, and the commit took 31 files another agent had just staged. Nothing failed. The commit message described one fix and the diff contained someone else's unfinished work. The rule we wrote down that day:
 
@@ -74,7 +74,7 @@ A new file still needs its own `git add <path>` right before that commit. With a
    - a number ("that API allows 40 requests per minute").
 3. Ask for two subagents, one per task, in the background if your harness allows it. Do not repeat the facts.
 4. While they run, give the parent a fourth fact: a decision ("the config key is `timeout_ms` from now on, not `timeout`").
-5. When they finish, open each worker's own thread and read the first message it received. In Codex, `/subagents` switches between agent threads. In Cursor, a `subagentStart` hook that logs its input shows you the `task` field. Count how many of the three early facts are in each brief.
+5. When they finish, open each worker's own thread and read the first message it received. In Codex, `/subagents` switches between agent threads. In Grok Build, a `subagentStart` hook that logs its input shows you the `task` field. Count how many of the three early facts are in each brief.
 6. Check each worker's output for the fourth fact: did either of them use `timeout_ms`?
 7. Ask the parent what the first worker tried and gave up on. Compare the answer with that worker's own thread.
 
@@ -109,7 +109,7 @@ jq -n --rawfile d "${CLAUDE_PROJECT_DIR}/.agent/decisions.md" \
   '{hookSpecificOutput: {hookEventName: "SubagentStart", additionalContext: $d}}'
 ```
 
-We ran the `jq` line on a two-line file and it prints the JSON shape the hooks reference documents. We did not run the hook inside Claude Code. In Codex the same event takes plain text on stdout, so the command can be a `cat` of the file. In Cursor there is no documented way to add context at this point, so the line has to go in the instruction file: "every delegation includes the contents of `.agent/decisions.md`".
+We ran the `jq` line on a two-line file and it prints the JSON shape the hooks reference documents. We did not run the hook inside Claude Code. In Codex the same event takes plain text on stdout, so the command can be a `cat` of the file. In Grok Build there is no documented way to add context at this point, so the line has to go in the instruction file: "every delegation includes the contents of `.agent/decisions.md`".
 
 This covers the first fact and part of the second: a worker started after the decision gets it. A worker already running does not, and nothing has been written back.
 
@@ -130,7 +130,7 @@ ValorBrain keeps task state in `task_state`, a ledger on the server. With no `se
   "coverage": "documentation and published manifest only; no subagent was run in any of the three harnesses" }
 
 { "action": "ledger_open_question", "session": "guide-parallel-agents",
-  "question": "Does a Codex or Cursor subagent load the user-level AGENTS.md when it starts? Neither documentation says.",
+  "question": "Does a Codex or Grok Build subagent load the user-level AGENTS.md when it starts? Neither documentation says.",
   "settled_by": "run one subagent in each harness with a rule that exists only in AGENTS.md and read the subagent's first message" }
 ```
 
@@ -165,9 +165,9 @@ The line that makes this work goes in the instruction file, once:
 
 `memory_store` writes to the caller's own collection, visible to the whole tenant by default, so the worker in the next worktree, the cloud agent and the teammate on another harness can find the decision through `memory_prepare` or `memory_retrieve`. A ledger checkpoint takes `verified_by` and its coverage, and an open question takes `settled_by`: the two things a worker's summary tends to leave out.
 
-**What reaches a subagent automatically, and what does not.** `@valorbrain/connect` installs hooks on `SessionStart`, `UserPromptSubmit` and `Stop` in Claude Code and Codex, and on `sessionStart` and `stop` in Cursor. That is what the public manifests listed on November 29, 2026. None of them is a subagent-start hook. The context ValorBrain adds at session start and with each prompt goes to the main conversation, and a subagent is reached two other ways:
+**What reaches a subagent automatically, and what does not.** `@valorbrain/connect` installs hooks on `SessionStart`, `UserPromptSubmit` and `Stop` in Claude Code and Codex, and on `sessionStart` and `stop` for the `cursor` harness, which are Grok Build Agents Window hooks. That is what the public manifests listed on November 29, 2026. None of them is a subagent-start hook. The context ValorBrain adds at session start and with each prompt goes to the main conversation, and a subagent is reached two other ways:
 
-- the managed rules block connect writes to the user-level instruction file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.cursor/AGENTS.md`), which tells the agent to call `memory_prepare` or `memory_retrieve` before answering from its own assumptions. Claude Code documents that a subagent loads the user `CLAUDE.md`, Explore and Plan excepted. Codex and Cursor do not say whether a subagent loads theirs, which is the open question in the ledger above;
+- the managed rules block connect writes to the user-level instruction file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.cursor/AGENTS.md`), which tells the agent to call `memory_prepare` or `memory_retrieve` before answering from its own assumptions. Claude Code documents that a subagent loads the user `CLAUDE.md`, Explore and Plan excepted. Codex and Grok Build do not say whether a subagent loads theirs, which is the open question in the ledger above;
 - the MCP tools the subagent inherits from the parent.
 
 **Telling work fronts apart.** connect's hooks can also send a lane, a label for the work front, in the `X-Agent-Lane` header when `VALORBRAIN_AGENT_LANE` is set in the harness's environment (up to 120 characters on the client side). The server keeps it as a slug: lowercase, anything other than letters and digits turned into hyphens, 48 characters at most. Two limits matter for parallel work. The MCP server entry connect writes has no `X-Agent-Lane` header, so the `task_state` and `memory_store` calls above carry a lane only if you add that header to the entry yourself; the hosted server never reads the variable. And a lane belongs to an environment, so a parent and its subagents share one. The connection that wrote this page declares none, so we did not exercise lanes here and do not describe their effect.
@@ -179,7 +179,7 @@ What the hooks send is listed in [What leaves your machine](/en/docs/concepts/wh
 - **It does not put anything into a subagent when it starts.** There is no subagent-start hook in the hosted connect. A subagent reads the ledger and the decisions when its instructions tell it to and it makes the call. Claude Code's Explore and Plan agents load no `CLAUDE.md`, so they get the instruction only if the brief carries it.
 - **It does not interrupt a running worker.** A decision stored at 14:05 is read by a worker that asks after 14:05. A worker that never asks again finishes with what it had.
 - **It does not isolate files, merge branches or resolve conflicts.** That is git and the harness's worktrees. The ledger records that two workers touched the same module only if one of them wrote it down.
-- **It does not reach a Cursor cloud subagent through your local configuration.** Cloud subagents take their MCP servers from the team configuration, so the server has to be added there.
+- **It does not reach a Grok Build cloud subagent through your local configuration.** Cloud subagents take their MCP servers from the team configuration, so the server has to be added there.
 - **It does not write the brief.** What the parent tells a worker is still the parent model's summary. The record makes it possible to check the brief against something.
 - **We did not run a subagent for this page.** Everything about harness behavior is what each vendor's documentation said on the date below. The ledger calls are real and came from one credential in one session: we did not have a second credential write to the same named ledger, and we did not measure how often a worker follows the instruction to call `memory_prepare`. The drill is how you measure that on your setup.
 
@@ -193,6 +193,6 @@ What the hooks send is listed in [What leaves your machine](/en/docs/concepts/wh
 - Decisions and dead ends are written to that record when they happen, with what verified them.
 - You ran the drill twice and the late decision reached at least the workers started after it.
 
-Sources, read on November 29, 2026: Claude Code, [Run agents in parallel](https://code.claude.com/docs/en/agents), [Subagents](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup), [Agent teams](https://code.claude.com/docs/en/agent-teams), [Worktrees](https://code.claude.com/docs/en/worktrees), [Memory](https://code.claude.com/docs/en/memory#auto-memory), [Hooks reference](https://code.claude.com/docs/en/hooks#subagentstart) and [Cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging); Codex, [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), [Git worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees), [Memories](https://learn.chatgpt.com/docs/customization/memories) and [Hooks](https://learn.chatgpt.com/docs/hooks); Cursor, [Subagents](https://cursor.com/docs/subagents), [Worktrees](https://cursor.com/docs/configuration/worktrees), [Cloud agents](https://cursor.com/docs/cloud-agent) and [Hooks](https://cursor.com/docs/hooks).
+Sources, read on November 29, 2026: Claude Code, [Run agents in parallel](https://code.claude.com/docs/en/agents), [Subagents](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup), [Agent teams](https://code.claude.com/docs/en/agent-teams), [Worktrees](https://code.claude.com/docs/en/worktrees), [Memory](https://code.claude.com/docs/en/memory#auto-memory), [Hooks reference](https://code.claude.com/docs/en/hooks#subagentstart) and [Cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging); Codex, [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), [Git worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees), [Memories](https://learn.chatgpt.com/docs/customization/memories) and [Hooks](https://learn.chatgpt.com/docs/hooks); Grok Build, [Subagents](https://docs.grok.com/build/agents-window/subagents), [Worktrees](https://docs.grok.com/build/agents-window/configuration/worktrees), [Cloud Agents](https://docs.grok.com/build/agents-window/cloud-agent) and [Hooks](https://docs.grok.com/build/agents-window/hooks), read on December 1, 2026; the documentation that used to be at cursor.com/docs now redirects to docs.grok.com and calls the product Grok Build.
 
 Next: [Handing work from one coding agent to the next](/en/docs/guides/handoff-between-coding-agents-what-to-carry) for the note that crosses sessions and harnesses, [What survives context compaction](/en/docs/guides/what-survives-context-compaction-agent-sessions) for what a long session loses on its own, and [CLAUDE.md, AGENTS.md and .cursor/rules in one repo](/en/docs/guides/claude-md-agents-md-cursor-rules-one-source) for the rules every worker loads from disk.
