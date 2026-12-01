@@ -26,6 +26,7 @@
     "headless-and-scheduled-agent-runs-what-they-start-with",
     "share-mcp-server-config-without-committing-the-token",
     "when-the-mcp-server-is-slow-or-fails-mid-run",
-    "decisions-across-repositories-what-agents-read"
+    "decisions-across-repositories-what-agents-read",
+    "claude-code-auto-memory-what-the-team-does-not-get"
   ]
 }
