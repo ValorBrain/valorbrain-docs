@@ -9,6 +9,10 @@ The next morning a teammate's agent searches the memory for yesterday's decision
 
 This guide shows what Claude Code, Codex and Cursor document about a server that is slow to start, slow to answer or failing mid-run, what we measured when a local server misbehaved on purpose, and ends with a timeout, a gate script and three lines of instruction you can copy.
 
+<a href="/guides/when-the-mcp-server-is-slow-or-fails-mid-run-en.png">
+  <img src="/guides/when-the-mcp-server-is-slow-or-fails-mid-run-en.png" alt="Card: The run exited 0. Nothing was saved. Left, a dark terminal window, claude -p with a local MCP server, Claude Code 2.1.329, on 2026-11-30, in two columns: what the server did, and the note. Six cases: HTTP 500, nothing retried it, not saved; HTTP 429, Retry-After: 30 not waited for, not saved; isError: true, write rejected, not saved; ECONNRESET, socket closed, unknown; went silent, aborted at 300 s, unknown; 45 s handshake, run without the tools, not saved. A line leaves each case, and all six end at the same point on the nightly job’s dashboard, on the right: if the job checks only the exit code, success, exit 0, ten green checks, in all 10 runs where the note was not saved. Below, what the agent said, to nobody: No, the note wasn’t saved: memory_store failed with a server-side “internal error”. In a dark band, a gate that reads the stream: check-memory-run.sh, exit 2 when the server did not connect, exit 3 when the last call failed." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## What each harness documents
 
 | | Claude Code | Codex | Cursor |
