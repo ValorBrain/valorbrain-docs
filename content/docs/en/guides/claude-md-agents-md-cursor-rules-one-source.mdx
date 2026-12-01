@@ -14,14 +14,14 @@ Everything said here about the tools was read in their documentation on 26 Novem
 | | Claude Code | Grok Build | Codex |
 |---|---|---|---|
 | Its own project files | `CLAUDE.md` or `.claude/CLAUDE.md`, plus `.claude/rules/*.md` | Agents Window: `.cursor/rules/*.mdc`. Terminal UI: `*.md` in `.grok/rules/`, plus the `*.md` files in `.cursor/rules/` and `.claude/rules/` | `AGENTS.md` |
-| Reads `AGENTS.md` | Yes, from v2.1.277. By default only when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it | Yes, in the project root and in subdirectories, on both surfaces | Yes, from the project root down to the working directory, at most one file per directory |
-| Personal files outside the repo | `~/.claude/CLAUDE.md`, and a gitignored `CLAUDE.local.md` | User Rules, set in the app | `~/.codex/AGENTS.md` |
+| Reads `AGENTS.md` | Yes, from v2.1.277. By default only when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it | Yes. Agents Window: in the project root and in subdirectories. Terminal UI: in every directory from the repo root down to the working directory, along with `CLAUDE.md` and `CLAUDE.local.md` | Yes, from the project root down to the working directory, at most one file per directory |
+| Personal files outside the repo | `~/.claude/CLAUDE.md`, and a gitignored `CLAUDE.local.md` | Agents Window: User Rules, set in the app. Terminal UI: global rules in `~/.grok/` | `~/.codex/AGENTS.md` |
 | Scoping to part of the code | `paths:` frontmatter in `.claude/rules/` | `globs:` frontmatter in the `.mdc` file (Agents Window; the Terminal UI loads every rule in full) | A nested `AGENTS.md` or `AGENTS.override.md` |
 | Size guidance | Under 200 lines per file | Under 500 lines per rule | 32 KiB combined by default (`project_doc_max_bytes`) |
 
 Grok Build also has Team Rules, managed from the dashboard on Team and Enterprise plans, and Claude Code has a managed `CLAUDE.md` that an organization deploys to every machine. Both sit outside the repository.
 
-Sources: Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory); Grok Build, [Rules](https://docs.grok.com/build/agents-window/rules), the page cursor.com/docs/rules now redirects to; Codex, [Custom instructions with AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md).
+Sources: Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory); Grok Build, [Rules](https://docs.grok.com/build/agents-window/rules), the page cursor.com/docs/rules now redirects to, and [AGENTS.md (Terminal UI)](https://docs.grok.com/build/features/project-rules); Codex, [Custom instructions with AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md).
 
 ## Step 1: one file for the instructions
 
@@ -54,7 +54,7 @@ Claude Code expands an `@path` import into the context, in `AGENTS.md` too. Grok
 `paths:` in `.claude/rules/` and `globs:` in `.cursor/rules/*.mdc` are two formats. Grok Build even splits its own directory by surface: the Agents Window reads the `.mdc` files in `.cursor/rules/` and ignores a plain `.md` there, while the Terminal UI reads the `*.md` files and not the `.mdc` ones. Its rules page points to `AGENTS.md` as the file both surfaces read, and that is also the form all three tools understand: a nested `AGENTS.md` in the subdirectory. They load it at different moments:
 
 - Codex reads the files between the project root and the directory you started it in, once per run.
-- Grok Build applies a nested file when it works with files in that directory or below it.
+- Grok Build's Agents Window applies a nested file when it works with files in that directory or below it. The Terminal UI reads the files from the repo root down to the directory you started it in, like Codex.
 - Claude Code reads it when it opens a file in that directory, and only in sessions where it is reading `AGENTS.md` directly. If the root has a `CLAUDE.md` with the import above, the default setting loads `CLAUDE.md` files only, so the nested directory needs its own `CLAUDE.md` with `@AGENTS.md`, or the `claude-md-and-agents-md` setting.
 
 ### Check what loaded
@@ -138,7 +138,7 @@ The second is a real gate for anything that must be blocked, not remembered: a C
 git grep -n -i "freeze" -- '*AGENTS.md' '*AGENTS.override.md' '*CLAUDE.md' '.claude/rules' '.cursor/rules' '.grok/rules'
 ```
 
-3. Look where git cannot: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, any `CLAUDE.local.md`, and Grok Build's User Rules and Team Rules.
+3. Look where git cannot: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, any `CLAUDE.local.md`, Grok Build's User Rules and Team Rules, and the Terminal UI's global rules in `~/.grok/`.
 4. Open a fresh session in each tool and ask for the current value and the date it was decided.
 
 Read the result like this:
