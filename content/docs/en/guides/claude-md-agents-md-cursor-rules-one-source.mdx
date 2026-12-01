@@ -1,27 +1,27 @@
 ---
 title: "CLAUDE.md, AGENTS.md and .cursor/rules in one repo: one source for what is decided"
-description: "Claude Code, Cursor and Codex each read their own instruction files. What each one loads as of 26 November 2026, how to share one file between the three, and where to keep the values that change."
+description: "Claude Code, Grok Build and Codex each read their own instruction files. What each one loads (Grok Build re-checked on 1 December 2026), how to share one file between the three, and where to keep the values that change."
 ---
 
-A repository worked on by Claude Code, Cursor and Codex ends up with three sets of instructions: `CLAUDE.md`, `.cursor/rules/` and `AGENTS.md`. On Tuesday someone decides that production deploys are frozen until 1 December and writes it in the file their own tool reads. On Wednesday another agent ships.
+A repository worked on by Claude Code, Grok Build and Codex ends up with three sets of instructions: `CLAUDE.md`, `.cursor/rules/` and `AGENTS.md`. On Tuesday someone decides that production deploys are frozen until 1 December and writes it in the file their own tool reads. On Wednesday another agent ships.
 
 Two different problems hide in that story. The first is file drift: the same rule lives in three files and one of them gets edited. That one is mostly solved now, because all three tools read `AGENTS.md`. The second is that a value that changes was written into a file built for instructions that do not. This guide covers both, in that order.
 
-Everything said here about the tools was read in their documentation on 26 November 2026. Those pages change often, so open the links before you rely on a detail.
+Everything said here about the tools was read in their documentation on 26 November 2026, and the Grok Build parts were read again on 1 December 2026: the documentation that used to be at cursor.com/docs now redirects to docs.grok.com and calls the product Grok Build. Those pages change often, so open the links before you rely on a detail.
 
 ## What each tool reads today
 
-| | Claude Code | Cursor | Codex |
+| | Claude Code | Grok Build | Codex |
 |---|---|---|---|
-| Its own project files | `CLAUDE.md` or `.claude/CLAUDE.md`, plus `.claude/rules/*.md` | `.cursor/rules/*.mdc` | `AGENTS.md` |
-| Reads `AGENTS.md` | Yes, from v2.1.277. By default only when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it | Yes, in the project root and in subdirectories | Yes, from the project root down to the working directory, at most one file per directory |
-| Personal files outside the repo | `~/.claude/CLAUDE.md`, and a gitignored `CLAUDE.local.md` | User Rules, set in the app | `~/.codex/AGENTS.md` |
-| Scoping to part of the code | `paths:` frontmatter in `.claude/rules/` | `globs:` frontmatter in the `.mdc` file | A nested `AGENTS.md` or `AGENTS.override.md` |
+| Its own project files | `CLAUDE.md` or `.claude/CLAUDE.md`, plus `.claude/rules/*.md` | Agents Window: `.cursor/rules/*.mdc`. Terminal UI: `*.md` in `.grok/rules/`, plus the `*.md` files in `.cursor/rules/` and `.claude/rules/` | `AGENTS.md` |
+| Reads `AGENTS.md` | Yes, from v2.1.277. By default only when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it | Yes. Agents Window: in the project root and in subdirectories. Terminal UI: in every directory from the repo root down to the working directory, along with `CLAUDE.md` and `CLAUDE.local.md` | Yes, from the project root down to the working directory, at most one file per directory |
+| Personal files outside the repo | `~/.claude/CLAUDE.md`, and a gitignored `CLAUDE.local.md` | Agents Window: User Rules, set in the app. Terminal UI: global rules in `~/.grok/` | `~/.codex/AGENTS.md` |
+| Scoping to part of the code | `paths:` frontmatter in `.claude/rules/` | `globs:` frontmatter in the `.mdc` file (Agents Window; the Terminal UI loads every rule in full) | A nested `AGENTS.md` or `AGENTS.override.md` |
 | Size guidance | Under 200 lines per file | Under 500 lines per rule | 32 KiB combined by default (`project_doc_max_bytes`) |
 
-Cursor also has Team Rules, managed from the dashboard on Team and Enterprise plans, and Claude Code has a managed `CLAUDE.md` that an organization deploys to every machine. Both sit outside the repository.
+Grok Build also has Team Rules, managed from the dashboard on Team and Enterprise plans, and Claude Code has a managed `CLAUDE.md` that an organization deploys to every machine. Both sit outside the repository.
 
-Sources: Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory); Cursor, [Rules](https://cursor.com/docs/rules); Codex, [Custom instructions with AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md).
+Sources: Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory); Grok Build, [Rules](https://docs.grok.com/build/agents-window/rules), the page cursor.com/docs/rules now redirects to, and [AGENTS.md (Terminal UI)](https://docs.grok.com/build/features/project-rules); Codex, [Custom instructions with AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md).
 
 ## Step 1: one file for the instructions
 
@@ -43,18 +43,18 @@ The other way is the **Project instructions** setting in `/config`, with the val
 
 ### AGENTS.override.md reaches Codex only
 
-In Codex, an `AGENTS.override.md` replaces the `AGENTS.md` in the same directory. Claude Code's page lists `AGENTS.override.md` among the files it does not read, and Cursor's rules page does not mention it. A rule you put in an override reaches one tool out of three.
+In Codex, an `AGENTS.override.md` replaces the `AGENTS.md` in the same directory. Claude Code's page lists `AGENTS.override.md` among the files it does not read, and Grok Build's rules page does not mention it. A rule you put in an override reaches one tool out of three.
 
 ### Imports and file mentions are not the same thing
 
-Claude Code expands an `@path` import into the context, in `AGENTS.md` too. Cursor treats an `@file` mention inside a rule as a pointer: the agent opens the file when it needs it, and the content is not inlined. The Codex page describes no import syntax. If a rule has to be in context for every tool, write it in the body of `AGENTS.md`.
+Claude Code expands an `@path` import into the context, in `AGENTS.md` too. Grok Build treats an `@file` mention inside a rule as a pointer: the agent opens the file when it needs it, and the content is not inlined, in the Agents Window, the Terminal UI and Cloud Agents alike. The Codex page describes no import syntax. If a rule has to be in context for every tool, write it in the body of `AGENTS.md`.
 
 ### Path-scoped rules do not port
 
-`paths:` in `.claude/rules/` and `globs:` in `.cursor/rules/*.mdc` are two formats, and a plain `.md` file inside `.cursor/rules/` is ignored by Cursor. The form all three tools understand is a nested `AGENTS.md` in the subdirectory. They load it at different moments:
+`paths:` in `.claude/rules/` and `globs:` in `.cursor/rules/*.mdc` are two formats. Grok Build even splits its own directory by surface: the Agents Window reads the `.mdc` files in `.cursor/rules/` and ignores a plain `.md` there, while the Terminal UI reads the `*.md` files and not the `.mdc` ones. Its rules page points to `AGENTS.md` as the file both surfaces read, and that is also the form all three tools understand: a nested `AGENTS.md` in the subdirectory. They load it at different moments:
 
 - Codex reads the files between the project root and the directory you started it in, once per run.
-- Cursor applies a nested file when it works with files in that directory or below it.
+- Grok Build's Agents Window applies a nested file when it works with files in that directory or below it. The Terminal UI reads the files from the repo root down to the directory you started it in, like Codex.
 - Claude Code reads it when it opens a file in that directory, and only in sessions where it is reading `AGENTS.md` directly. If the root has a `CLAUDE.md` with the import above, the default setting loads `CLAUDE.md` files only, so the nested directory needs its own `CLAUDE.md` with `@AGENTS.md`, or the `claude-md-and-agents-md` setting.
 
 ### Check what loaded
@@ -63,7 +63,7 @@ Do not trust the layout. Ask each tool:
 
 - Claude Code: run `/context all` and read the list under **Memory files**. When it falls back to `AGENTS.md`, an interactive session prints a line such as `no CLAUDE.md found; AGENTS.md loaded: /home/you/repo/AGENTS.md`.
 - Codex: `codex --ask-for-approval never "Summarize the current instructions."`
-- Cursor: Customize, then Rules, lists every rule and its status. For `AGENTS.md`, open a new chat and ask the agent to quote the first heading of its instructions.
+- Grok Build: in the Agents Window, Customize, then Rules, lists every rule and its status. For `AGENTS.md`, open a new chat and ask the agent to quote the first heading of its instructions.
 
 ## Step 2: what an instruction file cannot carry
 
@@ -71,9 +71,9 @@ Back to the freeze. Even with one shared file, `AGENTS.md` is the wrong place fo
 
 - **The file is context, not enforcement.** Claude Code's page says it plainly: "Claude treats CLAUDE.md files as context, not enforced configuration". And when two instructions contradict each other, "Claude may pick one arbitrarily".
 - **The file is per checkout.** `AGENTS.md` is versioned with the code, which is right for rules about the code. But a branch cut last week, or a worktree an agent has been running in since Monday, carries last week's file. The freeze you committed to main on Tuesday is not in it.
-- **There are copies outside the repo.** User-level files and Cursor Team Rules live on machines and in a dashboard. Cursor applies Team Rules, then Project Rules, then User Rules, and the earlier source wins a conflict. A stale Team Rule beats the line you just fixed in the repository.
+- **There are copies outside the repo.** User-level files and Grok Build Team Rules live on machines and in a dashboard. Grok Build applies Team Rules, then Project Rules, then User Rules, and the earlier source wins a conflict. A stale Team Rule beats the line you just fixed in the repository.
 - **A line has no date and no author** unless someone runs `git blame`, and an agent reading the file at session start does not.
-- **Agents write these files too.** `/init` in Claude Code and `/create-rule` in Cursor write them for you. Nothing in the file separates a decision a person made from a summary an agent wrote.
+- **Agents write these files too.** `/init` in Claude Code and `/create-rule` in Grok Build write them for you. Nothing in the file separates a decision a person made from a summary an agent wrote.
 
 So split the content by how often it changes:
 
@@ -135,10 +135,10 @@ The second is a real gate for anything that must be blocked, not remembered: a C
 2. Search every instruction file git knows about:
 
 ```bash
-git grep -n -i "freeze" -- '*AGENTS.md' '*AGENTS.override.md' '*CLAUDE.md' '.claude/rules' '.cursor/rules'
+git grep -n -i "freeze" -- '*AGENTS.md' '*AGENTS.override.md' '*CLAUDE.md' '.claude/rules' '.cursor/rules' '.grok/rules'
 ```
 
-3. Look where git cannot: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, any `CLAUDE.local.md`, and Cursor's User Rules and Team Rules.
+3. Look where git cannot: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, any `CLAUDE.local.md`, Grok Build's User Rules and Team Rules, and the Terminal UI's global rules in `~/.grok/`.
 4. Open a fresh session in each tool and ask for the current value and the date it was decided.
 
 Read the result like this:
@@ -162,7 +162,7 @@ At that measurement the team had 443 keyed facts in force. These are our numbers
 ## Checklist
 
 - One root `AGENTS.md` holds the shared instructions. `CLAUDE.md` starts with `@AGENTS.md` and adds only what is specific to Claude Code.
-- No shared rule lives in `AGENTS.override.md`, in a `.md` file under `.cursor/rules/`, or behind an import that only one tool expands.
+- No shared rule lives in `AGENTS.override.md`, in a `.cursor/rules/` file that only one Grok Build surface reads (`.mdc` for the Agents Window, `.md` for the Terminal UI), or behind an import that only one tool expands.
 - Each tool has been asked what it loaded, in a fresh session.
 - Values that change are out of the instruction files. Each has a key, a date and a source in one place every agent reads.
 - What must never happen is enforced by a hook or by CI, not by a sentence.

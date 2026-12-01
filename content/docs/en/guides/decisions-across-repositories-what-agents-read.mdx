@@ -1,6 +1,6 @@
 ---
-title: "A decision in one repo, an agent in another: what Claude Code, Codex and Cursor read across repositories"
-description: "The API team writes a rule in its AGENTS.md and an agent in the web repo breaks it the next day. What Claude Code, Codex and Cursor document about instruction files outside the repo you launched in, what we measured with --add-dir, imports, symlinks and a parent folder, and where a decision that crosses repositories has to live."
+title: "A decision in one repo, an agent in another: what Claude Code, Codex and Grok Build read across repositories"
+description: "The API team writes a rule in its AGENTS.md and an agent in the web repo breaks it the next day. What Claude Code, Codex and Grok Build document about instruction files outside the repo you launched in, what we measured with --add-dir, imports, symlinks and a parent folder, and where a decision that crosses repositories has to live."
 ---
 
 The API team freezes `/v1/orders`. The pull request that does it also adds a line to `api/AGENTS.md`: "`/v1/orders` is frozen since 2026-11-20; new callers use `/v2/orders`." Reviewed, merged, done.
@@ -15,12 +15,12 @@ Every tool in this guide reads instructions from the repository you launch it in
 
 ## What each tool documents
 
-| | Claude Code | Codex | Cursor |
+| | Claude Code | Codex | Grok Build |
 | --- | --- | --- | --- |
-| Where project instructions come from | `CLAUDE.md` and `CLAUDE.local.md` "from your current working directory and every directory above it", and `AGENTS.md` when there is no `CLAUDE.md` there | "Starting at the project root (typically the Git root), Codex walks down to your current working directory" | `.cursor/rules`, `AGENTS.md` in the project root and in subdirectories |
+| Where project instructions come from | `CLAUDE.md` and `CLAUDE.local.md` "from your current working directory and every directory above it", and `AGENTS.md` when there is no `CLAUDE.md` there | "Starting at the project root (typically the Git root), Codex walks down to your current working directory" | Agents Window: `.cursor/rules/*.mdc`, and `AGENTS.md` in the project root and in subdirectories. Terminal UI: "Every directory from the repo root down to the working directory (or only the working directory outside a git repo)", reading `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md` and the `*.md` files in `.grok/rules/`, plus plain `*.md` files in `.cursor/rules/` and `.claude/rules/` |
 | A second repository opened for the session | `--add-dir`: "By default, CLAUDE.md files from these directories are not loaded." With `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` their `CLAUDE.md` loads, and "Their `AGENTS.md` doesn't load" | `--add-dir`: "Additional directories that should be writable alongside the primary workspace". The `AGENTS.md` page lists no other source | Not stated on the page we read |
 | Pulling a file in from elsewhere | `@path` imports. An import that "resolves outside your working directory" is external: "The first time Claude Code encounters external imports in a project, it shows an approval dialog". A symlinked rule pointing outside is treated the same way | Not stated: one file per directory on the root-to-cwd path | "Rules aren't imported on their own": rules from a GitHub repository come in a published plugin |
-| Instructions for every repository at once | A managed `CLAUDE.md` (`/etc/claude-code/CLAUDE.md` on Linux) and `~/.claude/CLAUDE.md` | `AGENTS.md` or `AGENTS.override.md` in the Codex home (`~/.codex`) | Team Rules, "managed from the dashboard. Available on Team and Enterprise plans", applied "Team Rules → Project Rules → User Rules" |
+| Instructions for every repository at once | A managed `CLAUDE.md` (`/etc/claude-code/CLAUDE.md` on Linux) and `~/.claude/CLAUDE.md` | `AGENTS.md` or `AGENTS.override.md` in the Codex home (`~/.codex`) | Team Rules, "managed from the dashboard. Available on Team and Enterprise plans", applied "Team Rules → Project Rules → User Rules". The Terminal UI also loads "Global rules in `~/.grok/`" |
 
 Two things stand out. In all three tools, the cross-repository options are either machine-level files (one per laptop, per CI runner, per tool) or a vendor dashboard. And Claude Code's two in-repo routes to another repository, an import and a symlink, both stop at an approval the first time.
 
@@ -60,7 +60,7 @@ claude -p hi --settings ./instructions-log.json --debug-file ./debug.log
 
 **2. A link out of the repository is dropped in a headless run.** The import from `web/CLAUDE.md`, the import inside the added `api/CLAUDE.md` and the symlinked rule all point outside the working directory, so Claude Code treats them as external. At a keyboard, the first session shows an approval dialog. In `claude -p` there is nobody to approve it, and the transcript confirms the text never arrived. The agent that misses the frozen endpoint is the scheduled one, the one nobody watches.
 
-**3. A parent folder works in Claude Code and not in Codex.** Claude Code walks up past the git root, so a `CLAUDE.md` or `AGENTS.md` in a `~/work/` folder that holds every checkout loads for all of them. Codex starts at the git root and walks down, and the same file never reached it. The parent folder has another problem: it is in no repository. Nobody reviews it, it has no history, and it exists only on the machines where someone created it, which rarely includes CI.
+**3. A parent folder works in Claude Code and not in Codex.** Claude Code walks up past the git root, so a `CLAUDE.md` or `AGENTS.md` in a `~/work/` folder that holds every checkout loads for all of them. Codex starts at the git root and walks down, and the same file never reached it. Grok Build's Terminal UI documents the same walk as Codex, from the repo root down, so by its page a parent folder does not reach it either; we did not run it. The parent folder has another problem: it is in no repository. Nobody reviews it, it has no history, and it exists only on the machines where someone created it, which rarely includes CI.
 
 **4. Codex reads one directory chain.** With `api` added, a parent `AGENTS.md` present and `web` holding its own file, Codex read `web/AGENTS.md` and nothing else. Without that file it read nothing at all.
 
@@ -79,7 +79,7 @@ Split decisions by who has to see them.
 
 For the right column there are three honest options.
 
-**Machine-level files.** A managed `CLAUDE.md`, a `~/.codex/AGENTS.md` and Cursor Team Rules all reach every repository. They are three places to edit for one decision, none of them carries a date, and the first two exist per machine: every laptop and every CI runner needs the same copy.
+**Machine-level files.** A managed `CLAUDE.md`, a `~/.codex/AGENTS.md`, the global rules of Grok Build's Terminal UI in `~/.grok/` and Grok Build Team Rules all reach every repository. They are four places to edit for one decision, none of them carries a date, and the first three exist per machine: every laptop and every CI runner needs the same copy.
 
 **One decisions repository, read fresh.** A small `decisions` repository with one line per key and a date, and a line in every repository's `AGENTS.md` that tells the agent to read it with `git show origin/main:decisions.md` from a clone the job updates first. This needs no product. It depends on the agent following the line, and nothing in it stops a second line for the same key.
 
@@ -160,7 +160,7 @@ On a developer's machine, one command adds the server, writes the memory rules i
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
 ```
 
-On Claude Code and Codex a hook fetches memory at session start and on each prompt; Cursor has a session-start hook and no prompt hook. A CI runner gets none of that: it needs the MCP entry and a few lines in the job's prompt, as [Headless and scheduled agent runs](/en/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) shows. [One MCP config in the repo, no token in git](/en/docs/guides/share-mcp-server-config-without-committing-the-token) shows how to commit the server entry once per repository with nobody's token in it.
+On Claude Code and Codex a hook fetches memory at session start and on each prompt; the `cursor` harness gets a session-start hook and no prompt hook. A CI runner gets none of that: it needs the MCP entry and a few lines in the job's prompt, as [Headless and scheduled agent runs](/en/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) shows. [One MCP config in the repo, no token in git](/en/docs/guides/share-mcp-server-config-without-committing-the-token) shows how to commit the server entry once per repository with nobody's token in it.
 
 ## What ValorBrain does not do
 
@@ -171,7 +171,7 @@ On Claude Code and Codex a hook fetches memory at session start and on each prom
 
 ## What we ran and what we did not
 
-Nine Claude Code cases and two Codex cases, one run each, on one Linux machine, with throwaway repositories and dummy text. No model call ran in either tool: both were signed out that day, and both assemble instructions before the first request, which is what the lab measures. The Claude Code results come from the `InstructionsLoaded` hook and the debug log, and three of them (the two imports and the parent `CLAUDE.md`) were confirmed against the session transcript. We did not test the interactive approval dialog for external imports, so we do not know whether an approval given once at a keyboard carries over to later headless runs on that machine. We did not run Cursor; its column is documentation only. Whether a model follows an instruction once it is loaded is a separate question that this lab does not answer.
+Nine Claude Code cases and two Codex cases, one run each, on one Linux machine, with throwaway repositories and dummy text. No model call ran in either tool: both were signed out that day, and both assemble instructions before the first request, which is what the lab measures. The Claude Code results come from the `InstructionsLoaded` hook and the debug log, and three of them (the two imports and the parent `CLAUDE.md`) were confirmed against the session transcript. We did not test the interactive approval dialog for external imports, so we do not know whether an approval given once at a keyboard carries over to later headless runs on that machine. We did not run Grok Build; its column is documentation only. Whether a model follows an instruction once it is loaded is a separate question that this lab does not answer.
 
 The lab script is a single bash file that builds the repositories under `/tmp`, runs each case and deletes everything after.
 
@@ -184,6 +184,6 @@ The lab script is a single bash file that builds the repositories under `/tmp`, 
 - What must not happen is a CI check, not a sentence.
 - The pull request template asks whether a change affects another repository, and where to record it.
 
-Sources, read on December 1, 2026: Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory) (how `CLAUDE.md` loads, additional directories, imports, symlinked rules, `AGENTS.md`); Codex, [Custom instructions with AGENTS.md](https://developers.openai.com/codex/guides/agents-md) and `codex --help` for `--add-dir`; Cursor, [Rules](https://cursor.com/docs/rules) (project rules, Team Rules, `AGENTS.md`).
+Sources, read on December 1, 2026: Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory) (how `CLAUDE.md` loads, additional directories, imports, symlinked rules, `AGENTS.md`); Codex, [Custom instructions with AGENTS.md](https://developers.openai.com/codex/guides/agents-md) and `codex --help` for `--add-dir`; Grok Build, [Rules](https://docs.grok.com/build/agents-window/rules) (project rules, Team Rules, `AGENTS.md`) and [AGENTS.md (Terminal UI)](https://docs.grok.com/build/features/project-rules) (discovery, global rules); the documentation that used to be at cursor.com/docs now redirects to docs.grok.com and calls the product Grok Build.
 
 Next: [CLAUDE.md, AGENTS.md and .cursor/rules in one repo](/en/docs/guides/claude-md-agents-md-cursor-rules-one-source) for the same problem inside one repository, [Handing work from one coding agent to the next](/en/docs/guides/handoff-between-coding-agents-what-to-carry) for what to pass along between tools and people, and [Headless and scheduled agent runs](/en/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) for what a job with nobody watching starts with.
