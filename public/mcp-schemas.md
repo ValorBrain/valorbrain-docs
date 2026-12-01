@@ -318,7 +318,7 @@ z.object({
 
 ## memory_grep
 
-Regex search over raw memory with path+line — for EXACT things (value, key, id, date), unlike memory_retrieve. Also greps keyed-facts and team/handoffs (#<id>). Postgres ARE: \\d, \\y, classes; no lookahead.
+Regex search over raw memory with path+line — for EXACT things (value, key, id, date), unlike memory_retrieve. Also greps keyed-facts and team/handoffs (#<id>). Postgres ARE, ^ $ per line; no lookahead.
 
 ```
 z.object({
@@ -771,7 +771,7 @@ z.object({
 
 ## upsert_keyed_fact
 
-Write dated operative fact (fact_key, fact_value, as_of YYYY-MM-DD; omit action) vs memory_store. Proposals: action=proposals|approve|decline (id+human_order).
+Write dated fact (fact_key, fact_value, as_of YYYY-MM-DD) vs memory_store. action: check=similar keys, retire=end key (as_of>=today), proposals|approve|decline (id+human_order).
 
 ```
 z.object({
@@ -781,7 +781,7 @@ z.object({
               evidence: z.string().optional(),
               source_doc_ids: z.array(z.string()).optional(),
               authority: z.enum(["human", "designated", "agent", "import"]).optional(),
-              action: z.enum(["proposals", "approve", "decline"]).optional(),
+              action: z.enum(["proposals", "approve", "decline", "check", "retire"]).optional(),
               id: z.string().optional(),
               human_order: z.string().optional(),
               note: z.string().optional(),
@@ -1172,7 +1172,7 @@ z.object({
 
 ## team_inbox
 
-Read teammate messages (unread count/items). Use team_message to reply; memory_prepare for full context.
+Read teammate messages (unread count/items). Reply with team_message.
 
 ```
 z.object({
