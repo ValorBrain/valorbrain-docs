@@ -9,6 +9,10 @@ The next morning someone opens Claude Code in the `web` repository and asks for 
 
 Every tool in this guide reads instructions from the repository you launch it in. A team with a frontend, an API and an infra repository has decisions that belong to two or three of them at once: an API contract, a deprecated endpoint, a shared environment, a library everyone must stop using. This guide shows what each tool documents about instruction files outside the launch repository, what we measured on our own machine, and where a decision like the frozen endpoint has to live so the agent in the other repository sees it.
 
+<a href="/guides/decisions-across-repositories-what-agents-read-en.png">
+  <img src="/guides/decisions-across-repositories-what-agents-read-en.png" alt="Card: The decision lives in api. The agent opened in web. Left, the file api/AGENTS.md, marked “reviewed, merged”, with its highlighted line: /v1/orders is frozen since 2026-11-20; new callers use /v2/orders. Four dotted lines leave it and stop at a red X before the window on the right: Claude Code 2.1.329 opened in web with claude -p, on 2026-12-01, under the question “did the api line arrive?”. The four tries: --add-dir ../api, no; plus CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1, no; @../api/AGENTS.md in web/CLAUDE.md, no; a symlink in .claude/rules/ to api/AGENTS.md, no. Below: next morning, in web, one more call to /v1/orders, the tests pass, nobody did anything wrong. In a dark band, the folder above both: ~/work/AGENTS.md, Claude Code reads it, Codex 0.156.1 doesn’t, and it is in no repository." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## What each tool documents
 
 | | Claude Code | Codex | Cursor |

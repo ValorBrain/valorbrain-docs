@@ -9,6 +9,10 @@ Na manhã seguinte alguém abre o Claude Code no repositório `web` e pede uma p
 
 Todas as ferramentas deste guia leem instruções do repositório em que você as abre. Um time com um repositório de front, um de API e um de infra tem decisões que pertencem a dois ou três deles ao mesmo tempo: um contrato de API, um endpoint descontinuado, um ambiente compartilhado, uma biblioteca que todo mundo precisa parar de usar. Este guia mostra o que cada ferramenta documenta sobre arquivos de instrução fora do repositório de partida, o que medimos na nossa própria máquina e onde uma decisão como a do endpoint congelado precisa morar para o agente do outro repositório enxergar.
 
+<a href="/guides/decisions-across-repositories-what-agents-read-pt.png">
+  <img src="/guides/decisions-across-repositories-what-agents-read-pt.png" alt="Card: A decisão está no api. O agente abriu no web. À esquerda, o arquivo api/AGENTS.md, marcado “revisado, mergeado”, com a linha destacada: /v1/orders congelado desde 2026-11-20; quem chamar de novo usa /v2/orders. Dela saem quatro linhas pontilhadas que param num X vermelho antes da janela da direita: o Claude Code 2.1.329 aberto no web com claude -p, em 01/12/2026, sob a pergunta “a linha do api chegou?”. As quatro tentativas: --add-dir ../api, não; mais CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1, não; @../api/AGENTS.md em web/CLAUDE.md, não; symlink em .claude/rules/ para api/AGENTS.md, não. Embaixo: na manhã seguinte, no web, mais uma chamada a /v1/orders, os testes passam, ninguém errou. Numa faixa escura, a pasta acima dos dois: ~/work/AGENTS.md, o Claude Code lê, o Codex 0.156.1 não, e ela não está em repositório nenhum." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que cada ferramenta documenta
 
 | | Claude Code | Codex | Cursor |
