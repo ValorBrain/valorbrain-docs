@@ -9,6 +9,10 @@ A developer starts Codex in `services/payments` and asks for an integration test
 
 Nobody broke anything. Codex has a limit on how much instruction text it loads, 32 KiB by default, and it is documented. What the documentation does not make obvious is where the cut lands. This guide shows what each tool documents, what we measured, a script that tells you where your own cut is, and what to take out of the file so it stops growing.
 
+<a href="/guides/agents-md-size-limit-what-codex-cuts-en.png">
+  <img src="/guides/agents-md-size-limit-what-codex-cuts-en.png" alt="Card: Codex cut it. Nothing on screen. Next to the title, the scene: a year of incidents ending in “add it to AGENTS.md”; in the payments file, the refund stub rule sits on line 40; Codex reads to the middle of line 21; Claude Code reads both files whole. On the left, a dark terminal window, codex exec against a local API with no model, codex-cli 0.156.1, 2026-12-02, with six cases and what reached the model: a 20 KB root, all of it; a 30 KB root and an 8 KB nested file, 2,068 bytes of the nested file; a 48 KB root and the same nested file, nothing of the nested file; a 10 KB ~/.codex/AGENTS.md with the same 30 and 8 KB, the global file not counted; a 20 KB HTML comment and 20 KB of rules, 12,359 bytes of the rules; a 48 KB root with project_doc_max_bytes=65536, all of it. On the right, the 32,768-byte budget: the root AGENTS.md, 30,700 bytes, goes in whole; services/api/AGENTS.md, 8,100 bytes, keeps 2,068 and is cut inside line 21; the file closest to your work is the one that loses. Only in the log, with RUST_LOG=warn: project doc exceeds remaining budget; truncating path=…/services/api/AGENTS.md remaining_bytes=2068. The terminal showed nothing. In the bottom band, how long it stays true: keep build, test and conventions in AGENTS.md; move out a state with an end date and a decision to revisit." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## What each tool documents
 
 | | Codex | Claude Code | Grok Build |
