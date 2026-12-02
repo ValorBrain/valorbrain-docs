@@ -9,6 +9,10 @@ Quarta de manhã, o agente do Tiago, em outro notebook, passa quarenta minutos n
 
 A auto memory é uma das coisas mais úteis que o Claude Code ganhou: o agente anota o que aprende sem ninguém pedir. Ela foi feita para uma pessoa numa máquina, e a documentação diz isso. Este guia mostra o que cada ferramenta documenta sobre a própria memória, o que medimos sobre onde a auto memory do Claude Code carrega e onde ela para, e onde um time deve colocar o que um agente aprende e todos os outros precisam saber.
 
+<a href="/guides/claude-code-auto-memory-what-the-team-does-not-get-pt.png">
+  <img src="/guides/claude-code-auto-memory-what-the-team-does-not-get-pt.png" alt="Card: O Claude lembrou. Num notebook só. Ao lado do título, a cena: terça, notebook da Marta, Saved 1 memory; quarta, notebook do Tiago, 40 min no mesmo 403; à noite, o agente do CI abre uma issue sobre isso. À esquerda, uma janela de terminal escura, claude -p com uma API local e sem modelo, Claude Code 2.1.329, em 01/12/2026, em duas colunas: onde o run começou e o que chegou ao modelo. A raiz do repositório, uma subpasta e um git worktree: o índice; outro CLAUDE_CONFIG_DIR, no lugar de outro notebook ou do CI: nada; um segundo clone na mesma máquina: nada; o arquivo de tópico que o índice cita: nunca na partida. Só as três linhas que receberam o índice ligam no painel do MEMORY.md, em ~/.claude/projects/…/memory/, à direita: com 160 linhas longas, 39,1 KB, chegaram as linhas 1 a 100 e as linhas 101 a 160 foram cortadas; o corte é em 200 linhas ou 25.000 bytes, o que vier antes. O aviso foi só para o modelo: WARNING: MEMORY.md is 39.1KB (limit: 24.4KB) — index entries are too long. Only part of it was loaded: 60 of 160 lines were cut off, starting at line 101. No claude -p, nada foi impresso. Numa faixa escura, onde guardar: CLAUDE.md ou AGENTS.md para o que o time segue, memória do time para estado com data, auto memory para uma pessoa numa máquina." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que cada ferramenta documenta
 
 | | Claude Code | Codex | Grok Build |

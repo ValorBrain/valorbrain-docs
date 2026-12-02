@@ -9,6 +9,10 @@ On Wednesday morning Tiago's agent, on another laptop, spends forty minutes on t
 
 Auto memory is one of the most useful things Claude Code added: the agent writes down what it learns without being asked. It was built for one person on one machine, and the documentation says so. This guide shows what each tool documents about its own memory, what we measured about where Claude Code's auto memory loads and where it stops, and where a team should put the things one agent learns that every other agent needs.
 
+<a href="/guides/claude-code-auto-memory-what-the-team-does-not-get-en.png">
+  <img src="/guides/claude-code-auto-memory-what-the-team-does-not-get-en.png" alt="Card: Claude remembered it. On one laptop. Next to the title, the scene: Tuesday, Marta’s laptop, Saved 1 memory; Wednesday, Tiago’s laptop, 40 min on the same 403; that night, the CI agent opens an issue about it. Left, a dark terminal window, claude -p against a local API with no model, Claude Code 2.1.329, on 2026-12-01, in two columns: where the run started, and what reached the model. The repository root, a subdirectory and a git worktree: the index; another CLAUDE_CONFIG_DIR, standing in for another laptop or CI: nothing; a second clone on the same machine: nothing; the topic file the index links to: never at start. Only the three rows that got the index connect to the MEMORY.md panel, in ~/.claude/projects/…/memory/, on the right: with 160 long lines, 39.1 KB, lines 1 to 100 loaded and lines 101 to 160 were cut; the cut is at 200 lines or 25,000 bytes, whichever comes first. The warning went only to the model: WARNING: MEMORY.md is 39.1KB (limit: 24.4KB) — index entries are too long. Only part of it was loaded: 60 of 160 lines were cut off, starting at line 101. claude -p printed nothing. In a dark band, where it goes: CLAUDE.md or AGENTS.md for what the team follows, team memory for a state with a date, auto memory for one person on one machine." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## What each tool documents
 
 | | Claude Code | Codex | Grok Build |
