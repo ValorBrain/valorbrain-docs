@@ -16,6 +16,10 @@ import type { Locale } from '@/lib/source';
  * Links carry the funnel attribution the site and the app already read:
  * utm_source=docs, utm_medium=guia (the same medium as the guides on
  * valor.digital) and utm_campaign=<guide slug>; the app also reads `lang`.
+ * That is the default, for visits that came in with no campaign. Both links
+ * are marked `data-vb-cta`: when the visit came in from a post with its own
+ * tags (utm_source=x, linkedin...), lib/attribution.ts swaps the session's
+ * tags in on click, so the sign-up still says which post brought it.
  */
 
 /** Product how-to guides, read by people already using the product: no box. */
@@ -88,12 +92,14 @@ export function GuideCta({ slug, locale }: { slug: string; locale: Locale }) {
       <p className="mt-1.5 text-sm text-pretty text-fd-muted-foreground">{t.body}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <a
+          data-vb-cta=""
           href={`${SAAS_URL}/auth/register?${attribution(slug, en ? 'en' : undefined)}`}
           className={`${button} bg-fd-primary text-fd-primary-foreground hover:bg-fd-primary/90`}
         >
           {t.start}
         </a>
         <a
+          data-vb-cta=""
           href={`${t.pricing}?${attribution(slug)}`}
           className={`${button} border border-fd-border bg-fd-background text-fd-foreground hover:bg-fd-accent hover:text-fd-accent-foreground`}
         >
