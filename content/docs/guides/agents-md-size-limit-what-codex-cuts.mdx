@@ -9,6 +9,10 @@ Uma pessoa abre o Codex em `services/payments` e pede um teste de integração p
 
 Ninguém quebrou nada. O Codex tem um limite para o texto de instrução que carrega, 32 KiB por padrão, e ele está documentado. O que a documentação não deixa claro é onde o corte cai. Este guia mostra o que cada ferramenta documenta, o que medimos, um script que diz onde fica o seu corte e o que tirar do arquivo para ele parar de crescer.
 
+<a href="/guides/agents-md-size-limit-what-codex-cuts-pt.png">
+  <img src="/guides/agents-md-size-limit-what-codex-cuts-pt.png" alt="Card: O Codex cortou. Nada na tela. Ao lado do título, a cena: um ano de incidentes terminando em “põe no AGENTS.md”; no arquivo de pagamentos, a regra do stub de reembolso está na linha 40; o Codex lê até o meio da linha 21; o Claude Code lê os dois arquivos inteiros. À esquerda, uma janela de terminal escura, codex exec com uma API local e sem modelo, codex-cli 0.156.1, 02/12/2026, com seis casos e o que chegou ao modelo: raiz de 20 KB, tudo; raiz de 30 KB e aninhado de 8 KB, 2.068 bytes do aninhado; raiz de 48 KB e o mesmo aninhado, nada do aninhado; um ~/.codex/AGENTS.md de 10 KB com os mesmos 30 e 8 KB, o global não contou; um comentário HTML de 20 KB e 20 KB de regras, 12.359 bytes das regras; raiz de 48 KB com project_doc_max_bytes=65536, tudo. À direita, o orçamento de 32.768 bytes: o AGENTS.md da raiz, 30.700 bytes, entra inteiro; o services/api/AGENTS.md, 8.100 bytes, fica com 2.068 e é cortado dentro da linha 21; o arquivo mais perto do seu trabalho é o que perde. Só no log, com RUST_LOG=warn: project doc exceeds remaining budget; truncating path=…/services/api/AGENTS.md remaining_bytes=2068. No terminal, nada. Na faixa de baixo, separe pelo tempo: fica no AGENTS.md build, testes e convenções; sai o estado com data de fim e a decisão que vai ser revista." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que cada ferramenta documenta
 
 | | Codex | Claude Code | Grok Build |
