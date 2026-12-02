@@ -1,0 +1,198 @@
+---
+title: "Sua ferramenta MCP devolveu 40.000 caracteres: o que Claude Code e Codex de fato entregam ao modelo"
+description: "Uma busca na memória, uma consulta de log ou uma lista de tickets volta longa, a resposta está no meio e o agente diz que não achou nada. O que Claude Code e Codex documentam sobre resultados grandes de ferramentas MCP, o que medimos (o Codex guarda uns 6 KB de cada ponta, o Claude Code manda para um arquivo tudo que passa de 50.000 caracteres), um script que mede o resultado da sua própria ferramenta e o que mudar no servidor."
+---
+
+O primeiro passo do agente de deploy é uma busca no servidor de memória do time: "deploy freeze". O servidor é generoso. Devolve quarenta resultados, 38.000 caracteres, ordenados por pontuação. O resultado 17, por volta do caractere 20.000, diz: deploys em produção congelados de 18 de dezembro a 5 de janeiro, decidido pela Ana em 1º de dezembro.
+
+No Codex, o modelo recebe os primeiros 5.982 bytes desse resultado, depois um marcador que diz `…8 tokens truncated…`, depois os últimos 5.982 bytes. O resultado 17 não está em nenhum dos dois pedaços. O agente responde que não há congelamento ativo e segue com o deploy. Nada no terminal diz que o resultado foi cortado, e o marcador que o modelo vê fala em 8 tokens, não em 26.000 bytes.
+
+A mesma busca no Claude Code chega inteira. Com 60.000 caracteres, o Claude Code para de mandar o texto: o modelo recebe uma prévia de 2 KB e o caminho de um arquivo, e precisa ler o resto do disco.
+
+Nenhuma das duas ferramentas está quebrada. Ambas têm um limite para resultado de ferramenta, e ambas documentam esse limite. O que a documentação não deixa claro é o tamanho de um deles, onde cada um corta e o que o modelo recebe no lugar do texto. Este guia mostra o que cada ferramenta documenta, o que medimos, um script que mede os resultados da sua ferramenta e o que mudar no servidor para a resposta chegar.
+
+## O que cada ferramenta documenta
+
+| | Claude Code | Codex |
+| --- | --- | --- |
+| Limite de um resultado de ferramenta MCP | `MAX_MCP_OUTPUT_TOKENS`, "the default maximum is 25,000 tokens", e um resultado "longer than 50,000 characters" vai para um arquivo "whatever its token count" | `tool_output_token_limit`: "Token budget for storing individual tool/function outputs in history". Nenhum padrão escrito ao lado |
+| O que acontece acima do limite | O Claude Code "saves it to a file and replaces it in the conversation with a message that names the file path, so Claude reads the file when it needs the content" | Não descrito na página de configuração |
+| Por ferramenta | O servidor declara `_meta["anthropic/maxResultSizeChars"]` na ferramenta; os resultados em texto dela usam esse valor | `mcp_servers.<id>.tools.<tool>.output_token_limit`: "Token budget for one MCP tool's output, before the standard 20% serialization allowance" |
+| Aviso | O visualizador da conversa avisa quando um resultado "exceeds a fixed 10,000 tokens" | Nenhum documentado |
+
+## O que medimos
+
+Numa máquina Linux, em 2 de dezembro de 2026, com Claude Code 2.1.329 e codex-cli 0.156.1. Um servidor MCP pequeno em streamable HTTP (umas 50 linhas de Node) tem uma única ferramenta, `memory_search`, que devolve um texto do tamanho que pedimos: linhas de 100 caracteres, uma linha marcadora a cada 10.000 caracteres e uma no final.
+
+Em vez de chamar um modelo, apontamos cada ferramenta para um substituto local da sua API em `127.0.0.1`. O substituto responde à primeira requisição com uma chamada a `memory_search`, grava a requisição seguinte, que carrega o resultado da ferramenta exatamente como o modelo o receberia, e responde "ok". Nenhum modelo é chamado e nenhuma conta é usada. Cada caso é um run headless, `claude -p` ou `codex exec`, num repositório git novo.
+
+Duas configurações foram necessárias só para a chamada passar em modo headless, e valem por si. O `claude -p` recusou a chamada até a ferramenta entrar em `--allowedTools`. O `codex exec` recusou com "MCP tool call requires approval, but approval policy is never" até a tabela do servidor no `config.toml` ter `default_tools_approval_mode = "approve"`; a referência de configuração documenta a forma por ferramenta, `approval_mode = "approve"`.
+
+| Caso no Claude Code | O que chegou ao modelo |
+| --- | --- |
+| 8.000, 40.000 e 49.000 caracteres | tudo |
+| 51.000 caracteres | uma prévia de 2 KB, o caminho do arquivo salvo e "Output too large (50.3KB)" |
+| 60.000 caracteres | o mesmo, "Output too large (59.2KB)" |
+| 100.000 e 120.000 caracteres | sem prévia: um erro dizendo que o resultado "exceeds maximum allowed tokens", o caminho e a instrução de ler o arquivo "in sequential chunks until 100%" |
+| 120.000 caracteres, `MAX_MCP_OUTPUT_TOKENS=100000` | uma prévia de 2 KB e o caminho, "Output too large (118.4KB)" |
+| 120.000 caracteres, a ferramenta declara `anthropic/maxResultSizeChars` = 200.000 | tudo |
+| 45.000 e 49.900 caracteres de texto em japonês | tudo, e o Claude Code nunca pediu contagem de tokens à API |
+| 120.000 caracteres, e o modelo chama `Read` no arquivo salvo | o `Read` rodou sem estar em `--allowedTools`; a primeira leitura devolveu as linhas 1 a 842 de 1.201 |
+
+Acima de 50.000 caracteres o Claude Code mandou uma requisição a mais ao endpoint de contagem de tokens da API antes de decidir qual mensagem mostrar. O nosso substituto responde com uns quatro caracteres por token para inglês, então a troca da mensagem de prévia para a de "exceeds maximum allowed tokens" depende dessa resposta; com a API real, o ponto de troca acompanha a contagem real.
+
+| Caso no Codex | O que chegou ao modelo |
+| --- | --- |
+| 8.000, 10.000 e 11.000 caracteres | tudo |
+| 12.000, 20.000, 40.000, 51.000 e 120.000 caracteres | os primeiros 5.982 bytes, `…7 tokens truncated…` ou `…8 tokens truncated…`, os últimos 5.982 bytes |
+| 45.000 caracteres de texto em japonês (uns 135 KB) | os primeiros e os últimos 5.981 bytes: 4.022 caracteres no total |
+| Os mesmos 120.000 caracteres também enviados como `structuredContent` | o mesmo corte |
+| `-c tool_output_token_limit=5000` | 23.964 caracteres, das duas pontas |
+| `-c tool_output_token_limit=25000` | 119.964 de 120.000 caracteres |
+| `-c tool_output_token_limit=200000` | tudo |
+| `output_token_limit = 30000` em `[mcp_servers.memory.tools.memory_search]` | tudo |
+| Configuração padrão com o modelo `gpt-5`, `gpt-5.1-codex`, `gpt-5.2-codex`, `o3` e um nome que o Codex não conhece | os mesmos 5.982 + 5.982 bytes em todos |
+
+Em nenhum caso do Codex o terminal mencionou o corte.
+
+## Cinco coisas que o laboratório mostra
+
+**1. O padrão do Codex é de uns 12 KB, contados em bytes.** Tudo que passou de 11.964 bytes foi cortado, qualquer que fosse o modelo. Uma busca na memória, um `SELECT` com algumas centenas de linhas ou uma lista de tickets abertos passa disso fácil. Texto com acento, CJK ou emoji gasta mais bytes por caractere, então o mesmo orçamento cabe menos caracteres: o nosso resultado em japonês ficou com 4.022 de 45.000.
+
+**2. O Codex guarda o começo e o fim, e joga fora o meio.** Resultados ordenados por pontuação põem os resultados do segundo escalão no meio, e é essa parte que some. O marcador no lugar é a única pista que o modelo recebe, e o número dele não acompanhou o que foi tirado: dizia 8 tokens tanto quando cortamos 8.000 caracteres quanto 108.000.
+
+**3. O Claude Code não corta, ele move.** Até 50.000 caracteres o resultado vai inteiro, umas quatro vezes o que o Codex passa. Acima disso o modelo recebe um ponteiro, e o conteúdo só vale o próximo passo do agente: no nosso run um `Read` parou na linha 842 de 1.201, então um agente que lê uma vez e responde viu uns 70% do resultado. Subir o `MAX_MCP_OUTPUT_TOKENS` não moveu a linha dos 50.000 caracteres, como a documentação diz.
+
+**4. Abaixo de 50.000 caracteres, o Claude Code não conta tokens.** O nosso resultado de 49.900 caracteres em japonês chegou inteiro ao modelo e nenhuma contagem de tokens foi pedida. Japonês fica perto de um token por caractere, então um resultado assim provavelmente passa do padrão de 25.000 tokens e chega mesmo assim. O limite de tokens só entra em jogo depois que o limite de caracteres já foi passado.
+
+**5. A correção que funciona é por ferramenta, e mora em dois lugares diferentes.** O `anthropic/maxResultSizeChars` é definido por quem escreve o servidor MCP e vai junto com a ferramenta para todo usuário do Claude Code. O `output_token_limit` do Codex fica no `config.toml` de cada usuário, então todo notebook e todo runner de CI precisa ter, e uma máquina sem ele corta em silêncio.
+
+## Meça os resultados da sua ferramenta: dois minutos
+
+Este script chama uma ferramenta num servidor MCP em streamable HTTP, do jeito que um cliente chamaria, e diz o que cada ferramenta faz com o resultado na configuração padrão. Só precisa da biblioteca padrão do Python.
+
+```python
+#!/usr/bin/env python3
+"""Call one tool on a streamable HTTP MCP server and say how Claude Code and Codex would pass the result on.
+
+usage: mcp-result-size.py URL TOOL '{"query": "deploy freeze"}' [-H 'Authorization: Bearer ...']
+Numbers measured on Dec 2, 2026 with Claude Code 2.1.329 and codex-cli 0.156.1 (default settings).
+"""
+import json, sys, urllib.request
+
+CLAUDE_CHARS = 50_000   # above this Claude Code saves the result to a file and sends a preview or a pointer
+CODEX_BYTES = 11_964    # above this Codex keeps ~5,982 bytes from each end and drops the middle
+
+def post(url, headers, msg):
+    req = urllib.request.Request(url, json.dumps(msg).encode(), method="POST", headers={
+        "content-type": "application/json", "accept": "application/json, text/event-stream", **headers})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        sid = r.headers.get("mcp-session-id")
+        raw = r.read().decode("utf-8", "replace")
+    if not raw.strip():
+        return None, sid
+    if raw.lstrip().startswith("{"):
+        return json.loads(raw), sid
+    for line in raw.splitlines():  # text/event-stream: take the data line that answers our id
+        if line.startswith("data:"):
+            d = json.loads(line[5:])
+            if d.get("id") == msg.get("id"):
+                return d, sid
+    return None, sid
+
+def main():
+    a = sys.argv[1:]
+    hdr = {}
+    while "-H" in a:
+        i = a.index("-H"); k, v = a[i + 1].split(":", 1); hdr[k.strip()] = v.strip(); del a[i:i + 2]
+    url, tool, args = a[0], a[1], json.loads(a[2] if len(a) > 2 else "{}")
+    _, sid = post(url, hdr, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "mcp-result-size", "version": "1"}}})
+    if sid: hdr["mcp-session-id"] = sid
+    post(url, hdr, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+    res, _ = post(url, hdr, {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": tool, "arguments": args}})
+    if not res or "result" not in res:
+        sys.exit(f"no result: {res}")
+    text = "".join(c.get("text", "") for c in res["result"].get("content", []) if c.get("type") == "text")
+    chars, nbytes, lines = len(text), len(text.encode()), text.count("\n") + 1
+    print(f"{tool}: {chars:,} characters, {nbytes:,} bytes, {lines:,} lines")
+    print("Claude Code:", "passed whole" if chars <= CLAUDE_CHARS else
+          "saved to a file; the model gets a 2 KB preview or only the path, and has to Read the rest")
+    print("Codex:      ", "passed whole" if nbytes <= CODEX_BYTES else
+          f"middle cut; the model gets the first and last ~5,982 bytes, {nbytes - CODEX_BYTES:,} bytes never arrive")
+
+if __name__ == "__main__":
+    main()
+```
+
+Contra o servidor do laboratório, com um resultado de 40.000 caracteres:
+
+```text
+memory_search: 40,000 characters, 40,000 bytes, 401 lines
+Claude Code: passed whole
+Codex:       middle cut; the model gets the first and last ~5,982 bytes, 28,036 bytes never arrive
+```
+
+Rode com as buscas que os seus agentes mandam de verdade: a ampla, do começo da tarefa ("deploy", "auth", "billing"), não a estreita que você digitaria testando. As buscas amplas são as que voltam longas. O script não cobre servidores stdio; para eles, registre o tamanho do resultado dentro do próprio servidor.
+
+## O que mudar
+
+**Faça o servidor devolver menos, de propósito.** Os limites são por resultado, então a correção que dura está na ferramenta, não na configuração de cada cliente. Devolva os melhores resultados com um trecho curto e um id, e dê ao agente uma segunda ferramenta que traz um item inteiro. Dez resultados de 300 caracteres são 3 KB e passam em qualquer lugar; o agente pede o resultado 17 quando precisar.
+
+**Ponha o que importa primeiro.** O Codex guarda o começo e o fim. Um resultado que começa com a decisão datada mais recente e termina com um resumo de uma linha ("40 resultados; mostrando 10; 2 são decisões datadas") sobrevive ao corte melhor do que quarenta resultados em ordem de pontuação.
+
+**Declare o limite no servidor se um resultado precisa mesmo ser longo.** `_meta["anthropic/maxResultSizeChars"]` na definição da ferramenta faz o Claude Code passar o resultado inteiro, para todo usuário do servidor, sem ninguém mexer no próprio ambiente. Não faz nada pelo Codex.
+
+**Configure o orçamento por ferramenta onde o Codex roda.** `output_token_limit` em `[mcp_servers.<id>.tools.<tool>]` trouxe de volta os 120.000 caracteres no nosso run. Como qualquer configuração do `config.toml`, precisa estar em todo notebook e todo runner, e faz toda chamada àquela ferramenta custar mais contexto.
+
+**Deixe os runs headless lerem o arquivo salvo.** No Claude Code, um resultado acima de 50.000 caracteres só serve se o agente ler o arquivo depois. Isso funcionou no nosso run de `claude -p` com só a ferramenta MCP liberada, mas um prompt que diz "responda em uma linha" pode encerrar o turno antes de o agente ler tudo.
+
+## A mesma busca com o ValorBrain
+
+O ValorBrain é um servidor de memória para times de agentes, acessado por MCP numa URL só, de qualquer repositório, ferramenta e máquina. A ferramenta de busca dele foi feita para ficar abaixo desses limites por padrão: `memory_retrieve` devolve até 12 resultados em forma compacta, cada um com um trecho de 200 caracteres e sem o conteúdo inteiro, a menos que o agente peça com `include_content`. Para ler um documento inteiro, o agente chama `get` ou `multi_get` com o id que recebeu.
+
+O congelamento do exemplo do começo não seria o resultado 17 numa pilha de notas. É um fato com chave:
+
+```json
+{
+  "tool": "upsert_keyed_fact",
+  "arguments": {
+    "fact_key": "deploy.production.freeze",
+    "fact_value": "frozen 2026-12-18 to 2027-01-05; hotfixes need the on-call lead",
+    "as_of": "2026-12-01",
+    "evidence": "#eng-announce, 2026-12-01 10:40, Ana",
+    "authority": "human"
+  }
+}
+```
+
+O `memory_prepare`, que um hook chama no início da sessão no Claude Code e no Codex, devolve os fatos com chave que batem com o pedido junto com os resultados da busca, então um pedido sobre deploy recebe esse valor em poucas centenas de bytes, perto do topo. Quando o congelamento acaba, o novo valor é gravado na mesma chave e substitui o antigo, então a busca não ganha um resultado novo a cada mudança de estado.
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+```
+
+## O que o ValorBrain não faz
+
+- **Não muda o limite de nenhum dos clientes.** Uma chamada ao ValorBrain com `include_content` e um `limit` alto pode devolver um resultado longo, e o Codex corta nos mesmos 12 KB de qualquer outro.
+- **Não conserta os seus outros servidores MCP.** O servidor de banco, de logs ou de tickets que devolve 40.000 caracteres continua sendo cortado. Meça esses com o script acima.
+- **Não garante que o agente pergunte.** Um resultado compacto funciona quando o agente busca o item de que precisa. Um agente que responde só com os trechos tem só os trechos.
+
+## O que rodamos e o que não rodamos
+
+Trinta e cinco runs numa máquina Linux, com texto de enchimento, um servidor MCP local e substitutos locais das duas APIs: dezesseis no Claude Code e dezenove no Codex, contando os que só mostraram uma chamada recusada ou uma ferramenta escondida. Nenhum modelo foi chamado, então o laboratório mostra o que cada modelo recebe, não o que ele faz com isso. A troca entre as duas mensagens de resultado grande do Claude Code depende da contagem de tokens que o nosso substituto devolveu. No Codex não medimos o `gpt-5.5`, que no codex-cli 0.156.1 esconde as ferramentas MCP atrás de um passo de `tool_search` que o nosso substituto não responde, e não rodamos a TUI do Codex, a extensão de IDE nem as tarefas na nuvem. Testamos só resultados em texto: sem imagens, sem resources, sem servidores stdio. O Grok Build não está instalado na máquina do laboratório e não foi coberto.
+
+O laboratório é um script bash, o servidor MCP e as duas APIs substitutas. Tudo é montado em `/tmp` e apagado depois de cada run.
+
+## Checklist
+
+- Você rodou o script de tamanho nas buscas amplas que os seus agentes mandam no começo de uma tarefa, e nenhum resultado passa de 11.964 bytes, ou você sabe quais passam.
+- As suas ferramentas de busca devolvem uma lista curta com ids e um jeito de trazer um item inteiro.
+- A linha mais importante de um resultado longo está no topo, não no meio.
+- Se o servidor é seu e uma ferramenta precisa devolver texto longo, ela declara `anthropic/maxResultSizeChars`.
+- Se o seu time usa Codex com uma ferramenta de resultado longo, o `output_token_limit` dela está no `config.toml` de todo notebook e todo runner de CI.
+- Os jobs de `claude -p` e `codex exec` liberam as ferramentas MCP de que precisam (`--allowedTools`, `approval_mode = "approve"`), ou a primeira chamada falha.
+
+Fontes, lidas em 2 de dezembro de 2026: Claude Code, [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp) (limites e avisos de saída MCP, `anthropic/maxResultSizeChars`) e [environment variables](https://code.claude.com/docs/en/env-vars) (`MAX_MCP_OUTPUT_TOKENS`); Codex, [Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference) (`tool_output_token_limit`, `mcp_servers.<id>.tools.<tool>.output_token_limit`, `approval_mode`).
+
+Próximos: [Quanto um servidor MCP de memória custa antes da primeira pergunta](/docs/guides/memory-mcp-server-context-cost) para o que as definições das ferramentas ocupam antes da primeira pergunta, [O run saiu com 0 e nada foi salvo](/docs/guides/when-the-mcp-server-is-slow-or-fails-mid-run) para timeouts e erros em runs headless, e [AGENTS.md acima de 32 KiB](/docs/guides/agents-md-size-limit-what-codex-cuts) para o outro lugar onde o Codex corta sem avisar.

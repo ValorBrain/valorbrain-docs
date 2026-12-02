@@ -28,6 +28,7 @@
     "when-the-mcp-server-is-slow-or-fails-mid-run",
     "decisions-across-repositories-what-agents-read",
     "claude-code-auto-memory-what-the-team-does-not-get",
-    "agents-md-size-limit-what-codex-cuts"
+    "agents-md-size-limit-what-codex-cuts",
+    "mcp-tool-result-too-large-what-the-model-sees"
   ]
 }
