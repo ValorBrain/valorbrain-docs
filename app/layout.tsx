@@ -2,6 +2,7 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import './global.css';
 import { Hanken_Grotesk, JetBrains_Mono } from 'next/font/google';
 import type { Metadata } from 'next';
+import { Attribution } from '@/components/attribution';
 import { SITE_URL } from '@/lib/shared';
 
 /* Brand V. v2.0.0: Hanken Grotesk é a única sans (wordmark/display 800,
@@ -47,6 +48,7 @@ export default function Layout({ children }: LayoutProps<'/'>) {
     >
       <body className="flex min-h-screen flex-col">
         <RootProvider>{children}</RootProvider>
+        <Attribution />
       </body>
     </html>
   );
