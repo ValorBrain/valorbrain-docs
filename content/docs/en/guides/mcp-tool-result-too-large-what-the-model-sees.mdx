@@ -16,7 +16,7 @@ Neither tool is broken. Both have a limit on tool results, and both document it.
 | | Claude Code | Codex |
 | --- | --- | --- |
 | Limit on one MCP tool result | `MAX_MCP_OUTPUT_TOKENS`, "the default maximum is 25,000 tokens", and a result "longer than 50,000 characters" is saved to a file "whatever its token count" | `tool_output_token_limit`: "Token budget for storing individual tool/function outputs in history". No default written next to it |
-| What happens past it | Claude Code "saves it to a file and replaces it in the conversation with a message that names the file path, so Claude reads the file when it needs the content" | Not described on the configuration page |
+| What happens past it | Claude Code "saves it to a file and replaces it in the conversation with a message that names the file path, so Claude reads the file when it needs the content" | The per-tool entry says it "Overrides the model's default output truncation budget for that tool"; where the cut falls is not described |
 | Per tool | The server declares `_meta["anthropic/maxResultSizeChars"]` on the tool; text results from that tool use its value instead | `mcp_servers.<id>.tools.<tool>.output_token_limit`: "Token budget for one MCP tool's output, before the standard 20% serialization allowance" |
 | Warning | The transcript viewer warns when a result "exceeds a fixed 10,000 tokens" | None documented |
 
@@ -26,7 +26,7 @@ On one Linux machine, on December 2, 2026, with Claude Code 2.1.329 and codex-cl
 
 Instead of calling a model, we pointed each tool at a local stand-in for its API on `127.0.0.1`. The stand-in answers the first request with a call to `memory_search`, records the next request, which carries the tool result exactly as the model would receive it, and then answers "ok". No model call runs and no account is used. Each case is one headless run, `claude -p` or `codex exec`, in a fresh git repository.
 
-Two settings were needed just to get a headless call through, and they are worth knowing on their own. `claude -p` refused the call until the tool was in `--allowedTools`. `codex exec` refused it with "MCP tool call requires approval, but approval policy is never" until the server's table in `config.toml` had `default_tools_approval_mode = "approve"`; the configuration reference documents the per-tool form, `approval_mode = "approve"`.
+Two settings were needed just to get a headless call through, and they are worth knowing on their own. `claude -p` refused the call until the tool was in `--allowedTools`. `codex exec` refused it with "MCP tool call requires approval, but approval policy is never" until the server's table in `config.toml` had `default_tools_approval_mode = "approve"`. The configuration reference documents that key per server and `approval_mode` per tool, under `[mcp_servers.<id>.tools.<tool>]`.
 
 | Claude Code case | What reached the model |
 | --- | --- |
@@ -61,9 +61,9 @@ In no Codex case did the terminal mention the cut.
 
 **2. Codex keeps the start and the end, and drops the middle.** Results sorted by score put the second-tier matches in the middle, and that is the part that goes. The marker in its place is the only hint the model gets, and the count in it did not track what was removed: it said 8 tokens whether we cut 8,000 characters or 108,000.
 
-**3. Claude Code does not cut, it moves.** Up to 50,000 characters the result goes whole, which is roughly four times what Codex passes. Past that the model gets a pointer, and the content is only as good as the agent's next step: in our run one `Read` stopped at line 842 of 1,201, so an agent that reads once and answers has seen about 70% of the result. Raising `MAX_MCP_OUTPUT_TOKENS` did not move the 50,000-character line, as the documentation says.
+**3. Claude Code does not cut, it moves.** Up to 50,000 characters the result goes whole, which is roughly four times what Codex passes. Past that the model gets a pointer, and the content is only as good as the agent's next step: in our run one `Read` stopped at line 842 of 1,201, so an agent that reads once and answers has seen about 70% of the result. Raising `MAX_MCP_OUTPUT_TOKENS` did not move the 50,000-character line, as the documentation says. One exception, from the same documentation: a result marked `isError: true` reaches the model as error text, and past about 11,000 characters Claude Code keeps only its first 5,000 and last 5,000 characters, with a marker between them. We did not run that case.
 
-**4. Below 50,000 characters, Claude Code does not count tokens at all.** Our 49,900-character Japanese result went to the model whole and no token count was requested. Japanese text runs close to one token per character, so a result like that is probably past the 25,000-token default and arrives anyway. The token limit only comes into play once the character limit has already been crossed.
+**4. Below 50,000 characters, Claude Code did not ask the API for a token count.** Our 49,900-character Japanese result went to the model whole and no request went to the token-counting endpoint. Japanese text runs close to one token per character, so a result like that is probably past the 25,000-token default and arrives anyway. In our runs, the token limit only came into play once the character limit had already been crossed.
 
 **5. The fix that works is per tool, and it lives in two different places.** `anthropic/maxResultSizeChars` is set by whoever writes the MCP server and travels with the tool to every Claude Code user. Codex's `output_token_limit` is set in each user's `config.toml`, so every laptop and every CI runner has to carry it, and a machine without it cuts silently.
 
@@ -149,7 +149,7 @@ Run it with the queries your agents actually send: the broad one at the start of
 
 ## The same search with ValorBrain
 
-ValorBrain is a memory server for teams of agents, reached over MCP at one URL from every repository, tool and machine. Its search tool is built to stay under these limits by default: `memory_retrieve` returns up to 12 results in compact form, each with a 200-character snippet and without the full content unless the agent asks for it with `include_content`. To read one document in full, the agent calls `get` or `multi_get` with the id it got back.
+ValorBrain is a memory server for teams of agents, reached over MCP at one URL from every repository, tool and machine. Its search tool, `memory_retrieve`, returns 12 results by default in compact form, each with a snippet of up to 200 characters and without the full content unless the agent asks for it with `include_content`. Above the results it puts up to five keyed facts that match the query, with their full values. That keeps a default search short, but it is not a cap: long fact values, a `limit` up to 40 or `include_content` can take a result past Codex's 12 KB. To read one document in full, the agent calls `get` or `multi_get` with the id it got back.
 
 The freeze in the opening example would not be match 17 in a pile of notes. It is one keyed fact:
 
@@ -161,12 +161,12 @@ The freeze in the opening example would not be match 17 in a pile of notes. It i
     "fact_value": "frozen 2026-12-18 to 2027-01-05; hotfixes need the on-call lead",
     "as_of": "2026-12-01",
     "evidence": "#eng-announce, 2026-12-01 10:40, Ana",
-    "authority": "human"
+    "authority": "agent"
   }
 }
 ```
 
-`memory_prepare`, which a hook calls at session start on Claude Code and Codex, returns the keyed facts that match the request alongside the search results, so a request about a deploy gets this value in a few hundred bytes, near the top. When the freeze ends, the new value is written under the same key and replaces the old one, so the search does not grow a new match every time the state changes.
+The hook that `connect` installs on Claude Code and Codex runs the same recall as `memory_prepare` at session start and with each prompt. It brings the keyed facts whose key or value matches words in the request, near the top, and the server caps what each prompt adds at 8,000 characters, below the 10,000 at which Claude Code moves a hook's output to a file. A request about a deploy gets this value in a few hundred bytes, before any search. When the freeze ends, the new value is written under the same key and replaces the old one, so the search does not grow a new match every time the state changes.
 
 ```bash
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
@@ -191,8 +191,8 @@ The lab is one bash script, the MCP server and the two stand-in APIs. Everything
 - The most important line of a long result is at the top, not in the middle.
 - If you own the server and one tool must return long text, it declares `anthropic/maxResultSizeChars`.
 - If your team uses Codex with a long-result tool, `output_token_limit` for that tool is in the `config.toml` of every laptop and every CI runner.
-- `claude -p` and `codex exec` jobs allow the MCP tools they need (`--allowedTools`, `approval_mode = "approve"`), or the first call fails.
+- `claude -p` and `codex exec` jobs allow the MCP tools they need (`--allowedTools`; `default_tools_approval_mode` or `approval_mode` set to `"approve"`), or the first call fails.
 
-Sources, read on December 2, 2026: Claude Code, [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp) (MCP output limits and warnings, `anthropic/maxResultSizeChars`) and [environment variables](https://code.claude.com/docs/en/env-vars) (`MAX_MCP_OUTPUT_TOKENS`); Codex, [Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference) (`tool_output_token_limit`, `mcp_servers.<id>.tools.<tool>.output_token_limit`, `approval_mode`).
+Sources, read on December 2, 2026: Claude Code, [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp) (MCP output limits and warnings, `anthropic/maxResultSizeChars`, error results), [environment variables](https://code.claude.com/docs/en/env-vars) (`MAX_MCP_OUTPUT_TOKENS`) and [Hooks reference](https://code.claude.com/docs/en/hooks) (the 10,000-character cap on hook output); Codex, [Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference) (`tool_output_token_limit`, `mcp_servers.<id>.tools.<tool>.output_token_limit`, `default_tools_approval_mode`, `approval_mode`).
 
 Next: [How much context a memory MCP server costs](/en/docs/guides/memory-mcp-server-context-cost) for what the tool definitions take before the first question, [When the MCP server is slow or fails mid-run](/en/docs/guides/when-the-mcp-server-is-slow-or-fails-mid-run) for timeouts and errors in headless runs, and [AGENTS.md past 32 KiB](/en/docs/guides/agents-md-size-limit-what-codex-cuts) for the other place Codex cuts without saying so.
