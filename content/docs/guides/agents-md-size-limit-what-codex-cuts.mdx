@@ -1,0 +1,212 @@
+---
+title: "AGENTS.md acima de 32 KiB: as regras que o Codex nunca lê, e qual arquivo perde"
+description: "Um ano de 'põe no AGENTS.md' e a regra do time de pagamentos para de chegar ao Codex, sem nada na tela. O que Codex, Claude Code e Grok Build documentam sobre o tamanho dos arquivos de instrução, o que medimos sobre onde o Codex corta (no meio da linha, no arquivo mais perto do seu trabalho), o que o Claude Code faz com um arquivo de 200 KB, um script que mostra o seu próprio corte e o que tirar do arquivo."
+---
+
+Durante um ano, todo incidente neste repositório terminou do mesmo jeito: "põe no AGENTS.md". O arquivo da raiz está com 30 KB. O time de pagamentos mantém o próprio `services/payments/AGENTS.md`, de 8 KB, e na linha 40 está escrito: nunca chame o endpoint de reembolso real nos testes, use o stub de reembolso.
+
+Uma pessoa abre o Codex em `services/payments` e pede um teste de integração para reembolso parcial. O Codex lê o arquivo da raiz inteiro e os primeiros 2.068 bytes do arquivo de pagamentos, que terminam no meio da linha 21. A regra do reembolso nunca chega ao modelo. O terminal não mostra nada sobre isso. O mesmo pedido no Claude Code, no mesmo checkout, recebe os dois arquivos inteiros.
+
+Ninguém quebrou nada. O Codex tem um limite para o texto de instrução que carrega, 32 KiB por padrão, e ele está documentado. O que a documentação não deixa claro é onde o corte cai. Este guia mostra o que cada ferramenta documenta, o que medimos, um script que diz onde fica o seu corte e o que tirar do arquivo para ele parar de crescer.
+
+## O que cada ferramenta documenta
+
+| | Codex | Claude Code | Grok Build |
+| --- | --- | --- | --- |
+| Limite de tamanho dos arquivos de instrução | `project_doc_max_bytes`, "32 KiB by default". O Codex "stops adding files once the combined size reaches the limit" | Nenhum documentado para o `CLAUDE.md`. A orientação é "target under 200 lines per CLAUDE.md file. Longer files consume more context and reduce adherence" | Terminal UI: "Files are loaded in full, with no size cap; short, specific instructions are followed more reliably than long ones" |
+| Ordem | O arquivo global da pasta do Codex, depois "from the root down"; "files closer to your current directory override earlier guidance because they appear later in the combined prompt" | Todo `CLAUDE.md` (ou `AGENTS.md`, quando não há `CLAUDE.md`) da pasta de trabalho para cima, no início da sessão; os das subpastas quando o Claude lê um arquivo lá | Regras globais em `~/.grok/`, depois cada pasta da raiz do repositório para baixo, "deeper files taking precedence on conflicts" |
+| O que a documentação manda fazer quando fica grande | "Raise `project_doc_max_bytes` or split large files across nested directories" | Levar o que vale para uma parte do código para regras com escopo de caminho. Imports "don't reduce its context cost". Comentários HTML "are stripped before the content is injected" | Manter as instruções curtas e específicas |
+| Como ver o que carregou | Um log em texto da TUI com `codex -c log_dir=./.codex-log`, ou o arquivo da sessão. `RUST_LOG=warn codex exec …` também mostra o arquivo que ele corta (medido, não documentado) | `/context all`, em Memory files | `grok inspect`, com "approximate token count" por arquivo |
+
+O Codex é o único dos três com um teto rígido, então é nele que um arquivo longo perde texto, em vez de só custar mais.
+
+## O que medimos
+
+Numa máquina Linux, em 2 de dezembro de 2026, com o codex-cli 0.156.1 e o Claude Code 2.1.329. Cada caso cria um repositório git novo, escreve arquivos de instrução com linhas de 100 bytes e linhas-marcador em posições conhecidas, e roda uma vez em modo headless: `codex exec` ou `claude -p`.
+
+Em vez de ler logs, apontamos cada ferramenta para um substituto local da sua API em `127.0.0.1`: umas vinte e cinco linhas de Python para a Responses API, configurado como provedor de modelo numa `CODEX_HOME` descartável, e umas sessenta para a Messages API. Cada um grava a requisição e responde "ok". Nenhuma chamada ao modelo acontece, nenhuma conta é usada, e vemos o texto exato que o modelo teria recebido. O Codex manda os arquivos de instrução na primeira mensagem do usuário, num bloco com o título `# AGENTS.md instructions for <pasta>`.
+
+```toml
+# $CODEX_HOME/config.toml do laboratório
+model_provider = "fake"
+[model_providers.fake]
+name = "fake"
+base_url = "http://127.0.0.1:18741/v1"
+wire_api = "responses"
+env_key = "FAKE_KEY"
+```
+
+| Caso no Codex | O que chegou ao modelo |
+| --- | --- |
+| `AGENTS.md` da raiz, 20 KB | tudo |
+| `AGENTS.md` da raiz, 48 KB | os primeiros 32.768 bytes, terminando dentro da linha 328: "…every change in this part of t" |
+| Raiz de 30 KB + `services/api/AGENTS.md` de 8 KB, aberto em `services/api` | o arquivo da raiz inteiro e os primeiros 2.068 bytes do arquivo aninhado, terminando dentro da linha 21 dele |
+| Raiz de 48 KB + o mesmo aninhado de 8 KB, aberto em `services/api` | os primeiros 32.768 bytes da raiz; o arquivo aninhado, nada |
+| `~/.codex/AGENTS.md` de 10 KB + raiz de 30 KB + aninhado de 8 KB | o global inteiro, a raiz inteira, o aninhado cortado no mesmo byte de quando não havia arquivo global |
+| Raiz de 48 KB, `-c project_doc_max_bytes=65536` | tudo |
+| Raiz de 40 KB + aninhado de 8 KB, `-c project_doc_max_bytes=65536` | os dois arquivos inteiros |
+| `AGENTS.md` da raiz que começa com um comentário HTML de 20 KB, seguido de 20 KB de regras (40 KB) | o comentário, enviado como texto, e os primeiros 12.359 bytes das regras |
+| 40 KB de regras em português, com acentos e um ✔ em cada linha | cortado no byte 32.768, no meio de uma palavra. Nesse arquivo o corte caiu entre dois caracteres; num segundo arquivo, em que o byte 32.768 era o primeiro byte de um ✔, o modelo recebeu um � (U+FFFD) no lugar dele |
+| `AGENTS.override.md` (1 KB) ao lado do `AGENTS.md` (20 KB) | só o override |
+| Só `CLAUDE.md` | nada; com `project_doc_fallback_filenames = ["CLAUDE.md"]`, o `CLAUDE.md` |
+
+Em nenhum caso o terminal do Codex disse algo sobre os arquivos de instrução; o único aviso que vimos foi sobre metadados do modelo, por causa do nome do nosso modelo de mentira. O texto enviado ao modelo não tinha nenhuma nota de que algo foi cortado. O Codex 0.156.1 escreve uma linha sobre isso, num nível de log que o terminal não mostra: com `RUST_LOG=warn`, o `codex exec` imprimiu `project doc exceeds remaining budget; truncating path=…/services/api/AGENTS.md remaining_bytes=2068`. Um arquivo deixado de fora inteiro, como no caso de 48 KB + 8 KB, não ganha linha nenhuma.
+
+| Caso no Claude Code | O que chegou ao modelo |
+| --- | --- |
+| `CLAUDE.md`, 48 KB | tudo |
+| `CLAUDE.md`, 200 KB | tudo; o corpo da primeira requisição teve 256.545 bytes |
+| `CLAUDE.md` só com `@AGENTS.md`, e um `AGENTS.md` de 48 KB | o `AGENTS.md` inteiro |
+| `CLAUDE.md` da raiz de 30 KB + `services/api/CLAUDE.md` de 8 KB, aberto em `services/api` | os dois arquivos inteiros |
+| `AGENTS.md` (20 KB) e nenhum `CLAUDE.md` | o `AGENTS.md` inteiro |
+| `AGENTS.md` (20 KB) e um `CLAUDE.md` de 1 KB | só o `CLAUDE.md`, como a documentação diz |
+| `AGENTS.md` que começa com um comentário HTML de 20 KB, seguido de 20 KB de regras | todas as regras, e nada do comentário |
+
+## Cinco coisas que o laboratório mostra
+
+**1. O Codex corta num byte, não num arquivo.** A documentação diz que o Codex para de adicionar arquivos quando o tamanho somado chega ao limite. Nas nossas rodadas ele não parou na fronteira de um arquivo: manteve o arquivo que passou do limite, cortado em exatamente 32.768 bytes, no meio de uma linha e no meio de uma palavra. O modelo recebe meia frase e nenhum sinal de que o resto existe.
+
+**2. O arquivo mais perto do seu trabalho é o que perde.** O Codex põe os arquivos aninhados por último para que eles ganhem nos conflitos. Quando o orçamento acaba, último também quer dizer primeiro a sair. Com uma raiz de 30 KB, o arquivo de pagamentos ficou com 2 KB. Com uma raiz de 48 KB, ele nem foi enviado, e as regras mais específicas do código que você está mexendo são justamente as que somem. Um time que segue o conselho da documentação e quebra o arquivo grande em aninhados ainda perde, se a raiz sozinha estiver perto do teto.
+
+**3. O seu arquivo global não contou.** Um `~/.codex/AGENTS.md` de 10 KB chegou ao modelo inteiro e não mexeu um byte no corte dos arquivos do projeto. Nas nossas rodadas, o orçamento de 32 KiB era só dos arquivos do projeto. Um arquivo pessoal maior não empurra as regras do time para fora; um limite menor numa máquina, sim.
+
+**4. Comentário custa bytes no Codex; o Claude Code tira.** Um bloco de 20 KB de notas para os mantenedores dentro de `<!-- -->` no topo do arquivo foi para o Codex como texto comum e empurrou a maior parte das regras para fora: chegaram só os primeiros 12.359 bytes delas. O Claude Code removeu o comentário antes de enviar e entregou todas as regras. Um comentário que é de graça numa ferramenta custa 20 KB de orçamento na outra.
+
+**5. O Claude Code não corta, ele manda tudo.** Um `CLAUDE.md` de 200 KB foi inteiro na primeira requisição. Isso não é perda de texto, é custo: toda requisição leva o arquivo, e a própria documentação do Claude Code diz que arquivos mais longos reduzem a aderência. O Grok Build documenta a mesma escolha, carga inteira e sem teto, que não rodamos. Um arquivo que cabe no Claude Code e no Grok Build ainda pode ser cortado no Codex, então a ferramenta com teto define o tamanho real para um time que usa mais de uma.
+
+## Ache o seu corte: dois minutos
+
+Rode isto na pasta em que você abre o Codex. Ele desce da raiz do git até onde você está, escolhe em cada pasta o mesmo arquivo que o Codex escolheria (`AGENTS.override.md`, depois `AGENTS.md`, depois os nomes de fallback que você passar) e mostra onde o orçamento acaba. Ele não conta o seu arquivo global, como nas nossas rodadas.
+
+```python
+#!/usr/bin/env python3
+"""agents-md-budget.py: which AGENTS.md lines Codex keeps under project_doc_max_bytes.
+Usage: python3 agents-md-budget.py [limit_bytes] [fallback names...]"""
+import os, subprocess, sys
+limit = int(sys.argv[1]) if len(sys.argv) > 1 else 32768
+names = ["AGENTS.override.md", "AGENTS.md"] + sys.argv[2:]
+cwd = os.getcwd()
+try:
+    root = subprocess.run(["git", "rev-parse", "--show-toplevel"],
+                          capture_output=True, text=True, check=True).stdout.strip()
+except Exception:
+    root = cwd
+dirs, d = [], cwd
+while True:
+    dirs.insert(0, d)
+    if d == root or os.path.dirname(d) == d:
+        break
+    d = os.path.dirname(d)
+left = limit
+print(f"budget {limit} bytes (your ~/.codex/AGENTS.md is not counted)")
+for d in dirs:
+    for n in names:
+        p = os.path.join(d, n)
+        if os.path.isfile(p) and open(p, "rb").read().strip():
+            data = open(p, "rb").read()
+            rel = os.path.relpath(p, root)
+            if left <= 0:
+                print(f"NOT LOADED  {rel} ({len(data)} bytes)")
+            elif len(data) <= left:
+                print(f"full        {rel} ({len(data)} bytes)")
+            else:
+                line = data[:left].count(b"\n") + 1
+                lost = data[left:].count(b"\n")
+                print(f"CUT         {rel}: keeps {left} of {len(data)} bytes, "
+                      f"stops inside line {line}; ~{lost} lines after it never reach the model")
+            left -= len(data)
+            break
+```
+
+No repositório do laboratório com a raiz de 30 KB, aberto em `services/api`:
+
+```text
+budget 32768 bytes (your ~/.codex/AGENTS.md is not counted)
+full        AGENTS.md (30700 bytes)
+CUT         services/api/AGENTS.md: keeps 2068 of 8100 bytes, stops inside line 21; ~61 lines after it never reach the model
+```
+
+O Codex também cortou esse arquivo dentro da linha 21. Rode o script em cada pasta em que o seu time abre o Codex, e na que o job de CI usa. Se você subiu o limite, passe o valor: `python3 agents-md-budget.py 65536`. Depois abra cada arquivo marcado `CUT` ou `NOT LOADED` na linha indicada e leia o que está abaixo dela.
+
+## O que fazer
+
+**Suba o limite onde o Codex roda.** `project_doc_max_bytes = 65536` no `config.toml`, ou `-c project_doc_max_bytes=65536` na linha do `codex exec` no CI, trouxe de volta todas as regras nos nossos casos de 48 KB e de 40 + 8 KB. É uma configuração de cada máquina que roda o Codex, então precisa estar em todo notebook e todo runner, e a máquina que ficar sem ela corta em silêncio. E o arquivo passa a custar mais em toda requisição, no Codex e nas ferramentas sem teto.
+
+**Tire os comentários.** Notas para pessoas dentro de `<!-- -->` são de graça no Claude Code e pagam preço cheio no Codex. Leve o histórico e o porquê para um arquivo em `docs/` que as instruções citam.
+
+**Faça o arquivo parar de crescer.** Teto só machuca arquivo que cresce, e arquivo de instrução cresce de um tipo de linha: o que é verdade agora. "Deploy congelado até dia 5." "O sandbox de pagamentos está só leitura durante a migração." "`/v1/orders` está congelado, use `/v2/orders`." Cada uma era a coisa certa a dizer a todo agente no dia em que foi escrita. Cada uma tem uma data de fim que ninguém anota, e ninguém apaga a linha quando a data passa. Seis meses depois o arquivo da raiz tem 30 KB, metade dele é histórico, e o teto cai em cima do time de pagamentos.
+
+Separe pelo tempo que continua verdade:
+
+| Fica no `AGENTS.md` | Sai do `AGENTS.md` |
+| --- | --- |
+| Como fazer build, testar e rodar | Um estado com data de fim: um congelamento, um sandbox só leitura, uma migração |
+| Convenções deste código | Uma decisão que vai ser revista, com quem decidiu e quando |
+| Regras que valem até alguém mudar num pull request | O que uma execução descobriu e a próxima precisa saber |
+| Curto o bastante para toda ferramenta carregar inteiro | O raciocínio e o histórico por trás das regras |
+
+A primeira coluna continua revisada e versionada com o código. A segunda precisa de um lugar com data em cada valor, que troque o valor velho em vez de empilhar o novo ao lado, e que o agente leia quando o pedido é sobre aquilo, não em toda requisição.
+
+## O mesmo cenário com o ValorBrain
+
+O ValorBrain é um servidor de memória para times de agentes, acessado por MCP numa URL só, de todo repositório, ferramenta e máquina. O congelamento vira um fato com chave e data, em vez de uma linha no arquivo da raiz:
+
+```json
+{
+  "tool": "upsert_keyed_fact",
+  "arguments": {
+    "fact_key": "deploy.production.freeze",
+    "fact_value": "frozen until 2026-12-05 (payment provider migration); hotfixes need the on-call lead",
+    "as_of": "2026-12-02",
+    "evidence": "#eng-announce, 2026-12-02 09:10",
+    "authority": "agent"
+  }
+}
+```
+
+`"agent"` porque é um agente copiando um anúncio. `"human"` é para as palavras de quem decidiu: exige essas palavras, literais, em `human_order`, enviadas com um token ligado a essa pessoa, e sem isso a escrita é recusada e nada é gravado.
+
+No dia 5 alguém grava o valor novo na mesma chave e ele substitui o antigo; o `keyed_facts_as_of` continua devolvendo o que valia em qualquer data anterior. Nada se acumula no arquivo de instrução, então nada empurra as regras de pagamentos para depois do teto.
+
+O `AGENTS.md` da raiz ganha algumas linhas no lugar da lista que só cresce:
+
+```markdown
+## Team memory
+States with a date (freezes, migrations, read-only systems) and decisions that will be revisited
+live in the team memory, not in this file. Before deploys, migrations or anything touching
+payments, read it; when you learn one, write it with `upsert_keyed_fact`, with the date.
+```
+
+Na máquina de cada pessoa, um comando adiciona o servidor, escreve as regras de memória no arquivo de instrução de usuário do harness (no Codex, o `~/.codex/AGENTS.md`, que nas nossas rodadas não contou nos 32 KiB) e instala os hooks:
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|grok>
+```
+
+No Claude Code e no Codex um hook busca a memória no início da sessão e a cada prompt. O `memory_prepare` devolve os fatos com chave que têm uma palavra em comum com o pedido, ou duas em comum com o valor, até 12 por padrão; então um pedido sobre deploy traz `deploy.production.freeze`, e "renomeia este componente" não traz. Um job de CI não recebe nenhum hook: precisa da entrada MCP e de algumas linhas no prompt do job, como mostra [Execuções headless e agendadas](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with).
+
+## O que o ValorBrain não faz
+
+- **Não encolhe o seu `AGENTS.md`.** Tirar as linhas com data é trabalho seu, e as linhas que ficam são cortadas pelo Codex do mesmo jeito.
+- **Não muda o teto do Codex.** Se o arquivo que fica passar de 32 KiB, suba o `project_doc_max_bytes` ou encurte o arquivo.
+- **Não substitui o arquivo para regras que valem em todo pedido.** Um fato chega ao modelo quando o pedido bate com ele. "Nunca chame o endpoint de reembolso real nos testes" precisa valer mesmo quando o pedido não fala de reembolso, então mora no `AGENTS.md` de pagamentos, dentro do orçamento.
+- **Não chega a um harness que não está conectado a ele.** Um agente sem o servidor, ou um job de CI sem o token, não lê nada dele.
+
+## O que rodamos e o que não rodamos
+
+Vinte casos, uma rodada cada, numa máquina Linux, com repositórios descartáveis, texto de enchimento e substitutos locais para as duas APIs: treze no Codex e sete no Claude Code, e dois dos casos do Codex rodados de novo com `RUST_LOG=warn`. Nenhuma chamada ao modelo aconteceu, então o laboratório mostra o que cada modelo recebe, não o que ele faz com isso, e não mede aderência em arquivo longo. Não rodamos a TUI do Codex, a extensão de IDE nem as tarefas na nuvem do Codex, nem configuração de projeto do Codex, macOS ou Windows. O Grok Build não está instalado na máquina do laboratório: a coluna dele é só documentação, e o "sem teto" dele não foi medido. Não testamos as `.claude/rules/` do Claude Code nem os arquivos de subpasta carregados sob demanda.
+
+O laboratório é um script bash, um gerador de arquivos e os dois servidores substitutos. Eles montam tudo em `/tmp` e apagam no fim.
+
+## Checklist
+
+- Você rodou o script de orçamento em toda pasta em que o time e o CI abrem o Codex, e nenhum arquivo aparece como `CUT` ou `NOT LOADED`.
+- Se você subiu o `project_doc_max_bytes`, todo notebook e todo runner têm o mesmo valor.
+- Nenhuma nota para mantenedores dentro de `<!-- -->` num arquivo que o Codex lê.
+- Nada no `AGENTS.md` da raiz tem data de fim. Congelamentos, migrações e sistemas só leitura moram num lugar com data.
+- Regras que precisam valer em todo pedido numa parte do código estão no `AGENTS.md` daquela pasta, perto do topo.
+- O arquivo da raiz é curto o bastante para sobrar espaço para um arquivo aninhado depois dele.
+
+Fontes, lidas em 2 de dezembro de 2026: Codex, [Custom instructions with AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md) (descoberta, ordem, `project_doc_max_bytes`, nomes de fallback, como conferir o que carregou), e o padrão `project_doc_max_bytes = 32768` no binário do codex-cli 0.156.1; Claude Code, [How Claude remembers your project](https://code.claude.com/docs/en/memory) (orientação de tamanho, imports, comentários HTML, quando o `AGENTS.md` carrega); Grok Build, [AGENTS.md (Terminal UI)](https://docs.grok.com/build/features/project-rules) (descoberta, sem teto de tamanho, `grok inspect`); a documentação que ficava em cursor.com/docs agora redireciona para docs.grok.com e chama o produto de Grok Build.
+
+Próximos: [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório](/docs/guides/claude-md-agents-md-cursor-rules-one-source) para saber que arquivo cada ferramenta lê, [A decisão num repositório, o agente em outro](/docs/guides/decisions-across-repositories-what-agents-read) para o que um agente lê de fora do próprio repositório, e [O Claude lembrou num notebook só](/docs/guides/claude-code-auto-memory-what-the-team-does-not-get) para o corte no índice da auto memory do Claude Code.
