@@ -1,11 +1,11 @@
 ---
 title: "AGENTS.md past 32 KiB: the rules Codex never reads, and which file loses them"
-description: "A year of 'add it to AGENTS.md' and the payments team's rule stops reaching Codex, with no warning. What Codex, Claude Code and Grok Build document about instruction file size, what we measured about where Codex cuts (mid-line, in the file closest to your work), what Claude Code does with a 200 KB file, a script that shows your own cut, and what to move out of the file."
+description: "A year of 'add it to AGENTS.md' and the payments team's rule stops reaching Codex, with nothing on screen. What Codex, Claude Code and Grok Build document about instruction file size, what we measured about where Codex cuts (mid-line, in the file closest to your work), what Claude Code does with a 200 KB file, a script that shows your own cut, and what to move out of the file."
 ---
 
 For a year, every incident in this repository ended the same way: "add it to AGENTS.md". The root file is 30 KB now. The payments team keeps its own `services/payments/AGENTS.md`, 8 KB, and on line 40 it says: never call the live refund endpoint from tests, use the refund stub.
 
-A developer starts Codex in `services/payments` and asks for an integration test for partial refunds. Codex reads the root file in full and the first 2,048 bytes of the payments file, which ends in the middle of line 21. The refund rule never reaches the model. The terminal shows nothing about it. The same request in Claude Code, on the same checkout, gets both files whole.
+A developer starts Codex in `services/payments` and asks for an integration test for partial refunds. Codex reads the root file in full and the first 2,068 bytes of the payments file, which ends in the middle of line 21. The refund rule never reaches the model. The terminal shows nothing about it. The same request in Claude Code, on the same checkout, gets both files whole.
 
 Nobody broke anything. Codex has a limit on how much instruction text it loads, 32 KiB by default, and it is documented. What the documentation does not make obvious is where the cut lands. This guide shows what each tool documents, what we measured, a script that tells you where your own cut is, and what to take out of the file so it stops growing.
 
@@ -16,7 +16,7 @@ Nobody broke anything. Codex has a limit on how much instruction text it loads, 
 | Size limit on instruction files | `project_doc_max_bytes`, "32 KiB by default". Codex "stops adding files once the combined size reaches the limit" | None documented for `CLAUDE.md`. The guidance is "target under 200 lines per CLAUDE.md file. Longer files consume more context and reduce adherence" | Terminal UI: "Files are loaded in full, with no size cap; short, specific instructions are followed more reliably than long ones" |
 | Order | Global file from the Codex home, then "from the root down", "files closer to your current directory override earlier guidance because they appear later in the combined prompt" | Every `CLAUDE.md` (or `AGENTS.md`, when there is no `CLAUDE.md`) from the working directory up, at session start; subdirectory files when Claude reads a file there | Global rules in `~/.grok/`, then every directory from the repo root down, "deeper files taking precedence on conflicts" |
 | What the docs say to do when it is too big | "Raise `project_doc_max_bytes` or split large files across nested directories" | Move what matters for part of the code into path-scoped rules. Imports "don't reduce its context cost". HTML comments "are stripped before the content is injected" | Keep instructions short and specific |
-| How to see what loaded | A plaintext log with `codex -c log_dir=./.codex-log`, or the session file | `/context all`, under Memory files | `grok inspect`, with "approximate token count" per file |
+| How to see what loaded | A plaintext TUI log with `codex -c log_dir=./.codex-log`, or the session file. `RUST_LOG=warn codex exec …` also names the file it cuts (measured, not documented) | `/context all`, under Memory files | `grok inspect`, with "approximate token count" per file |
 
 Codex is the only one of the three with a hard cap, so it is the one where a long file loses text instead of only costing more.
 
@@ -40,17 +40,17 @@ env_key = "FAKE_KEY"
 | --- | --- |
 | Root `AGENTS.md`, 20 KB | all of it |
 | Root `AGENTS.md`, 48 KB | the first 32,768 bytes, ending inside line 328: "…every change in this part of t" |
-| Root 30 KB + `services/api/AGENTS.md` 8 KB, started in `services/api` | the root file whole, then the first 2,048 bytes of the nested file, ending inside its line 21 |
+| Root 30 KB + `services/api/AGENTS.md` 8 KB, started in `services/api` | the root file whole, then the first 2,068 bytes of the nested file, ending inside its line 21 |
 | Root 48 KB + the same nested 8 KB, started in `services/api` | the first 32,768 bytes of the root file; the nested file not at all |
 | `~/.codex/AGENTS.md` 10 KB + root 30 KB + nested 8 KB | the global file whole, the root whole, the nested file cut at the same byte as without the global file |
 | Root 48 KB, `-c project_doc_max_bytes=65536` | all of it |
 | Root 40 KB + nested 8 KB, `-c project_doc_max_bytes=65536` | both files whole |
 | Root `AGENTS.md` that starts with a 20 KB HTML comment, then 20 KB of rules (40 KB) | the comment, sent as text, and the first 12,359 bytes of the rules |
-| 40 KB of Portuguese rules with accents and a ✔ on every line | cut at the limit in the middle of a word, with no broken character |
+| 40 KB of Portuguese rules with accents and a ✔ on every line | cut at byte 32,768, in the middle of a word. In this file the cut fell between two characters; in a second file, where byte 32,768 was the first byte of a ✔, the model got a � (U+FFFD) in its place |
 | `AGENTS.override.md` (1 KB) next to `AGENTS.md` (20 KB) | the override only |
 | `CLAUDE.md` only | nothing; with `project_doc_fallback_filenames = ["CLAUDE.md"]`, the `CLAUDE.md` |
 
-In every Codex case the terminal said nothing about instruction files; the only warning we saw was about model metadata for our stand-in model name. The text sent to the model had no note that anything was cut.
+In every Codex case the terminal said nothing about instruction files; the only warning we saw was about model metadata for our stand-in model name. The text sent to the model had no note that anything was cut. Codex 0.156.1 does write one line about it, at a log level the terminal does not show: with `RUST_LOG=warn`, `codex exec` printed `project doc exceeds remaining budget; truncating path=…/services/api/AGENTS.md remaining_bytes=2068`. A file left out entirely, as in the 48 KB + 8 KB case, gets no line at all.
 
 | Claude Code case | What reached the model |
 | --- | --- |
@@ -159,10 +159,12 @@ ValorBrain is a memory server for teams of agents, reached over MCP at one URL f
     "fact_value": "frozen until 2026-12-05 (payment provider migration); hotfixes need the on-call lead",
     "as_of": "2026-12-02",
     "evidence": "#eng-announce, 2026-12-02 09:10",
-    "authority": "human"
+    "authority": "agent"
   }
 }
 ```
+
+`"agent"` because an agent is copying an announcement. `"human"` is for the words of whoever decided: it needs them verbatim in `human_order`, sent with a token bound to that person, and without that the write is refused and nothing is saved.
 
 On December 5 someone writes the new value under the same key and it replaces the old one; `keyed_facts_as_of` still returns what was in force on any earlier date. Nothing accumulates in the instruction file, so nothing pushes the payments rules past the cap.
 
@@ -175,10 +177,10 @@ live in the team memory, not in this file. Before deploys, migrations or anythin
 payments, read it; when you learn one, write it with `upsert_keyed_fact`, with the date.
 ```
 
-On a developer's machine, one command adds the server, writes the memory rules into the harness's user-level instruction file and installs hooks:
+On a developer's machine, one command adds the server, writes the memory rules into the harness's user-level instruction file (for Codex, `~/.codex/AGENTS.md`, which in our runs did not count against the 32 KiB) and installs hooks:
 
 ```bash
-npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|grok>
 ```
 
 On Claude Code and Codex a hook fetches memory at session start and on each prompt. `memory_prepare` returns the keyed facts whose key shares a word with the request, or whose value shares two, up to 12 by default, so a request about a deploy brings `deploy.production.freeze` and "rename this component" does not. A CI job gets none of the hooks: it needs the MCP entry and a few lines in the job's prompt, as [Headless and scheduled agent runs](/en/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) shows.
@@ -192,7 +194,7 @@ On Claude Code and Codex a hook fetches memory at session start and on each prom
 
 ## What we ran and what we did not
 
-Nineteen cases, one run each, on one Linux machine, with throwaway repositories, filler text and local stand-ins for both APIs: twelve in Codex and seven in Claude Code. No model call ran, so the lab shows what each model receives, not what it does with it, and it does not measure adherence on long files. We did not run the Codex TUI, the IDE extension or Codex cloud tasks, a project-level Codex config, macOS or Windows. Grok Build is not installed on the lab machine: its column is documentation only, and its "no size cap" is not measured. We did not test Claude Code's `.claude/rules/` or subdirectory files loaded on demand.
+Twenty cases, one run each, on one Linux machine, with throwaway repositories, filler text and local stand-ins for both APIs: thirteen in Codex and seven in Claude Code, and two of the Codex cases run again with `RUST_LOG=warn`. No model call ran, so the lab shows what each model receives, not what it does with it, and it does not measure adherence on long files. We did not run the Codex TUI, the IDE extension or Codex cloud tasks, a project-level Codex config, macOS or Windows. Grok Build is not installed on the lab machine: its column is documentation only, and its "no size cap" is not measured. We did not test Claude Code's `.claude/rules/` or subdirectory files loaded on demand.
 
 The lab is one bash script, a file generator and the two stand-in servers. They build everything under `/tmp` and delete it after.
 
