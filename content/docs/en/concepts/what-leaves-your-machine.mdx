@@ -119,7 +119,10 @@ payload with `session_attended` 0, an `sdk…` or `mcp` entrypoint, `run_mode`
 `CLAUDE_CODE_ENTRYPOINT`); a `codex exec`/SDK rollout; and the scripted runs
 the `ps` check below finds (`gemini -p` or CI, `kiro-cli --no-interactive`,
 `cursor-agent -p`). Only the verdict leaves, never what it was read from. The
-transcript upload sends `X-Run-Kind` only from `VALORBRAIN_RUN_KIND`.
+transcript upload sends `X-Run-Kind` only from `VALORBRAIN_RUN_KIND`. `grok -p`
+is not on that list: the `ps` check does not look for `grok` and no
+Grok-specific signal is read, so a `grok -p` run sends no run kind unless its
+payload carries one of the signals above or `VALORBRAIN_RUN_KIND` is set.
 
 ### Transcript (opt-in: Claude Code and Grok with connect ≥ 0.10.1; Codex, Gemini CLI, Kiro, Cursor and OpenCode with connect ≥ 0.12.0)
 
@@ -178,6 +181,13 @@ Runs that never upload, even with the switch on:
 - **Cursor:** `cursor-agent -p` / `--print`. Cursor's `stop` fires only for
   the main conversation; subagents have `subagentStop`, which connect does
   not wire.
+- **Grok CLI:** not covered. connect (0.13.x) does not recognize `grok -p` as
+  a scripted run, so with the switch on it is treated like a session. The
+  3-Stop floor still applies: a single `grok -p` call has one Stop and does
+  not upload, but a job that resumes the same session (`-c`, `--resume`) can
+  reach 3 and upload. In a cron or CI job, set `VALORBRAIN_SEND_TRANSCRIPT=off`
+  in the job's environment (and `VALORBRAIN_RUN_KIND=routine` to mark its hook
+  calls).
 - **OpenCode:** subagent sessions (with a `parentID`) are never read.
 
 Gemini CLI, Kiro and Cursor say neither in the payload nor in the environment
@@ -425,7 +435,7 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`cursorHooksArtifact`),
 | | |
 |---|---|
 | Events | `Stop` (10 s timeout). Grok discards the output of passive events, so start and prompt are not wired |
-| What leaves | counters only, and only when a checkpoint is due and the turn ended with `end_turn`. With the transcript on (opt-in), also the session transcript (see "Transcript" above) |
+| What leaves | counters only, and only when a checkpoint is due and the turn ended with `end_turn`. With the transcript on (opt-in), also the session transcript (see "Transcript" above). `grok -p` is not recognized as a scripted run: set `VALORBRAIN_SEND_TRANSCRIPT=off` in a scheduled job |
 | Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
 | Credential | `grok` entry in `~/.valorbrain/connect.json` |
 | Cadence | stop per the policy |
