@@ -10,7 +10,7 @@ Quarta de manhã, o agente do Tiago, em outro notebook, passa quarenta minutos n
 A auto memory é uma das coisas mais úteis que o Claude Code ganhou: o agente anota o que aprende sem ninguém pedir. Ela foi feita para uma pessoa numa máquina, e a documentação diz isso. Este guia mostra o que cada ferramenta documenta sobre a própria memória, o que medimos sobre onde a auto memory do Claude Code carrega e onde ela para, e onde um time deve colocar o que um agente aprende e todos os outros precisam saber.
 
 <a href="/guides/claude-code-auto-memory-what-the-team-does-not-get-pt.png">
-  <img src="/guides/claude-code-auto-memory-what-the-team-does-not-get-pt.png" alt="Card: O Claude lembrou. Num notebook só. Ao lado do título, a cena: terça, notebook da Marta, Saved 1 memory; quarta, notebook do Tiago, 40 min no mesmo 403; à noite, o agente do CI abre uma issue sobre isso. À esquerda, uma janela de terminal escura, claude -p com uma API local e sem modelo, Claude Code 2.1.329, em 01/12/2026, em duas colunas: onde o run começou e o que chegou ao modelo. A raiz do repositório, uma subpasta e um git worktree: o índice; outro CLAUDE_CONFIG_DIR, no lugar de outro notebook ou do CI: nada; um segundo clone na mesma máquina: nada; o arquivo de tópico que o índice cita: nunca na partida. Só as três linhas que receberam o índice ligam no painel do MEMORY.md, em ~/.claude/projects/…/memory/, à direita: com 160 linhas longas, 39,1 KB, chegaram as linhas 1 a 100 e as linhas 101 a 160 foram cortadas; o corte é em 200 linhas ou 25.000 bytes, o que vier antes. O aviso foi só para o modelo: WARNING: MEMORY.md is 39.1KB (limit: 24.4KB) — index entries are too long. Only part of it was loaded: 60 of 160 lines were cut off, starting at line 101. No claude -p, nada foi impresso. Numa faixa escura, onde guardar: CLAUDE.md ou AGENTS.md para o que o time segue, memória do time para estado com data, auto memory para uma pessoa numa máquina." width={2400} height={1350} loading="lazy" />
+  <img src="/guides/claude-code-auto-memory-what-the-team-does-not-get-pt.png" alt="Card: O Claude lembrou. Num notebook só. Ao lado do título, a cena: terça, notebook da Marta, Saved 1 memory; quarta, notebook do Tiago, 40 min no mesmo 403; à noite, o agente do CI abre uma issue sobre isso. À esquerda, uma janela de terminal escura, claude -p com uma API local e sem modelo, Claude Code 2.1.329, em 01/12/2026, em duas colunas: onde o run começou e o que chegou ao modelo. A raiz do repositório, uma subpasta e um git worktree: o índice; outro CLAUDE_CONFIG_DIR, no lugar de outro notebook ou do CI: nada; um segundo clone na mesma máquina: nada; o arquivo de tópico que o índice cita: nunca na partida. Só as três linhas que receberam o índice ligam no painel do MEMORY.md, em ~/.claude/projects/…/memory/, à direita: com 160 linhas longas, 39,1 KB, chegaram as linhas 1 a 100 e as linhas 101 a 160 foram cortadas; o corte é em 200 linhas ou 25.000 caracteres, o que vier antes. O aviso foi só para o modelo: WARNING: MEMORY.md is 39.1KB (limit: 24.4KB) — index entries are too long. Only part of it was loaded: 60 of 160 lines were cut off, starting at line 101. No claude -p, nada foi impresso. Numa faixa escura, onde guardar: CLAUDE.md ou AGENTS.md para o que o time segue, memória do time para estado com data, auto memory para uma pessoa numa máquina." width={2400} height={1350} loading="lazy" />
 </a>
 
 ## O que cada ferramenta documenta
@@ -36,6 +36,8 @@ ANTHROPIC_BASE_URL=http://127.0.0.1:18731 ANTHROPIC_API_KEY=local-lab-placeholde
   CLAUDE_CONFIG_DIR="$W/cfg" claude -p hi
 ```
 
+Uma correção ao texto do fornecedor citado acima: ele diz `25KB`; as sondas abaixo mostram que a implementação conta 25.000 caracteres, não bytes.
+
 | Onde o run começou | O que chegou ao modelo |
 | --- | --- |
 | Raiz do repositório | o índice |
@@ -48,7 +50,10 @@ ANTHROPIC_BASE_URL=http://127.0.0.1:18731 ANTHROPIC_API_KEY=local-lab-placeholde
 | Tamanho do `MEMORY.md` | O que chegou ao modelo |
 | --- | --- |
 | 250 linhas curtas | linhas 1 a 200, e um aviso |
-| 160 linhas de 250 bytes (39,1 KB) | linhas 1 a 100 (25.000 bytes), e um aviso |
+| 160 linhas de 250 caracteres ASCII (40.000 caracteres e bytes) | linhas 1 a 100 (25.000 caracteres), e um aviso |
+| 160 linhas com 122 `ç` cada (39.840 bytes, 20.320 caracteres) | as 160 linhas; sem aviso |
+| 160 linhas com 245 `ç` cada (79.200 bytes, 40.000 caracteres) | linhas 1 a 100 (25.000 caracteres), e um aviso |
+| 130 linhas de 199 caracteres incluindo a quebra de linha (25.870 caracteres) | linhas 1 a 125, e um aviso |
 | 32 linhas de frontmatter, depois 200 linhas | as 200 linhas do corpo: o frontmatter não contou |
 
 | `autoMemoryDirectory` e chaves de desligar | O que chegou ao modelo |
@@ -66,7 +71,9 @@ ANTHROPIC_BASE_URL=http://127.0.0.1:18731 ANTHROPIC_API_KEY=local-lab-placeholde
 
 **2. O índice carrega, as memórias que ele aponta não.** A linha do `MEMORY.md` chegou ao modelo; o arquivo de tópico que ela citava não. O Claude só lê um arquivo de tópico quando decide que precisa dele, com as mesmas ferramentas de arquivo que usa para o código. Uma memória que mora num arquivo de tópico é uma que o modelo precisa lembrar de ir buscar.
 
-**3. O corte é silencioso para quem está olhando.** Um índice de 250 linhas perdeu as linhas 201 a 250. Um índice de linhas longas perdeu tudo depois de 25.000 bytes, que caiu na linha 101. Nas duas vezes o Claude Code acrescentou um aviso, e o aviso foi para o modelo, não para o terminal: no `claude -p` nada foi impresso. O texto enviado foi: "WARNING: MEMORY.md is 39.1KB (limit: 24.4KB) — index entries are too long. Only part of it was loaded: 60 of 160 lines were cut off, starting at line 101". As linhas do fim do índice são as que caem, e ninguém que acompanha um job agendado vê isso.
+**3. O corte é silencioso para quem está olhando.** Um índice de 250 linhas perdeu as linhas 201 a 250. Um índice de linhas longas perdeu tudo depois de 25.000 caracteres, incluindo as quebras de linha, o que caiu na linha 101. A unidade é caractere, não byte: o arquivo com 122 `ç` por linha tinha 39.840 bytes, mas só 20.320 caracteres, e chegou inteiro; o arquivo com 245 `ç` por linha tinha 79.200 bytes e 40.000 caracteres e foi cortado no mesmo lugar. O aviso do Claude Code ainda imprime essa contagem de caracteres com o rótulo `KB`. Nos casos cortados o Claude Code acrescentou um aviso, e o aviso foi para o modelo, não para o terminal: no `claude -p` nada foi impresso. O texto enviado foi: "WARNING: MEMORY.md is 39.1KB (limit: 24.4KB) — index entries are too long. Only part of it was loaded: 60 of 160 lines were cut off, starting at line 101". As linhas do fim do índice são as que caem, e ninguém que acompanha um job agendado vê isso.
+
+Uma sonda deixa a quebra de linha explícita: 126 linhas de 198 caracteres mais uma quebra têm só 24.948 caracteres sem contar as quebras, mas a linha 126 ainda foi cortada; contando a quebra, o total vai a 25.074. O frontmatter YAML válido e os comentários HTML não entram na conta, e o aviso numera as linhas do corpo sem eles.
 
 **4. O `autoMemoryDirectory` muda a memória de lugar, não compartilha.** Qualquer caminho absoluto funcionou, vindo das configurações do usuário ou das configurações commitadas do repositório. Um caminho relativo, a única configuração que significaria a mesma pasta em todo checkout, foi descartado sem uma palavra e a pasta padrão foi usada. Um caminho absoluto só é o mesmo para todo mundo se todos os discos forem iguais, e com o `blockReadsOutsideWorkingDirectories` ligado uma pasta escolhida pelas configurações do repositório não carregou. Apontar as configurações de usuário de cada pessoa para uma pasta commitada no repositório carregou. Isso também significa que toda sessão, em todo branch, edita um único arquivo de índice no git, sem data em nenhuma linha e sem revisão antes de um agente escrever. Não testamos escritas simultâneas.
 
@@ -92,11 +99,11 @@ Liste todo índice de auto memory da sua máquina com o tamanho:
 ```bash
 for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/memory/MEMORY.md; do
   [ -f "$f" ] || continue
-  printf '%5d lines %7d bytes  %s\n' "$(wc -l < "$f")" "$(wc -c < "$f")" "$f"
+  printf '%5d lines %7d chars  %s\n' "$(wc -l < "$f")" "$(wc -m < "$f")" "$f"
 done
 ```
 
-O `wc` conta o frontmatter também, então o número real é um pouco menor. Um índice perto de 200 linhas ou de 25.000 bytes já está sendo cortado, ou vai ser logo, e as linhas do fim são as que o modelo deixou de ver.
+O `wc -m` conta as quebras de linha, o frontmatter válido e os comentários HTML também, embora o Claude Code exclua esses dois blocos. Trate o número como um teto conservador. Um índice perto de 200 linhas ou de 25.000 caracteres já está sendo cortado, ou vai ser logo, e as linhas do fim são as que o modelo deixou de ver.
 
 Depois abra a pasta do repositório em que você mais trabalha, com `/memory` numa sessão ou no seu editor, e leia cada linha com uma pergunta: o agente de um colega ou o job de CI também precisaria disso? Cada sim é uma linha que só funciona no seu notebook. Mova para o arquivo commitado ou para a memória do time, e apague daqui para as duas cópias não divergirem.
 
@@ -147,14 +154,14 @@ No Claude Code e no Codex um hook busca a memória no início da sessão e a cad
 
 ## O que rodamos e o que não rodamos
 
-Dezesseis casos no Claude Code, um run cada, numa máquina Linux, com repositórios descartáveis, texto de teste e um substituto local da API. Nenhuma chamada ao modelo rodou, então o laboratório mede o que o modelo recebe, não o que ele faz com isso, nem o que o Claude decide salvar numa sessão de verdade. Não testamos as escritas: o lembrete perto do limite, o erro acima dele, duas sessões escrevendo numa pasta compartilhada. Não testamos o diálogo de confiança que uma sessão interativa mostra antes de aceitar o `autoMemoryDirectory` de um repositório, o `CLAUDE_CODE_PROJECT_DIR_NAME`, nem caminhos de macOS e Windows. Não rodamos as memórias do Codex, que vêm desligadas; a coluna dele, como a do Grok Build, é só documentação.
+Dezesseis casos no Claude Code, um run cada, numa máquina Linux, com repositórios descartáveis, texto de teste e um substituto local da API. Sondas complementares em 2 de dezembro conferiram a unidade do corte, a quebra de linha e os blocos ignorados. Nenhuma chamada ao modelo rodou, então o laboratório mede o que o modelo recebe, não o que ele faz com isso, nem o que o Claude decide salvar numa sessão de verdade. Não testamos as escritas: o lembrete perto do limite, o erro acima dele, duas sessões escrevendo numa pasta compartilhada. Não testamos o diálogo de confiança que uma sessão interativa mostra antes de aceitar o `autoMemoryDirectory` de um repositório, o `CLAUDE_CODE_PROJECT_DIR_NAME`, nem caminhos de macOS e Windows. Não rodamos as memórias do Codex, que vêm desligadas; a coluna dele, como a do Grok Build, é só documentação.
 
 O laboratório é um script bash e o servidor substituto. Os dois criam tudo em `/tmp` e apagam no fim.
 
 ## Checklist
 
 - Você sabe onde cada agente seu guarda a própria memória, e que a máquina de um colega e o CI não têm essa memória.
-- Todo índice de auto memory de que você depende está bem abaixo de 200 linhas e de 25.000 bytes.
+- Todo índice de auto memory de que você depende está bem abaixo de 200 linhas e de 25.000 caracteres.
 - Nada que o time precisa seguir mora só num arquivo de tópico ou só na auto memory.
 - O que o agente de um colega também precisaria está no arquivo commitado ou numa memória que todo repositório lê, com data.
 - Jobs de CI rodam com a auto memory desligada (`--bare`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` ou `autoMemoryEnabled: false`), para um job não depender do que um anterior deixou no runner.
