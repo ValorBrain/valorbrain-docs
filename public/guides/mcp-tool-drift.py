@@ -18,23 +18,25 @@ Python 3.9+, standard library only.
 Exit codes: 0 no change (or first snapshot), 1 something changed, 2 error.
 Headers for HTTP (auth): --header "Authorization: Bearer $TOKEN".
 """
-import argparse, json, os, re, subprocess, sys, urllib.request
+import argparse, json, os, queue, re, subprocess, sys, threading, urllib.request
 
-PROTOCOL = "2025-06-18"
+PROTOCOL = "2025-06-18"  # what we ask for; the server's answer is what we use after initialize
+TIMEOUT = 30
 
 
 class HttpClient:
     def __init__(self, url, headers):
-        self.url, self.headers, self.session = url, headers, None
+        self.url, self.headers, self.session, self.protocol = url, headers, None, None
 
     def _post(self, msg):
         h = {"Content-Type": "application/json",
-             "Accept": "application/json, text/event-stream",
-             "MCP-Protocol-Version": PROTOCOL, **self.headers}
+             "Accept": "application/json, text/event-stream", **self.headers}
+        if self.protocol:
+            h["MCP-Protocol-Version"] = self.protocol
         if self.session:
             h["Mcp-Session-Id"] = self.session
         req = urllib.request.Request(self.url, json.dumps(msg).encode(), h, method="POST")
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             self.session = r.headers.get("Mcp-Session-Id") or self.session
             body = r.read().decode()
             ctype = r.headers.get("Content-Type", "")
@@ -61,7 +63,15 @@ class HttpClient:
 
 class StdioClient:
     def __init__(self, cmd):
+        self.protocol = None
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.lines = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.p.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
 
     def _send(self, msg):
         self.p.stdin.write(json.dumps(msg) + "\n")
@@ -70,14 +80,17 @@ class StdioClient:
     def request(self, i, method, params):
         self._send({"jsonrpc": "2.0", "id": i, "method": method, "params": params})
         while True:
-            line = self.p.stdout.readline()
-            if not line:
+            try:
+                line = self.lines.get(timeout=TIMEOUT)
+            except queue.Empty:
+                raise RuntimeError(f"no answer to {method} in {TIMEOUT}s")
+            if line is None:
                 raise RuntimeError("server closed stdout")
             try:
                 m = json.loads(line)
             except ValueError:
                 continue
-            if m.get("id") == i and "method" not in m:
+            if isinstance(m, dict) and m.get("id") == i and "method" not in m:
                 return m
 
     def notify(self, method):
@@ -85,6 +98,10 @@ class StdioClient:
 
     def close(self):
         self.p.terminate()
+        try:
+            self.p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
 
 
 def fetch_tools(client):
@@ -93,6 +110,7 @@ def fetch_tools(client):
     if "error" in r:
         raise RuntimeError(f"initialize: {r['error']}")
     server = r["result"].get("serverInfo", {})
+    client.protocol = r["result"].get("protocolVersion") or PROTOCOL
     client.notify("notifications/initialized")
     tools, cursor, i = [], None, 2
     while True:
@@ -118,26 +136,38 @@ def type_of(schema):
     return t
 
 
-def walk(schema, path, out, defs):
+def resolve(schema, defs, seen):
+    """Follow a local $ref (#/$defs/X or #/definitions/X). Returns (schema, seen); None on a loop."""
+    ref = schema.get("$ref") if isinstance(schema, dict) else None
+    if not isinstance(ref, str) or not ref.startswith(("#/$defs/", "#/definitions/")):
+        return schema, seen
+    if ref in seen:
+        return None, seen
+    return defs.get(ref.split("/")[-1], {}), seen | {ref}
+
+
+def walk(schema, path, out, defs, seen=frozenset()):
     """Flatten a JSON Schema into {path: description} with type, enum, required."""
+    schema, seen = resolve(schema, defs, seen)
     if not isinstance(schema, dict):
         return
-    if "$ref" in schema and schema["$ref"].startswith("#/$defs/"):
-        schema = defs.get(schema["$ref"].split("/")[-1], {})
     for key in ("anyOf", "oneOf", "allOf"):
-        for sub in schema.get(key, []):
-            if sub.get("type") != "null":
-                walk(sub, path, out, defs)
-    req = set(schema.get("required", []))
+        for sub in schema.get(key) or []:
+            if isinstance(sub, dict) and sub.get("type") != "null":
+                walk(sub, path, out, defs, seen)
+    req = set(schema.get("required") or [])
     for name, sub in (schema.get("properties") or {}).items():
         p = f"{path}.{name}" if path else name
-        sub_r = defs.get(sub["$ref"].split("/")[-1], sub) if "$ref" in sub else sub
+        sub_r, sub_seen = resolve(sub, defs, seen)
+        if not isinstance(sub_r, dict):  # recursive type: record the field, stop there
+            out[p] = {"type": "object", "required": name in req}
+            continue
         out[p] = {"type": type_of(sub_r), "required": name in req}
         if "enum" in sub_r:
             out[p]["enum"] = sub_r["enum"]
-        walk(sub_r, p, out, defs)
+        walk(sub_r, p, out, defs, sub_seen)
     if isinstance(schema.get("items"), dict):
-        walk(schema["items"], path + "[]", out, defs)
+        walk(schema["items"], path + "[]", out, defs, seen)
 
 
 def normalize(server, tools):
@@ -145,7 +175,7 @@ def normalize(server, tools):
     for t in tools:
         s = t.get("inputSchema") or {}
         fields = {}
-        walk(s, "", fields, s.get("$defs", {}))
+        walk(s, "", fields, {**(s.get("definitions") or {}), **(s.get("$defs") or {})})
         snap["tools"][t["name"]] = {"fields": fields,
                                     "closed": s.get("additionalProperties") is False}
     return snap
@@ -156,6 +186,7 @@ def diff(old, new):
     ot, nt = old["tools"], new["tools"]
     for name in sorted(set(ot) - set(nt)):
         changes.append(f"- tool removed: {name}")
+        removed_fields.add(name)
     for name in sorted(set(nt) - set(ot)):
         changes.append(f"+ tool added: {name}")
     for name in sorted(set(ot) & set(nt)):
@@ -171,7 +202,9 @@ def diff(old, new):
                 changes.append(f"~ {name}.{f}: type {a.get('type')} -> {b.get('type')}")
             if a.get("enum") != b.get("enum"):
                 changes.append(f"~ {name}.{f}: values {a.get('enum')} -> {b.get('enum')}")
-                removed_fields.update(str(v) for v in (a.get("enum") or []) if v not in (b.get("enum") or []))
+                # removed string values only: a removed number (4) or a one-letter value would match everywhere
+                removed_fields.update(v for v in (a.get("enum") or []) if v not in (b.get("enum") or [])
+                                      and isinstance(v, str) and len(v) > 1 and not v.isdigit())
             if a["required"] != b["required"]:
                 changes.append(f"~ {name}.{f}: required {a['required']} -> {b['required']}")
     if old["server"] != new["server"]:
@@ -211,18 +244,25 @@ def main():
     a = ap.parse_args()
     if bool(a.url) == bool(a.cmd):
         ap.error("give either --url or a stdio command after --")
-    client = HttpClient(a.url, dict(h.split(":", 1) for h in a.header)) if a.url else StdioClient(a.cmd)
+    headers = {}
+    for h in a.header:
+        k, sep, v = h.partition(":")
+        if not sep or not k.strip():
+            ap.error(f'--header needs "Name: value", got {h!r}')
+        headers[k.strip()] = v.strip()
+    client = None
     try:
+        client = HttpClient(a.url, headers) if a.url else StdioClient(a.cmd)
         server, tools = fetch_tools(client)
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     finally:
-        client.close()
+        if client:
+            client.close()
     new = normalize(server, tools)
     if not os.path.exists(a.snapshot):
-        with open(a.snapshot, "w") as fh:
-            json.dump(new, fh, indent=2, sort_keys=True)
+        save(a.snapshot, new)
         print(f"first snapshot: {len(new['tools'])} tools saved to {a.snapshot}")
         return 0
     with open(a.snapshot) as fh:
@@ -237,10 +277,20 @@ def main():
         print(f"\nmemory still mentions removed names {sorted(removed)}: {len(hits)} line(s)")
         print("\n".join(hits))
     if not a.no_save:
-        with open(a.snapshot, "w") as fh:
-            json.dump(new, fh, indent=2, sort_keys=True)
+        save(a.snapshot, new)
     return 1
 
 
+def save(path, snap):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump(snap, fh, indent=2, sort_keys=True)
+        fh.write("\n")
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, KeyError) as e:  # unreadable snapshot, unwritable folder: not a "change"
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(2)
