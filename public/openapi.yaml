@@ -1510,10 +1510,11 @@ paths:
                   type: number
       responses:
         '200':
-          description: 'Stored memory (path and docid). With "deduplicated" nothing
-            was written: the answer names the existing document when the caller may
-            read it, and nothing of it (`path` null, no `id`, no `docid`) when it
-            may not or that cannot be told (FB-0478).
+          description: 'Stored memory (path and docid). With "deduplicated" no new
+            document was written (the write folded into a document of the same collection
+            and type with the same normalized content, written in the last 30 minutes):
+            the answer names it when the caller may read it, and nothing of it (`path`
+            null, no `id`, no `docid`) when it may not or that cannot be told (FB-0478).
 
             '
           content:
@@ -1547,11 +1548,11 @@ paths:
                       '
                   collection:
                     type: string
-                    description: 'Collection of the stored document. With "deduplicated",
-                      the existing document''s, which may differ from the one the
-                      write targeted; the targeted one (the requested collection,
-                      or the caller agent''s default) when the caller cannot read
-                      the existing document (FB-0478).
+                    description: 'The collection the write targeted: the requested
+                      one, or the caller''s default (`agent-<slug>`, `_valorbrain`
+                      when no agent resolves). Always that one, "deduplicated" included:
+                      a write folds only into a document of the same collection, whether
+                      or not the caller may read it (FB-0478).
 
                       '
                   path:
