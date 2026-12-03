@@ -4,7 +4,7 @@ description: Por harness, o que os hooks do @valorbrain/connect enviam, para ond
 ---
 
 Esta página descreve o tráfego **automático** que o `@valorbrain/connect`
-(versão 0.13.0, protocolo de hook v2, contrato v8) instala em cada harness: o
+(versão 0.14.1, protocolo de hook v2, contrato v8) instala em cada harness: o
 que os hooks mandam sem o agente pedir. As chamadas de ferramenta MCP que o
 próprio agente faz (`memory_store`, `memory_retrieve`…) levam o que o modelo
 decidir enviar e não estão cobertas aqui.
@@ -24,8 +24,8 @@ a página diz **não determinado no código**.
 
 | Harness | Eventos com hook | O que sai por evento | Arquivo de config |
 |---|---|---|---|
-| Claude Code | `SessionStart`, `UserPromptSubmit`, `Stop` | início: ids; prompt: até 8.000 caracteres; stop: só contadores. Com opt-in (`--transcript on`, connect ≥ 0.10.1), o stop também envia o **transcript da sessão (até 8 MiB)**, no máximo a cada 10 min | `~/.claude/settings.json` |
-| Codex | `SessionStart`, `UserPromptSubmit`, `Stop` | igual ao Claude Code, mas o **transcript da sessão** (opt-in) exige connect ≥ 0.12.0 | `~/.codex/hooks.json` |
+| Claude Code | `SessionStart`, `UserPromptSubmit`, `Stop` e, do connect 0.14.0 em diante, `SubagentStart` | início: ids; prompt: até 8.000 caracteres; stop: só contadores; início de subagente: ids do pai e do subagente, sem texto. Com opt-in (`--transcript on`, connect ≥ 0.10.1), o stop também envia o **transcript da sessão (até 8 MiB)**, no máximo a cada 10 min | `~/.claude/settings.json` |
+| Codex | `SessionStart`, `UserPromptSubmit`, `Stop` e, do connect 0.14.0 em diante, `SubagentStart` | igual ao Claude Code, mas o **transcript da sessão** (opt-in) exige connect ≥ 0.12.0 | `~/.codex/hooks.json` |
 | Gemini CLI | `SessionStart`, `BeforeAgent`, `AfterAgent` | igual ao Claude Code, mas o **transcript da sessão** (opt-in) exige connect ≥ 0.12.0 | `~/.gemini/settings.json` |
 | Kiro | `SessionStart`, `UserPromptSubmit`, `Stop` (V3) ou `agentSpawn`, `userPromptSubmit`, `stop` (legado) | igual ao Claude Code, mas o **transcript da sessão** (opt-in) exige connect ≥ 0.12.0 | `~/.kiro/hooks/valorbrain.json` (V3) ou `~/.kiro/agents/valorbrain.json` (legado) |
 | Cursor | `sessionStart`, `stop` | início: ids; stop: só contadores. Sem hook de prompt. Com opt-in (`--transcript on`, connect ≥ 0.12.0), o stop também envia o **transcript da sessão (até 8 MiB)**, no máximo a cada 10 min | `~/.cursor/hooks.json` |
@@ -43,13 +43,13 @@ cliente. O instalador grava comandos de hook que rodam um launcher:
 `node "~/.valorbrain/bin/connect/launcher.mjs" hook <evento> --harness=<id>`
 (com o caminho completo do seu home). O launcher lê
 `~/.valorbrain/bin/connect/current.json` e roda o `hook.mjs` do diretório da
-versão indicada ali (hoje, 0.13.0). Essa versão é fixa (nunca `latest`): é a que
+versão indicada ali (hoje, 0.14.1). Essa versão é fixa (nunca `latest`): é a que
 o manifesto assinado do engine indica, e só o self-heal a troca (abaixo), então
 só uma versão revisada entra na sua máquina. Se o launcher não consegue rodá-la
 (diretório ausente, ou gravável por outro usuário), ele escreve uma linha no
 stderr, responde vazio ao harness e sai com código 0. Uma instalação feita com
 `VALORBRAIN_HOOK_CLIENT=npx` fica com um comando `npx`, com a versão fixa nele:
-`npx --no-update-notifier --loglevel=warn -y @valorbrain/connect@0.13.0 hook <evento> --harness=<id>`.
+`npx --no-update-notifier --loglevel=warn -y @valorbrain/connect@0.14.1 hook <evento> --harness=<id>`.
 Nos dois casos, o cliente lê o JSON que o harness entrega no stdin e envia
 **somente** os campos do corpo e os cabeçalhos abaixo.
 
@@ -67,7 +67,8 @@ recusa de verdade), o cliente usa o caminho legado: uma chamada MCP
 `message` (o prompt cortado em 8.000 caracteres, ou `"session start"`) e
 `fast_mode: true`. No stop, um 404 ou 405 não faz segunda chamada: o cliente
 entrega ao harness o texto de checkpoint embutido (v1). Um 403 no stop não dá
-checkpoint nenhum. Qualquer outro erro vai para o stderr, sem fallback.
+checkpoint nenhum. O início de subagente não tem caminho legado: sem `hooks/cue`,
+o subagente começa sem o bloco. Qualquer outro erro vai para o stderr, sem fallback.
 
 ### Corpo por evento
 
@@ -76,12 +77,22 @@ checkpoint nenhum. Qualquer outro erro vai para o stderr, sem fallback.
 | Início de sessão | `harness`, `session_id`, `event: "session_start"` e `source` quando o harness manda esse campo |
 | Prompt | `harness`, `session_id`, `event: "prompt"`, `prompt` (os primeiros **8.000 caracteres**) e `source` quando presente |
 | Stop | `harness`, `session_id`, `event: "stop"` e `state` com cinco números: `turns`, `busy_ms`, `checkpoints`, `session_started_at`, `last_checkpoint_at` |
+| Início de subagente (Claude Code e Codex, connect ≥ 0.14.0) | `harness`, `session_id` (o da sessão **pai**, que o harness entrega ao hook), `event: "subagent_start"` e `agent_id` e `agent_type` quando o harness manda esses campos |
 
 O stop não manda texto da conversa. Quando o servidor responde com um
 checkpoint, o cliente entrega esse texto ao modelo do próprio harness, que
 decide o que gravar pelo MCP. O que o modelo gravar sai por essa chamada MCP,
 não pelo hook. A única exceção é o envio do transcript abaixo, que só existe
 com opt-in.
+
+O início de subagente também não manda texto: nem a tarefa que o pai deu ao
+subagente, nem o prompt. O engine responde com um bloco de no máximo **1.500
+caracteres** (o ledger aberto da sessão pai com a linha de origem, até três
+decisões recentes do assunto e como gravar), e o cliente o entrega ao
+subagente: no Claude Code como `additionalContext` de `SubagentStart`, no
+Codex como texto puro no stdout. Nos outros harnesses o comando
+`hook subagent-start` não faz requisição nem imprime nada. Com um pin anterior
+à 0.14.0, o mesmo comando também não faz nada.
 
 ### Cabeçalhos
 
@@ -91,7 +102,7 @@ token:
 
 | Cabeçalho | Valor |
 |---|---|
-| `X-ValorBrain-Client` | `connect/0.13.0` |
+| `X-ValorBrain-Client` | `connect/0.14.1` |
 | `X-ValorBrain-Harness` | o id do harness (`claude-code`, `codex`…) |
 | `X-ValorBrain-Install` | o `install_id` da entrada deste harness em `~/.valorbrain/connect.json`: 32 caracteres hexadecimais aleatórios, não derivados da máquina |
 | `X-ValorBrain-Client-State` | só quando uma atualização está parada: `blocked-scope=<n>` (atualização retida porque coletaria mais do que você aceitou; veja o self-heal) ou `needs-reinstall` (Codex; veja a seção dele) |
@@ -110,7 +121,7 @@ nenhum deles autentica: tenant e usuário continuam vindo do token. Um valor com
 caractere invisível (de controle, de largura zero, bidi) é descartado, nunca
 enviado.
 
-No início de sessão, no prompt e no stop, `X-Run-Kind: pipeline` sai quando o
+No início de sessão, no prompt, no início de subagente e no stop, `X-Run-Kind: pipeline` sai quando o
 `session_source` do payload é `webhook`, e `X-Run-Kind: routine` quando o
 payload ou o ambiente do hook marca a execução como sem ninguém ou roteirizada:
 payload com `session_attended` 0, entrypoint `sdk…` ou `mcp`, `run_mode`
@@ -232,6 +243,9 @@ hook não faz nenhuma chamada de rede e escreve uma linha no stderr.
   em **10 s** (Gemini: 10.000 ms).
 - **Início de sessão**: uma chamada. Um segundo início na mesma sessão em
   menos de **20 s** não chama a rede.
+- **Início de subagente** (Claude Code e Codex): uma chamada por subagente que
+  começa, sem estado gravado na máquina e sem dedupe. Se a rota `hooks/cue` já
+  respondeu 404 ou 405 nas últimas 6 horas, nenhuma chamada.
 - **Prompt**: uma chamada por prompt. Prompt vazio não chama. Com o envio de
   prompt desligado para o harness (`--prompt off`, abaixo), o hook de prompt
   não chama a rede.
@@ -280,7 +294,7 @@ launcher. O heal envia:
   token e os cabeçalhos do cliente (sem `X-Run-Kind`), cortado em 2,5 s. Envia
   `runtime_key` (`<harness>:<hostname>:<caminho do home>`), `agent_platform`,
   `display_name` (`connect (<harness>)`), `hostname`,
-  `plugin_version: "0.13.0"` e `capabilities` (harness, versão do contrato
+  `plugin_version: "0.14.1"` e `capabilities` (harness, versão do contrato
   instalada, `connector: "connect"`, `self_heal: true`, protocolo de hook).
 
 Se o `data_scope` do manifesto for maior que o que você aceitou na instalação,
@@ -326,11 +340,11 @@ Fonte: `/www/valorbrain-cli/packages/connect/hook.mjs`,
 
 | | |
 |---|---|
-| Eventos | `SessionStart`, `UserPromptSubmit`, `Stop` (timeout de 10 s cada) |
-| O que sai | início: ids; prompt: até 8.000 caracteres; stop: só contadores, e só quando há checkpoint devido. Com o transcript ligado (opt-in), o stop também envia o transcript da sessão (veja "Transcript" acima) |
+| Eventos | `SessionStart`, `UserPromptSubmit`, `Stop` e, do connect 0.14.0 em diante, `SubagentStart` com `matcher` vazio, ou seja, todo tipo de subagente (timeout de 10 s cada) |
+| O que sai | início: ids; prompt: até 8.000 caracteres; stop: só contadores, e só quando há checkpoint devido; início de subagente: ids (veja "Corpo por evento"), e o bloco que o engine devolve entra no subagente como `additionalContext`. Com o transcript ligado (opt-in), o stop também envia o transcript da sessão (veja "Transcript" acima) |
 | Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
 | Credencial | `Bearer` com o token `vbm_…` da entrada `claude-code` em `~/.valorbrain/connect.json` (ordem completa acima) |
-| Ritmo | 1 chamada por início de sessão e por prompt; stop segundo a política |
+| Ritmo | 1 chamada por início de sessão, por prompt e por subagente; stop segundo a política |
 | Desligar | só os hooks: `npx -y @valorbrain/connect --token <vbm_…> --harness claude-code --mcp-only`; tudo (MCP, regras, hooks, credencial): `npx -y @valorbrain/connect --harness claude-code --remove`; ou apague as entradas cujo comando roda `.valorbrain/bin/connect/launcher.mjs` (ou contém `@valorbrain/connect`, numa instalação `npx`) em `~/.claude/settings.json`; só o checkpoint: `npx -y @valorbrain/connect --harness claude-code --checkpoint off` ou `VALORBRAIN_CHECKPOINT=off`; transcript (desligado por padrão): `--transcript on` / `--transcript off` ou `VALORBRAIN_SEND_TRANSCRIPT` |
 
 Sessões do Claude Code dirigidas por SDK (`CLAUDE_CODE_ENTRYPOINT` começando
@@ -339,6 +353,12 @@ transcript ligado, uma sessão com `CLAUDE_CODE_SESSION_ATTENDED=0` também não
 envia o transcript, e com `=1` o envio leva `sessionAttended: "1"` (connect ≥
 0.12.0; veja "Transcript" acima).
 
+O engine só põe o `SubagentStart` no manifesto quando o connect pede com
+`subagent=1`, o que ele faz da 0.14.0 em diante. Uma instalação anterior ganha
+a entrada num self-heal que já rode a 0.14.0 ou posterior (o heal que baixa a
+versão nova ainda roda a anterior), ou quando você roda o instalador de novo.
+Um `settings.json` com hooks nossos editados à mão fica como está.
+
 Fonte: `/opt/valorbrain/src/harness/adapters.ts` (adapter `claude-code`),
 `/www/valorbrain-cli/packages/connect/hook.mjs`
 
@@ -346,8 +366,8 @@ Fonte: `/opt/valorbrain/src/harness/adapters.ts` (adapter `claude-code`),
 
 | | |
 |---|---|
-| Eventos | `SessionStart`, `UserPromptSubmit`, `Stop` (timeout de 10 s cada) |
-| O que sai | igual ao Claude Code. Com o transcript ligado (opt-in, connect ≥ 0.12.0), o stop também envia o rollout da sessão; `codex exec`, `codex mcp-server`, clientes SDK e sub-agentes nunca enviam (veja "Transcript" acima) |
+| Eventos | `SessionStart`, `UserPromptSubmit`, `Stop` e, do connect 0.14.0 em diante, `SubagentStart` com `matcher` vazio (timeout de 10 s cada) |
+| O que sai | igual ao Claude Code; no início de subagente, o bloco do engine entra como texto puro, contexto de desenvolvedor do subagente. Com o transcript ligado (opt-in, connect ≥ 0.12.0), o stop também envia o rollout da sessão; `codex exec`, `codex mcp-server`, clientes SDK e sub-agentes nunca enviam (veja "Transcript" acima) |
 | Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
 | Credencial | entrada `codex` em `~/.valorbrain/connect.json` |
 | Ritmo | igual ao Claude Code |
@@ -364,6 +384,10 @@ fica na versão do comando; da 0.11.0 em diante, esse hook envia
 `X-ValorBrain-Client-State: needs-reinstall` e o `--status` mostra "needs
 reinstall". Uma instalação do Codex anterior à 0.9.0 pode ainda estar rodando
 os hooks da 0.8.1, que não leem o `--checkpoint off` salvo.
+
+Pelo mesmo motivo, o `SubagentStart` só entra numa instalação do Codex feita
+antes da 0.14.0 quando você roda o instalador de novo e confia no hook novo em
+`/hooks`. Até lá, os subagentes do Codex começam sem o bloco.
 
 Fonte: `/opt/valorbrain/src/harness/adapters.ts` (`codexHooksArtifact`),
 `/opt/valorbrain/src/harness/hosted.ts`
@@ -563,8 +587,9 @@ desligado (o padrão), o mesmo vale: nada além dos três corpos do `hooks/cue` 
 dos seus cabeçalhos.
 
 - **Transcript**: os hooks que o instalador liga (`session-start`, `prompt`,
-  `stop`) não leem o arquivo de transcript enquanto a chave não estiver ligada.
-  Além dos três corpos acima com os seus cabeçalhos, do fallback legado e do
+  `stop` e, no Claude Code e no Codex, `subagent-start`) não leem o arquivo de
+  transcript enquanto a chave não estiver ligada.
+  Além dos corpos acima com os seus cabeçalhos, do fallback legado e do
   self-heal, eles não enviam nada. Com `--transcript on`, o Claude Code e o Grok, e do connect
   0.12.0 em diante o Codex, o Gemini CLI, o Kiro, o Cursor e o OpenCode,
   enviam o transcript como descrito em "Transcript" acima. Para achar o
