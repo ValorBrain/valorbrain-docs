@@ -1,6 +1,6 @@
 {
   "name": "@valorbrain/cli",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "config": "~/.valorbrain/config.json",
   "default_rest_base_url": "https://valorbrain-api.valor.digital",
   "default_mcp_url": "https://mcpbrain.valor.digital/mcp",
@@ -85,7 +85,7 @@
   "commands": [
     {
       "name": "init",
-      "usage": "init --agent [--agent-caller <platform>] [--name <n>] [--force] | init --email <address> [--otp <code>]",
+      "usage": "init --agent [--agent-caller <platform>] [--name <n>] [--ref <tag>] [--force] | init --email <address> [--otp <code>] [--ref <tag>]",
       "description": "create an agent account (REST key + MCP token) or claim it with an email",
       "positionals": "none",
       "flags": [
@@ -113,6 +113,11 @@
           "flag": "--otp",
           "type": "string",
           "description": "the OTP from the email (verifies without sending a new one)"
+        },
+        {
+          "flag": "--ref",
+          "type": "string",
+          "description": "where this signup came from (a guide, a post); recorded as the account's origin, never blocks it (env VALORBRAIN_REF)"
         }
       ]
     },

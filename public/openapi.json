@@ -2196,7 +2196,7 @@
         },
         "responses": {
           "200": {
-            "description": "Stored memory (path and docid)",
+            "description": "Stored memory (path and docid). With \"deduplicated\" nothing was written: the answer names the existing document when the caller may read it, and nothing of it (`path` null, no `id`, no `docid`) when it may not or that cannot be told (FB-0478).\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -2215,17 +2215,22 @@
                     },
                     "docid": {
                       "type": "string",
-                      "description": "Short docid (6-char hash prefix), the identifier GET /documents/{id}, /search and forget use. With \"deduplicated\", the existing document's. Before FB-0219 this field carried the numeric row id.\n"
+                      "description": "Short docid (6-char hash prefix), the identifier GET /documents/{id}, /search and forget use. With \"deduplicated\", the existing document's; absent when the caller cannot read it (FB-0478). Before FB-0219 this field carried the numeric row id.\n"
                     },
                     "id": {
                       "type": "integer",
-                      "description": "Row id of the document (what `docid` carried before FB-0219)"
+                      "description": "Row id of the document (what `docid` carried before FB-0219). With \"deduplicated\", the existing document's; absent when the caller cannot read it (FB-0478).\n"
                     },
                     "collection": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Collection of the stored document. With \"deduplicated\", the existing document's, which may differ from the one the write targeted; the targeted one (the requested collection, or the caller agent's default) when the caller cannot read the existing document (FB-0478).\n"
                     },
                     "path": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Path of the stored document. With \"deduplicated\", the existing document's path (no document was written at the generated path); null when the caller cannot read the existing document (FB-0478).\n"
                     },
                     "type": {
                       "type": "string"
