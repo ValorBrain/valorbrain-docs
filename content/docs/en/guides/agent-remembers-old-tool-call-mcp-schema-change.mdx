@@ -23,9 +23,9 @@ The 49% is the case of the opening: the tool definition in front of the agent li
 Four more findings matter for anyone running agents with memory:
 
 - **The failure is reported as success.** With complete documentation, 347 of 348 failed runs told the user the task was done. The services accepted the old call without an error, the same way many real ones do.
-- **Experience stops the checking.** Agents with experience looked something up before their first write in 6% of runs or less, and 135 of 144 earlier tasks had no lookup at all. Runs that wrote the old field and then read back what was stored almost always caught it: 94 of 97.
+- **Experience stops the checking.** Agents with experience looked something up before their first write in 6% of runs or less. The earlier call alone is enough: in 135 of 144 earlier tasks with a renamed field or a changed structure the agent never looked anything up, and the first write on the new version still repeated the old field in 61% of those runs. Runs that wrote the old field and then read back what was stored almost always caught it: 94 of 97.
 - **Memory files carry the old shape.** Experience kept in the conversation cost the most (0.53 in success rate), but notes cost too (0.20 to 0.30): 60–73% of the agents' memory files and 92% of their skill notes recorded the old field or value. The content was right in 95–100% of runs (the right people, the right time). What was wrong was how to call the tool.
-- **Where you put the fix decides whether it works.** "Check the documentation before writing" in the system prompt gave 29% (agents followed it in earlier tasks, 98%, and not in the final one, 4%). The same line in the task message gave 99%. "Check the result after writing" in the system prompt gave 91% at 6.5 calls per task instead of 2.9. A write that returns the stored object gave 79%, against 45% in its own baseline run. A version number and an update notice gave 50%.
+- **Where you put the fix decides whether it works.** "Check the documentation before writing" in the system prompt gave 29% (agents followed it in earlier tasks, 98%, and not in the final one, 4%). The same line in the task message gave 99%. "Check the result after writing" in the system prompt gave 91%, at 6.5 model calls per task against 2.9 with valid experience. A write that returns the stored object gave 79%, against 45% in its own baseline run. A version number and an update notice gave 50%.
 
 The setup is synthetic: small services, one change at a time and a minimal agent loop. The paper says so in its limitations. It also cites a real one: in Todoist's own APIs, the sync API treats priority 4 as the highest and another endpoint treats 1 as the highest, and two community MCP servers for Todoist went opposite ways.
 
@@ -46,6 +46,8 @@ No model was called. Each tool pointed at a local stand-in for its API on `127.0
 | Same, with a second prompt 6 seconds later in the same process, and a new tool added in B | The new tool `calendar_delete_event` appeared; `calendar_create_event` kept its A definition | Not run |
 
 Claude Code's documentation says that in `-p` mode and the Agent SDK it "refreshes only the tool list" on a `list_changed` notification (as opposed to prompts and resources), and that an interactive session fetches the updated list. In our headless runs the refresh added the new tool but did not replace the definition of a tool that kept its name. We did not test an interactive session.
+
+By default Claude Code loads MCP tool definitions on demand (tool search): the model starts with the tool names and pulls a definition in with `ToolSearch` when it needs one. We repeated the Claude Code cases over stdio with tool search on and off (`ENABLE_TOOL_SEARCH=false`) and got the same results: `attendees` reached a server whose schema said `additionalProperties: false`, and after `list_changed` a new search brought in `calendar_delete_event` while `calendar_create_event` kept its A definition.
 
 Then the server side. We wrote the version-B tool with each official SDK the way their examples do and called it with `attendees`:
 
@@ -69,7 +71,7 @@ So with the default code from either SDK, the old field disappears without a tra
 
 **4. Memory files are where the old shape lives longest.** The conversation ends; `CLAUDE.md`, `AGENTS.md`, skill notes and memory servers do not. The paper found the old field in most of them. Notes that say what to do ("invite Paul and Maya; security reviews are 45 minutes") survive a rename. Notes that say how to call a tool ("pass `attendees`") are the ones that rot.
 
-**5. The cheap fixes are next to the request.** An instruction in the task message beat the same instruction in the system prompt by 70 points. A read-back after the write caught 94 of 97 failures. Both cost a few calls.
+**5. The fixes that work sit next to the request.** An instruction in the task message beat the same instruction in the system prompt by 70 points, but only when the documentation had the answer. A read-back after the write caught 94 of 97 failures, and as an instruction it held up with incomplete documentation too, at more than twice the model calls.
 
 ## Notice the change before your agents do
 
@@ -113,7 +115,7 @@ It exits with 1 when something changed, 0 when nothing did, 2 on an error, so it
 
 **Change meanings with new names.** If priority 1 becomes the lowest, a new field or new values (`p0`...`p3`) fail loudly; the same field with the same type and a flipped meaning fails silently in every client and every script.
 
-**If you run agents: put the check in the task.** For scheduled and headless jobs, end the prompt with "read back what you wrote and confirm it matches the request". It is the line that worked best in the paper and it costs a couple of calls.
+**If you run agents: put the check in the task.** For scheduled and headless jobs, end the prompt with "read back what you wrote and confirm it matches the request". In the paper it was the measure that still worked when the documentation lacked the answer (69%, against 25% for "read the documentation first" in the task message), and it cost more than twice the model calls (10.6 per task against 3.1). When the documentation does have the answer, "read the documentation before writing" in the task message reached 99% at 3.7 calls.
 
 **Restart sessions after a server deploy.** Neither client in our runs delivered the changed definition to the model mid-process.
 
@@ -138,7 +140,7 @@ What it does is keep each fact under a key with the date it became true, so a te
 }
 ```
 
-The next session on any machine gets the new value under the same key at session start, through the hook that `connect` installs, and `keyed_facts_as_of` still answers what was true before the change. A note in one repository's `CLAUDE.md` saying `attendees` is still there until someone edits it; the drift script's `--grep` tells you where.
+The next agent that works with the calendar, on any machine, can find the current value under that key with a memory search or in the context that the hook installed by `connect` adds to a prompt about it, and `keyed_facts_as_of` still answers what was true before the change. A note in one repository's `CLAUDE.md` saying `attendees` is still there until someone edits it; the drift script's `--grep` tells you where.
 
 Create a workspace from the terminal (this also works from inside an agent session):
 
@@ -162,7 +164,7 @@ Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source
 
 ## What we ran and what we did not
 
-Fifteen headless runs (six cases in each client, plus three with two prompts in one Claude Code process) and four server variants built with the official SDKs, on one Linux machine, with one lab server and local stand-ins for both APIs. No model call ran: our lab shows what reaches the model and the server, not what a model decides, and the success rates in this guide are the paper's, not ours. We did not test interactive sessions, Cursor, the Codex IDE extension, stdio transport in the clients, or servers on the 2026-07-28 protocol revision over a held-open notification stream. The paper's numbers come from six models it names (none of them Claude or GPT), synthetic services and one change per task.
+Fifteen headless runs (six cases in each client, plus three with two prompts in one Claude Code process), four more Claude Code runs over stdio with tool search on and off, and four server variants built with the official SDKs, on one Linux machine, with one lab server and local stand-ins for both APIs. No model call ran: our lab shows what reaches the model and the server, not what a model decides, and the success rates in this guide are the paper's, not ours. We did not test interactive sessions, Cursor, the Codex IDE extension, stdio transport in Codex, or servers on the 2026-07-28 protocol revision over a held-open notification stream. The paper's numbers come from six models it names (none of them Claude or GPT), synthetic services and one change per task.
 
 ## Checklist
 

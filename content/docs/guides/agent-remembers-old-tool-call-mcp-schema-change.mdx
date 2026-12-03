@@ -23,9 +23,9 @@ Os 49% são o caso da abertura: a definição da ferramenta na frente do agente 
 Mais quatro resultados importam para quem roda agentes com memória:
 
 - **A falha é relatada como sucesso.** Com documentação completa, 347 de 348 execuções que falharam disseram ao usuário que a tarefa estava feita. Os serviços aceitavam a chamada velha sem erro, como muitos serviços reais fazem.
-- **A experiência para a conferência.** Agentes com experiência consultaram algo antes da primeira escrita em 6% das execuções ou menos, e 135 de 144 tarefas anteriores não tiveram consulta nenhuma. As execuções que escreveram o campo velho e depois leram de volta o que ficou gravado quase sempre perceberam: 94 de 97.
+- **A experiência para a conferência.** Agentes com experiência consultaram algo antes da primeira escrita em 6% das execuções ou menos. A chamada anterior basta: em 135 de 144 tarefas anteriores com campo renomeado ou estrutura trocada o agente não consultou nada, e a primeira escrita na versão nova ainda repetiu o campo velho em 61% dessas execuções. As execuções que escreveram o campo velho e depois leram de volta o que ficou gravado quase sempre perceberam: 94 de 97.
 - **Arquivos de memória guardam o formato velho.** A experiência guardada na conversa custou mais (0,53 na taxa de sucesso), mas as notas também custaram (0,20 a 0,30): 60–73% dos arquivos de memória dos agentes e 92% das notas de skill registraram o campo ou valor antigo. O conteúdo estava certo em 95–100% das execuções (as pessoas certas, o horário certo). O que estava errado era como chamar a ferramenta.
-- **Onde você põe a correção decide se ela funciona.** "Consulte a documentação antes de escrever" no prompt de sistema deu 29% (os agentes seguiram nas tarefas anteriores, 98%, e não na final, 4%). A mesma linha na mensagem da tarefa deu 99%. "Confira o resultado depois de escrever" no prompt de sistema deu 91%, com 6,5 chamadas por tarefa em vez de 2,9. Uma escrita que devolve o objeto gravado deu 79%, contra 45% na rodada de base dela. Número de versão mais aviso de atualização deu 50%.
+- **Onde você põe a correção decide se ela funciona.** "Consulte a documentação antes de escrever" no prompt de sistema deu 29% (os agentes seguiram nas tarefas anteriores, 98%, e não na final, 4%). A mesma linha na mensagem da tarefa deu 99%. "Confira o resultado depois de escrever" no prompt de sistema deu 91%, com 6,5 chamadas ao modelo por tarefa contra 2,9 com experiência válida. Uma escrita que devolve o objeto gravado deu 79%, contra 45% na rodada de base dela. Número de versão mais aviso de atualização deu 50%.
 
 O cenário é sintético: serviços pequenos, uma mudança por vez e um loop de agente mínimo. O artigo diz isso nas limitações. Ele também cita um caso real: nas próprias APIs do Todoist, a API de sync trata prioridade 4 como a mais alta e outro endpoint trata 1 como a mais alta, e dois servidores MCP da comunidade para o Todoist foram em direções opostas.
 
@@ -46,6 +46,8 @@ Nenhum modelo foi chamado. Cada ferramenta apontou para um substituto local da s
 | Igual, com um segundo prompt 6 segundos depois no mesmo processo e uma ferramenta nova na B | A ferramenta nova `calendar_delete_event` apareceu; `calendar_create_event` ficou com a definição A | Não rodado |
 
 A documentação do Claude Code diz que no modo `-p` e no Agent SDK ele "refreshes only the tool list" quando chega uma notificação `list_changed` (em vez de prompts e resources), e que uma sessão interativa busca a lista atualizada. Nas nossas execuções headless, a atualização trouxe a ferramenta nova mas não trocou a definição de uma ferramenta que manteve o nome. Não testamos sessão interativa.
+
+Por padrão, o Claude Code carrega as definições de ferramentas MCP sob demanda (tool search): o modelo começa só com os nomes e puxa uma definição com `ToolSearch` quando precisa. Repetimos os casos do Claude Code por stdio com o tool search ligado e desligado (`ENABLE_TOOL_SEARCH=false`) e o resultado foi o mesmo: `attendees` chegou a um servidor cujo schema dizia `additionalProperties: false`, e depois do `list_changed` uma busca nova trouxe a `calendar_delete_event` enquanto a `calendar_create_event` ficou com a definição A.
 
 Depois, o lado do servidor. Escrevemos a ferramenta da versão B com cada SDK oficial do jeito que os exemplos deles fazem e chamamos com `attendees`:
 
@@ -69,7 +71,7 @@ Ou seja: com o código padrão de qualquer um dos SDKs, o campo velho some sem d
 
 **4. Arquivos de memória são onde o formato velho dura mais.** A conversa acaba; `CLAUDE.md`, `AGENTS.md`, notas de skill e servidores de memória não. O artigo achou o campo velho na maioria deles. Notas que dizem o que fazer ("convidar Paul e Maya; security review dura 45 minutos") sobrevivem a uma renomeação. Notas que dizem como chamar uma ferramenta ("passe `attendees`") são as que apodrecem.
 
-**5. As correções baratas ficam junto do pedido.** Uma instrução na mensagem da tarefa ganhou da mesma instrução no prompt de sistema por 70 pontos. Uma leitura de volta depois da escrita pegou 94 de 97 falhas. As duas custam poucas chamadas.
+**5. As correções que funcionam ficam junto do pedido.** Uma instrução na mensagem da tarefa ganhou da mesma instrução no prompt de sistema por 70 pontos, mas só quando a documentação tinha a resposta. Uma leitura de volta depois da escrita pegou 94 de 97 falhas e, como instrução, funcionou também com documentação incompleta, a mais que o dobro de chamadas ao modelo.
 
 ## Perceba a mudança antes dos seus agentes
 
@@ -113,7 +115,7 @@ Ele sai com 1 quando algo mudou, 0 quando nada mudou e 2 em caso de erro, então
 
 **Mude significados com nomes novos.** Se a prioridade 1 vira a mais baixa, um campo novo ou valores novos (`p0`...`p3`) falham alto; o mesmo campo, com o mesmo tipo e o significado invertido, falha calado em qualquer cliente e qualquer script.
 
-**Se você roda agentes: ponha a conferência na tarefa.** Em jobs agendados e headless, termine o prompt com "leia de volta o que você gravou e confirme que bate com o pedido". Foi a linha que mais funcionou no artigo e custa umas duas chamadas.
+**Se você roda agentes: ponha a conferência na tarefa.** Em jobs agendados e headless, termine o prompt com "leia de volta o que você gravou e confirme que bate com o pedido". No artigo, foi a medida que ainda funcionou quando a documentação não tinha a resposta (69%, contra 25% de "leia a documentação antes" na mensagem da tarefa), e custou mais que o dobro de chamadas ao modelo (10,6 por tarefa contra 3,1). Quando a documentação tem a resposta, "leia a documentação antes de escrever" na mensagem da tarefa chegou a 99% com 3,7 chamadas.
 
 **Reinicie as sessões depois do deploy de um servidor.** Nenhum dos dois clientes, nas nossas execuções, entregou a definição alterada ao modelo no meio do processo.
 
@@ -138,7 +140,7 @@ O que ele faz é guardar cada fato numa chave, com a data em que passou a valer,
 }
 ```
 
-A próxima sessão, em qualquer máquina, recebe o valor novo pela mesma chave no início, pelo hook que o `connect` instala, e o `keyed_facts_as_of` ainda responde o que valia antes da mudança. Uma nota no `CLAUDE.md` de um repositório dizendo `attendees` continua lá até alguém editar; o `--grep` do script de drift diz onde.
+O próximo agente que mexer com a agenda, em qualquer máquina, pode achar o valor atual nessa chave numa busca na memória ou no contexto que o hook instalado pelo `connect` junta a um prompt sobre o assunto, e o `keyed_facts_as_of` ainda responde o que valia antes da mudança. Uma nota no `CLAUDE.md` de um repositório dizendo `attendees` continua lá até alguém editar; o `--grep` do script de drift diz onde.
 
 Crie um workspace pelo terminal (funciona também de dentro de uma sessão de agente):
 
@@ -162,7 +164,7 @@ Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_
 
 ## O que rodamos e o que não rodamos
 
-Quinze execuções headless (seis casos em cada cliente, mais três com dois prompts num mesmo processo do Claude Code) e quatro variantes de servidor feitas com os SDKs oficiais, numa máquina Linux, com um servidor de laboratório e substitutos locais para as duas APIs. Nenhuma chamada de modelo rodou: o nosso laboratório mostra o que chega ao modelo e ao servidor, não o que um modelo decide, e as taxas de sucesso deste guia são do artigo, não nossas. Não testamos sessões interativas, Cursor, a extensão de IDE do Codex, transporte stdio nos clientes nem servidores na revisão 2026-07-28 do protocolo com stream de notificação mantido aberto. Os números do artigo vêm de seis modelos que ele nomeia (nenhum deles Claude ou GPT), serviços sintéticos e uma mudança por tarefa.
+Quinze execuções headless (seis casos em cada cliente, mais três com dois prompts num mesmo processo do Claude Code), mais quatro execuções do Claude Code por stdio com o tool search ligado e desligado, e quatro variantes de servidor feitas com os SDKs oficiais, numa máquina Linux, com um servidor de laboratório e substitutos locais para as duas APIs. Nenhuma chamada de modelo rodou: o nosso laboratório mostra o que chega ao modelo e ao servidor, não o que um modelo decide, e as taxas de sucesso deste guia são do artigo, não nossas. Não testamos sessões interativas, Cursor, a extensão de IDE do Codex, transporte stdio no Codex nem servidores na revisão 2026-07-28 do protocolo com stream de notificação mantido aberto. Os números do artigo vêm de seis modelos que ele nomeia (nenhum deles Claude ou GPT), serviços sintéticos e uma mudança por tarefa.
 
 ## Checklist
 
