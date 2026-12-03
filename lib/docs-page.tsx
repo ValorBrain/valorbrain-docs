@@ -3,6 +3,7 @@ import {
   getPageAlternates,
   getPageImageUrl,
   getPageSourcePath,
+  HREFLANG,
   source,
   type Locale,
 } from '@/lib/source';
@@ -20,7 +21,8 @@ import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { getMDXComponents } from '@/components/mdx';
 import { GuideCta, guideCtaSlug } from '@/components/guide-cta';
 import { gitConfig, SITE_URL } from '@/lib/shared';
-import { breadcrumbJsonLd, DOCS_SITE_NAME, JsonLd, type Crumb } from '@/lib/jsonld';
+import { breadcrumbJsonLd, DOCS_SITE_NAME, JsonLd, techArticleJsonLd, type Crumb } from '@/lib/jsonld';
+import { getFileDates, type FileDates } from '@/lib/page-dates';
 
 type Slug = string[] | undefined;
 
@@ -36,12 +38,29 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
   // Public twin (`/docs/x.md`), not the internal route behind the rewrite.
   const markdownUrl = `${page.url}.md`;
   const ctaSlug = guideCtaSlug(page.slugs);
+  const pageLocale = (page.locale ?? DEFAULT_LOCALE) as Locale;
+  const guide = isGuide(page.slugs);
+  const dates = guide ? getFileDates(getPageSourcePath(page)) : undefined;
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
       <JsonLd data={breadcrumbJsonLd(docsBreadcrumb(page, locale))} />
+      {guide && (
+        <JsonLd
+          data={techArticleJsonLd({
+            url: page.url,
+            headline: page.data.title,
+            description: page.data.description,
+            inLanguage: HREFLANG[pageLocale],
+            datePublished: dates?.published,
+            dateModified: dates?.modified,
+            image: getPageImageUrl(page).url,
+          })}
+        />
+      )}
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
+      {dates && <GuideDates dates={dates} locale={pageLocale} />}
       <div className="flex flex-row gap-2 items-center border-b pb-6">
         <MarkdownCopyButton markdownUrl={markdownUrl} />
         <ViewOptionsPopover
@@ -60,6 +79,50 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
       {/* Outside DocsBody (no prose styles), before the prev/next footer. */}
       {ctaSlug && <GuideCta slug={ctaSlug} locale={locale} />}
     </DocsPage>
+  );
+}
+
+/** A page inside guides/ (not the guides index): published as a TechArticle with its dates. */
+export function isGuide(slugs: string[]): boolean {
+  return slugs.length === 2 && slugs[0] === 'guides';
+}
+
+const DATE_LABELS: Record<Locale, { published: string; updated: string; tag: string }> = {
+  pt: { published: 'Publicado em', updated: 'atualizado em', tag: 'pt-BR' },
+  en: { published: 'Published', updated: 'updated', tag: 'en-US' },
+};
+
+/** Calendar day in Brasília (no DST since 2019): what the reader sees and what decides "same day". */
+function brasiliaDay(iso: string, tag: string): string {
+  return new Intl.DateTimeFormat(tag, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'America/Sao_Paulo',
+  }).format(new Date(iso));
+}
+
+/**
+ * Byline under the description, rendered on the server (fumadocs' PageLastUpdate
+ * fills its date in an effect, so crawlers get an empty line): the day it came
+ * out and, when it changed on a later day, the day of the last change. Each
+ * date is a <time> with the same ISO value the TechArticle carries.
+ */
+function GuideDates({ dates, locale }: { dates: FileDates; locale: Locale }) {
+  const labels = DATE_LABELS[locale];
+  const published = brasiliaDay(dates.published, labels.tag);
+  const modified = brasiliaDay(dates.modified, labels.tag);
+  return (
+    <p className="text-sm text-fd-muted-foreground mb-0">
+      {`${labels.published} `}
+      <time dateTime={dates.published}>{published}</time>
+      {modified !== published && (
+        <>
+          {` · ${labels.updated} `}
+          <time dateTime={dates.modified}>{modified}</time>
+        </>
+      )}
+    </p>
   );
 }
 
