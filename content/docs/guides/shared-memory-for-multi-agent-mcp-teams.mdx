@@ -55,7 +55,7 @@ A próxima sessão em qualquer harness, Claude Code, Cursor, Codex ou um script 
 Harnesses com hooks (Claude Code, Codex, Cursor, Kiro, Gemini CLI) podem rodar o passo de prepare sozinhos a cada prompt. O caminho mais rápido é o comando connect, que escreve a entrada do MCP, um bloco de regras e os hooks:
 
 ```bash
-npx -y @valorbrain/cli@latest init --agent --agent-caller claude-code --json
+npx -y @valorbrain/cli@latest init --agent --ref docs-shared-memory-for-multi-agent-mcp-teams --agent-caller claude-code --json
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness claude-code
 ```
 
