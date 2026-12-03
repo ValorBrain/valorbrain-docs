@@ -119,12 +119,12 @@ payload com `session_attended` 0, entrypoint `sdk…` ou `mcp`, `run_mode`
 `CLAUDE_CODE_SESSION_ATTENDED=0` (ou, sem essa variável, um
 `CLAUDE_CODE_ENTRYPOINT` `sdk…` ou `mcp`); um rollout de `codex exec`/SDK; e as
 execuções roteirizadas que a checagem por `ps` abaixo encontra (`gemini -p` ou
-CI, `kiro-cli --no-interactive`, `cursor-agent -p`). Só o veredito sai, nunca
-aquilo de onde ele foi lido. O envio do transcript manda `X-Run-Kind` só a
-partir de `VALORBRAIN_RUN_KIND`. O `grok -p` não está nessa lista: a checagem
-por `ps` não procura o `grok` e nenhum sinal próprio do Grok é lido, então um
-run `grok -p` não manda run kind, a não ser que o payload traga um dos sinais
-acima ou que `VALORBRAIN_RUN_KIND` esteja definido.
+CI, `kiro-cli --no-interactive`, `cursor-agent -p` e, do connect 0.14.0 em
+diante, `grok -p`). Só o veredito sai, nunca aquilo de onde ele foi lido. O
+envio do transcript manda `X-Run-Kind` só a partir de `VALORBRAIN_RUN_KIND`.
+Com connect 0.13.0 ou anterior, a checagem por `ps` não procura o `grok`, então
+um run `grok -p` não manda run kind, a não ser que o payload traga um dos
+sinais acima ou que `VALORBRAIN_RUN_KIND` esteja definido.
 
 ### Transcript (opt-in: Claude Code e Grok com connect ≥ 0.10.1; Codex, Gemini CLI, Kiro, Cursor e OpenCode com connect ≥ 0.12.0)
 
@@ -183,17 +183,19 @@ Execuções que nunca enviam, mesmo com a chave ligada:
 - **Cursor:** `cursor-agent -p` / `--print`. O `stop` do Cursor só dispara
   para a conversa principal; subagentes têm o `subagentStop`, que o connect
   não liga.
-- **Grok CLI:** não coberto. O connect (0.13.x) não reconhece o `grok -p`
-  como run roteirizado, então, com a chave ligada, ele é tratado como sessão.
-  O piso de 3 Stops continua valendo: uma chamada `grok -p` sozinha tem um
-  Stop e não envia, mas um job que retoma a mesma sessão (`-c`, `--resume`)
-  pode chegar a 3 e enviar. Num job de cron ou CI, defina
-  `VALORBRAIN_SEND_TRANSCRIPT=off` no ambiente do job (e
-  `VALORBRAIN_RUN_KIND=routine` para marcar as chamadas dos hooks).
+- **Grok CLI:** do connect 0.14.0 em diante, `grok -p` / `--single`,
+  `--prompt-file` e `--prompt-json`, também quando o job retoma a mesma sessão
+  com `-c` ou `--resume`. O hook acha o processo do Grok Build pelo nome com
+  que ele foi chamado (`grok`, `agent` ou `grok-<os>-<arch>`, os nomes com que
+  o instalador liga o mesmo binário). Com connect 0.13.0 ou anterior, o
+  `grok -p` é tratado como sessão: uma chamada sozinha tem um Stop e não
+  envia, mas um job que retoma a sessão pode chegar a 3 Stops e enviar. Nessas
+  versões, defina `VALORBRAIN_SEND_TRANSCRIPT=off` no ambiente do job de cron
+  ou CI (e `VALORBRAIN_RUN_KIND=routine` para marcar as chamadas dos hooks).
 - **OpenCode:** sessões de subagente (com `parentID`) nunca são lidas.
 
-Gemini CLI, Kiro e Cursor não dizem no payload nem no ambiente que a execução
-é não interativa. O hook roda no máximo um `ps` por execução (Linux e macOS,
+Gemini CLI, Kiro, Cursor e Grok não dizem no payload nem no ambiente que a
+execução é não interativa. O hook roda no máximo um `ps` por execução (Linux e macOS,
 cortado em 2 s), sobe a árvore de processos a partir do pai e lê a linha de
 comando do processo do harness. As linhas de comando nunca saem da máquina; só
 o veredito sai, como `X-Run-Kind: routine` nas chamadas ao `hooks/cue` (veja
@@ -436,7 +438,7 @@ Fonte: `/opt/valorbrain/src/harness/adapters.ts` (`cursorHooksArtifact`),
 | | |
 |---|---|
 | Eventos | `Stop` (timeout de 10 s). O Grok descarta a saída dos eventos passivos, por isso início e prompt não são ligados |
-| O que sai | só contadores, e só quando há checkpoint devido e o turno terminou com `end_turn`. Com o transcript ligado (opt-in), também o transcript da sessão (veja "Transcript" acima). O `grok -p` não é reconhecido como run roteirizado: num job agendado, defina `VALORBRAIN_SEND_TRANSCRIPT=off` |
+| O que sai | só contadores, e só quando há checkpoint devido e o turno terminou com `end_turn`. Com o transcript ligado (opt-in), também o transcript da sessão (veja "Transcript" acima). Do connect 0.14.0 em diante, o checkpoint do Stop de um `grok -p` leva `X-Run-Kind: routine` e nunca envia o transcript; com connect 0.13.0 ou anterior, num job agendado, defina `VALORBRAIN_SEND_TRANSCRIPT=off` |
 | Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
 | Credencial | entrada `grok` em `~/.valorbrain/connect.json` |
 | Ritmo | stop segundo a política |
