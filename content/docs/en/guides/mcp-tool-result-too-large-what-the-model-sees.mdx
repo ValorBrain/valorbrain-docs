@@ -11,6 +11,10 @@ The same search in Claude Code arrives whole. Make it 60,000 characters and Clau
 
 Neither tool is broken. Both have a limit on tool results, and both document it. What the documentation does not make obvious is how small one of them is, where each one cuts, and what the model gets in place of the text. This guide shows what each tool documents, what we measured, a script that sizes your own tool's results, and what to change on the server side so the answer survives.
 
+<a href="/guides/mcp-tool-result-too-large-what-the-model-sees-en.png">
+  <img src="/guides/mcp-tool-result-too-large-what-the-model-sees-en.png" alt="Card: The answer was in the middle. Next to the title, the scene: the deploy agent searches memory for “deploy freeze”; match 17 says deploys are frozen Dec 18 to Jan 5; Codex misses the freeze and deploys; Claude Code gets the whole result. On the left, a dark terminal window from the 2026-12-02 lab, codex-cli 0.156.1 and Claude Code 2.1.329 against a local API, with what reached the model in each tool: 11,000 characters, all of it in both; 12,000 and 40,000 characters, the first and last 5,982 bytes in Codex and all of it in Claude Code; 51,000 characters, the same cut in Codex and a preview with the saved file’s path in Claude Code; 120,000 characters, the same cut in Codex and an error with the path in Claude Code; 45,000 characters in Japanese, 4,022 characters in Codex and all of it in Claude Code. On the right, the search result, 38,000 characters and 40 matches by score, as two bars: in Codex, which keeps both ends and drops the middle, 5,982 bytes arrive from each end and the middle disappears with match 17 in it; in Claude Code, whole up to 50,000 characters, the whole bar arrives, with 17. In place of the middle, the model reads …8 tokens truncated…, and it was 26,000 bytes. The terminal showed nothing. In the bottom band, what to change: return less, 10 × 300 characters = 3 KB passes everywhere; what matters first; a per-tool limit." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## What each tool documents
 
 | | Claude Code | Codex |
