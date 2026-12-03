@@ -24,3 +24,6 @@ yarn-error.log*
 .env*.local
 .vercel
 next-env.d.ts
+# python bytecode (e.g. from running public/guides/*.py)
+__pycache__/
+*.pyc

@@ -1,0 +1,181 @@
+---
+title: "O agente lembra do jeito velho de chamar a ferramenta: o que acontece quando um servidor MCP renomeia um campo"
+description: "Um servidor MCP troca attendees por guests, o agente continua mandando attendees, o servidor diz que o evento foi criado e o agente avisa que está feito. O que um artigo novo mediu em seis modelos, o que vimos no Claude Code, no Codex e nos SDKs oficiais de MCP, um script que percebe a mudança antes dos seus agentes e o que mudar de cada lado."
+---
+
+Você pede a um agente para marcar uma Security Review com Paul e Maya. Na semana passada ele fez a mesma coisa para outra reunião, então já conhece a ferramenta: `calendar_create_event` com `title`, `start` e `attendees`. Ele manda igual. O servidor de agenda responde que o evento foi criado, e o agente te diz: "The event 'Security Review' has been scheduled ... with Paul and Maya as attendees."
+
+O evento não tem participantes. Desde a semana passada, o campo do servidor se chama `guests`. A definição da ferramenta na frente do agente diz `guests`. O agente escreveu `attendees` mesmo assim, o servidor ignorou o campo que não conhece mais e ninguém recebeu convite.
+
+Essa frase é saída real de um modelo, citada num artigo enviado ao arXiv em 16 de novembro de 2026: [Experience Rot: Experienced Agents Fail Where Novices Succeed](https://arxiv.org/abs/2611.20922), de Xu, Yin, Zhang, Zhao e Liu (University of Chicago, eBay, University of Florida). Ele mede o que acontece quando um agente já usou uma ferramenta e ela muda um detalhe. Este guia traz os números deles, o que vimos ao mandar o campo velho pelo Claude Code, pelo Codex e pelos dois SDKs oficiais de MCP, um script que avisa quando um servidor do qual você depende muda, e o que mudar de cada lado.
+
+## O que o artigo mediu
+
+Os autores montaram três serviços pequenos (agenda, lista de tarefas, e-mail) em duas versões que diferem em um detalhe cada: um campo renomeado (`attendees` para `guests`), um campo trocado por outro (`end_time` para `duration_minutes`), um conjunto de valores renomeado (`urgent`...`low` para `p0`...`p3`) ou o significado de um número (prioridade 1 é a mais alta ou a mais baixa; dia da semana 0 é segunda ou domingo). O agente primeiro faz tarefas na versão A, que viram a experiência dele. Depois faz uma tarefa na versão B. Seis modelos, 12.624 episódios.
+
+| | Sem experiência | Experiência ainda válida | Experiência desatualizada |
+| --- | --- | --- | --- |
+| Sucesso, documentação não tem a resposta | 63% | 100% | 23% |
+| Sucesso, documentação completa disponível | 88–100% | 100% | 26–49% |
+
+Os 49% são o caso da abertura: a definição da ferramenta na frente do agente lista o campo novo, e o agente escreve o velho. Experiência desatualizada deixou os agentes piores do que agentes sem experiência nenhuma.
+
+Mais quatro resultados importam para quem roda agentes com memória:
+
+- **A falha é relatada como sucesso.** Com documentação completa, 347 de 348 execuções que falharam disseram ao usuário que a tarefa estava feita. Os serviços aceitavam a chamada velha sem erro, como muitos serviços reais fazem.
+- **A experiência para a conferência.** Agentes com experiência consultaram algo antes da primeira escrita em 6% das execuções ou menos. A chamada anterior basta: em 135 de 144 tarefas anteriores com campo renomeado ou estrutura trocada o agente não consultou nada, e a primeira escrita na versão nova ainda repetiu o campo velho em 61% dessas execuções. As execuções que escreveram o campo velho e depois leram de volta o que ficou gravado quase sempre perceberam: 94 de 97.
+- **Arquivos de memória guardam o formato velho.** A experiência guardada na conversa custou mais (0,53 na taxa de sucesso), mas as notas também custaram (0,20 a 0,30): 60–73% dos arquivos de memória dos agentes e 92% das notas de skill registraram o campo ou valor antigo. O conteúdo estava certo em 95–100% das execuções (as pessoas certas, o horário certo). O que estava errado era como chamar a ferramenta.
+- **Onde você põe a correção decide se ela funciona.** "Consulte a documentação antes de escrever" no prompt de sistema deu 29% (os agentes seguiram nas tarefas anteriores, 98%, e não na final, 4%). A mesma linha na mensagem da tarefa deu 99%. "Confira o resultado depois de escrever" no prompt de sistema deu 91%, com 6,5 chamadas ao modelo por tarefa contra 2,9 com experiência válida. Uma escrita que devolve o objeto gravado deu 79%, contra 45% na rodada de base dela. Número de versão mais aviso de atualização deu 50%.
+
+O cenário é sintético: serviços pequenos, uma mudança por vez e um loop de agente mínimo. O artigo diz isso nas limitações. Ele também cita um caso real: nas próprias APIs do Todoist, a API de sync trata prioridade 4 como a mais alta e outro endpoint trata 1 como a mais alta, e dois servidores MCP da comunidade para o Todoist foram em direções opostas.
+
+## O que vimos no Claude Code, no Codex e nos SDKs
+
+Os agentes do artigo usam um loop mínimo. A gente queria saber o que as ferramentas que nossos leitores usam fazem com o mesmo erro. Em 3 de dezembro de 2026, numa máquina Linux, com Claude Code 2.1.329 e codex-cli 0.156.1, rodamos um servidor MCP de agenda por streamable HTTP com a mudança do artigo: a versão A tem `attendees`, a B tem `guests`. O servidor ignora campos que não conhece e sempre responde `{"accepted": true}`, como os serviços do artigo.
+
+Nenhum modelo foi chamado. Cada ferramenta apontou para um substituto local da sua API em `127.0.0.1`, que responde com uma sequência roteirizada de chamadas de ferramenta e registra cada requisição, então vemos exatamente as definições de ferramenta e os resultados que o modelo receberia. Cada caso é uma execução headless, `claude -p` ou `codex exec`.
+
+| Caso | Claude Code | Codex |
+| --- | --- | --- |
+| Servidor na B, o modelo manda `attendees` | Repassado ao servidor como veio. Evento gravado sem participantes, resultado "accepted" | Igual |
+| Igual, com `additionalProperties: false` no schema da ferramenta | Igual: o cliente não conferiu os argumentos contra o schema | Igual |
+| A escrita devolve o evento gravado | O modelo vê `"participants": []` no resultado | Igual |
+| Um `calendar_get_event` depois da escrita | Mostra `"participants": []` | Igual |
+| Servidor troca de A para B no meio da sessão, sem notificação | O modelo continua recebendo a definição A | Igual |
+| Servidor troca e manda `notifications/tools/list_changed` | O Claude Code buscou o `tools/list` de novo em cerca de 20 ms, mas as requisições seguintes da mesma execução ainda levavam a definição A de `calendar_create_event` | Nenhuma requisição nova de `tools/list`; definição A até o fim da execução |
+| Igual, com um segundo prompt 6 segundos depois no mesmo processo e uma ferramenta nova na B | A ferramenta nova `calendar_delete_event` apareceu; `calendar_create_event` ficou com a definição A | Não rodado |
+
+A documentação do Claude Code diz que no modo `-p` e no Agent SDK ele "refreshes only the tool list" quando chega uma notificação `list_changed` (em vez de prompts e resources), e que uma sessão interativa busca a lista atualizada. Nas nossas execuções headless, a atualização trouxe a ferramenta nova mas não trocou a definição de uma ferramenta que manteve o nome. Não testamos sessão interativa.
+
+Por padrão, o Claude Code carrega as definições de ferramentas MCP sob demanda (tool search): o modelo começa só com os nomes e puxa uma definição com `ToolSearch` quando precisa. Repetimos os casos do Claude Code por stdio com o tool search ligado e desligado (`ENABLE_TOOL_SEARCH=false`) e o resultado foi o mesmo: `attendees` chegou a um servidor cujo schema dizia `additionalProperties: false`, e depois do `list_changed` uma busca nova trouxe a `calendar_delete_event` enquanto a `calendar_create_event` ficou com a definição A.
+
+Depois, o lado do servidor. Escrevemos a ferramenta da versão B com cada SDK oficial do jeito que os exemplos deles fazem e chamamos com `attendees`:
+
+| Servidor | O que o handler recebeu | O que o cliente recebeu |
+| --- | --- | --- |
+| SDK TypeScript 1.32.2, `inputSchema` como shape do zod | `title` e `start`; `attendees` foi descartado | sucesso |
+| SDK TypeScript 1.32.2, `inputSchema: z.strictObject({...})` | nada, o handler não rodou | `isError: true`, "Invalid arguments for tool calendar_create_event: Unrecognized key: \"attendees\"" |
+| SDK Python `mcp` 2.3.0, `MCPServer` com argumentos tipados na função | `guests=None`; `attendees` foi descartado | sucesso |
+| SDK Python `mcp` 2.3.0, `attendees` mantido como parâmetro que levanta `ValueError` | o handler rodou e levantou | `isError: true`, "Error executing tool calendar_create_event", sem o motivo |
+| Igual, levantando `ToolError` de `mcp.server.mcpserver.exceptions` | o handler rodou e levantou | `isError: true`, com a mensagem: "`attendees` was renamed to `guests` in 2.0.0; send the same list as `guests`" |
+
+Ou seja: com o código padrão de qualquer um dos SDKs, o campo velho some sem deixar rastro e a chamada dá sucesso. No TypeScript, uma palavra muda isso. No SDK Python não achamos uma chave que rejeite argumentos desconhecidos numa ferramenta de função simples, mas manter o nome velho como parâmetro que levanta `ToolError` funciona, e a classe da exceção importa: um `ValueError` comum chegou ao cliente como "Error executing tool", sem o motivo.
+
+## Cinco coisas para levar daqui
+
+**1. Nada entre o modelo e o seu servidor confere a chamada.** Nenhum dos dois clientes validou os argumentos contra o schema que tinha acabado de mostrar ao modelo, nem com um schema que diz `additionalProperties: false`. Se o servidor não recusa o campo velho, ninguém recusa.
+
+**2. Sucesso silencioso é o pior resultado.** O modelo acredita no resultado, e o artigo mostra que ele relata a tarefa como feita quase sempre. Um erro com o nome do campo ("Unrecognized key: attendees") é a coisa mais útil que um servidor pode devolver depois de uma mudança.
+
+**3. Mudança de schema no meio da sessão não chega ao modelo nesses dois clientes.** A notificação existe e o Claude Code reage a ela, mas nas nossas execuções a definição alterada nunca chegou ao modelo no mesmo processo. Conte com um reinício: uma sessão de agente que estava aberta durante o deploy de um servidor conversa com a versão velha da ferramenta.
+
+**4. Arquivos de memória são onde o formato velho dura mais.** A conversa acaba; `CLAUDE.md`, `AGENTS.md`, notas de skill e servidores de memória não. O artigo achou o campo velho na maioria deles. Notas que dizem o que fazer ("convidar Paul e Maya; security review dura 45 minutos") sobrevivem a uma renomeação. Notas que dizem como chamar uma ferramenta ("passe `attendees`") são as que apodrecem.
+
+**5. As correções que funcionam ficam junto do pedido.** Uma instrução na mensagem da tarefa ganhou da mesma instrução no prompt de sistema por 70 pontos, mas só quando a documentação tinha a resposta. Uma leitura de volta depois da escrita pegou 94 de 97 falhas e, como instrução, funcionou também com documentação incompleta, a mais que o dobro de chamadas ao modelo.
+
+## Perceba a mudança antes dos seus agentes
+
+Este script tira um retrato do `tools/list` de um servidor (nomes das ferramentas, campos, tipos, campos obrigatórios, valores permitidos), compara com o último que você salvou e mostra o que mudou. Com `--grep`, ele também procura nos seus arquivos de memória os nomes que foram removidos. Só biblioteca padrão, HTTP ou stdio. Leia antes de rodar, porque ele recebe os seus headers: [mcp-tool-drift.py](/guides/mcp-tool-drift.py).
+
+```bash
+curl -fsSLO https://docs.valorbrain.com.br/guides/mcp-tool-drift.py
+
+# a primeira execução salva o retrato
+python3 mcp-tool-drift.py --url https://calendar.example.com/mcp \
+  --header "Authorization: Bearer $CAL_TOKEN" --snapshot snapshots/calendar.json
+
+# servidor stdio
+python3 mcp-tool-drift.py --snapshot snapshots/todo.json -- npx -y some-todo-mcp-server
+
+# nas próximas: compara e procura nomes removidos no que os seus agentes leem
+python3 mcp-tool-drift.py --url https://calendar.example.com/mcp \
+  --header "Authorization: Bearer $CAL_TOKEN" --snapshot snapshots/calendar.json \
+  --grep CLAUDE.md --grep AGENTS.md --grep .claude/skills
+```
+
+No nosso servidor de laboratório, depois que ele passou da versão A para a B:
+
+```text
++ tool added: calendar_delete_event
+- calendar_create_event: field removed: attendees
++ calendar_create_event: field added: guests
+~ server: {'name': 'calendar-lab', 'version': '1.0.0'} -> {'name': 'calendar-lab', 'version': '2.0.0'}
+
+memory still mentions removed names ['attendees']: 1 line(s)
+CLAUDE.md:2: To add people to an event, pass attendees: ["a@x.com"].
+```
+
+Ele sai com 1 quando algo mudou, 0 quando nada mudou e 2 em caso de erro, então cabe num job de CI ou num cron que roda antes dos seus agentes agendados. Faça commit dos retratos junto da configuração dos agentes e a mudança aparece na revisão como diff. Ele só vê o que o schema diz: um número que muda de significado (prioridade 1 virando a mais baixa) com o mesmo campo e o mesmo tipo é invisível para ele, como é para o modelo. Para esses, leia o changelog.
+
+## O que mudar
+
+**Se você escreve servidores MCP: recuse o que não conhece.** No SDK TypeScript, `z.strictObject` no lugar de um shape simples. No SDK Python, mantenha o nome velho como parâmetro que levanta `ToolError` com o nome novo na mensagem (um `ValueError` comum perde a mensagem no caminho até o modelo). Mantenha o nome velho funcionando por um tempo se der, e quando tirar, devolva um erro que diga o campo novo: "`attendees` was renamed to `guests`".
+
+**Devolva o que você gravou.** Uma escrita que ecoa o objeto gravado põe `"participants": []` na frente do modelo. No artigo, só isso levou o sucesso de 45% para 79%.
+
+**Mude significados com nomes novos.** Se a prioridade 1 vira a mais baixa, um campo novo ou valores novos (`p0`...`p3`) falham alto; o mesmo campo, com o mesmo tipo e o significado invertido, falha calado em qualquer cliente e qualquer script.
+
+**Se você roda agentes: ponha a conferência na tarefa.** Em jobs agendados e headless, termine o prompt com "leia de volta o que você gravou e confirme que bate com o pedido". No artigo, foi a medida que ainda funcionou quando a documentação não tinha a resposta (69%, contra 25% de "leia a documentação antes" na mensagem da tarefa), e custou mais que o dobro de chamadas ao modelo (10,6 por tarefa contra 3,1). Quando a documentação tem a resposta, "leia a documentação antes de escrever" na mensagem da tarefa chegou a 99% com 3,7 chamadas.
+
+**Reinicie as sessões depois do deploy de um servidor.** Nenhum dos dois clientes, nas nossas execuções, entregou a definição alterada ao modelo no meio do processo.
+
+**Guarde decisões na memória, não formatos de chamada.** Escreva "a security review precisa de Paul e Maya" e deixe o agente ler a definição da ferramenta para saber como. Quando precisar registrar uma convenção de chamada, registre com data, e rode o script de drift nos arquivos que a guardam.
+
+## Onde o ValorBrain entra
+
+O ValorBrain é um servidor de memória para times de agentes, acessado por MCP a partir do Claude Code, do Codex, do Cursor e de outros clientes. Ele não vigia os seus outros servidores MCP e não sabe quando um servidor de agenda ou de tickets renomeia um campo. Isso é trabalho do script.
+
+O que ele faz é guardar cada fato numa chave, com a data em que passou a valer, para que o que o time sabe sobre uma ferramenta seja substituído em vez de se acumular ao lado da versão velha. Quando o script de drift aponta uma mudança, uma chamada registra:
+
+```json
+{
+  "tool": "upsert_keyed_fact",
+  "arguments": {
+    "fact_key": "tools.calendar.create_event.participants_field",
+    "fact_value": "guests (renomeado de attendees no servidor de agenda 2.0.0; o nome velho é ignorado sem erro)",
+    "as_of": "2026-12-03",
+    "evidence": "mcp-tool-drift.py contra calendar.example.com, 2026-12-03 09:00",
+    "authority": "agent"
+  }
+}
+```
+
+O próximo agente que mexer com a agenda, em qualquer máquina, pode achar o valor atual nessa chave numa busca na memória ou no contexto que o hook instalado pelo `connect` junta a um prompt sobre o assunto, e o `keyed_facts_as_of` ainda responde o que valia antes da mudança. Uma nota no `CLAUDE.md` de um repositório dizendo `attendees` continua lá até alguém editar; o `--grep` do script de drift diz onde.
+
+Crie um workspace pelo terminal (funciona também de dentro de uma sessão de agente):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-agent-remembers-old-tool-call-mcp-schema-change --agent-caller claude-code --json
+```
+
+Ou conecte um workspace que você já tem às suas ferramentas:
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+```
+
+Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_source=docs&utm_medium=guide&utm_campaign=memoria-jeito-velho-da-ferramenta).
+
+## O que o ValorBrain não faz
+
+- **Não confere chamadas a outros servidores.** Um agente ainda pode mandar `attendees` para a sua agenda. Só o servidor de agenda pode recusar.
+- **Não sabe que um schema mudou.** Alguém, ou o script de drift num job, precisa perceber e gravar o fato novo.
+- **Não faz o agente ler de volta.** Quem faz isso é a linha na mensagem da tarefa.
+
+## O que rodamos e o que não rodamos
+
+Quinze execuções headless (seis casos em cada cliente, mais três com dois prompts num mesmo processo do Claude Code), mais quatro execuções do Claude Code por stdio com o tool search ligado e desligado, e quatro variantes de servidor feitas com os SDKs oficiais, numa máquina Linux, com um servidor de laboratório e substitutos locais para as duas APIs. Nenhuma chamada de modelo rodou: o nosso laboratório mostra o que chega ao modelo e ao servidor, não o que um modelo decide, e as taxas de sucesso deste guia são do artigo, não nossas. Não testamos sessões interativas, Cursor, a extensão de IDE do Codex, transporte stdio no Codex nem servidores na revisão 2026-07-28 do protocolo com stream de notificação mantido aberto. Os números do artigo vêm de seis modelos que ele nomeia (nenhum deles Claude ou GPT), serviços sintéticos e uma mudança por tarefa.
+
+## Checklist
+
+- Os servidores que você escreve recusam argumentos desconhecidos com um erro que diz o campo (TypeScript: `z.strictObject`; Python: o nome velho como parâmetro que levanta `ToolError`).
+- Escritas devolvem o objeto gravado.
+- Um significado que muda ganha campo novo ou valores novos, não o mesmo nome.
+- Um teste de drift roda em cada servidor do qual seus agentes dependem, com os retratos no repositório e `--grep` nos seus arquivos de memória e de instrução.
+- Prompts agendados e headless terminam com uma instrução de leitura de volta.
+- As sessões de agente são reiniciadas depois do deploy de um servidor que elas usam.
+- Notas de memória dizem o que o time decidiu, não como chamar uma ferramenta; as que precisam dizer como levam data.
+
+Fontes, lidas em 3 de dezembro de 2026: Xu, Yin, Zhang, Zhao e Liu, [Experience Rot: Experienced Agents Fail Where Novices Succeed](https://arxiv.org/abs/2611.20922) (arXiv 2611.20922, enviado em 16 de novembro de 2026, CC BY 4.0); Claude Code, [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp) (Dynamic tool updates).
+
+Próximos: [Quando o servidor MCP fica lento ou falha no meio](/docs/guides/when-the-mcp-server-is-slow-or-fails-mid-run) para o que execuções headless fazem com erros, [Resultado de ferramenta MCP acima de 12 KB](/docs/guides/mcp-tool-result-too-large-what-the-model-sees) para a outra coisa que o modelo recebe sem você esperar, e [Envenenamento de memória compartilhada](/docs/guides/memory-poisoning-shared-agent-memory) para fatos errados que se espalham de um agente para o resto.
