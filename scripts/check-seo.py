@@ -13,6 +13,13 @@ an absolute URL on the canonical host that is in the sitemap (or the home),
 every page of the sitemap above it by URL in between, the last one equal to
 the page's own canonical.
 
+Every guide (/docs/guides/<slug>, /en/docs/guides/<slug>): one TechArticle
+with headline, inLanguage of the page, url and mainEntityOfPage equal to the
+canonical, datePublished <= dateModified (ISO 8601 with offset), author and
+publisher the Organization (@id, name, url, logo); and a visible <time> with
+datePublished, plus one with dateModified when it falls on a later day in
+Brasília.
+
 Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
 and has the mailto and the WhatsApp link (two contact signals for the audit).
 
@@ -29,6 +36,7 @@ import sys
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from urllib.parse import urlparse, urlunparse
 
@@ -45,6 +53,9 @@ CONTACT_MAILTO = "mailto:valorbrain@valor.digital"
 # The public sales WhatsApp (valorbrain.com.br src/content/sales-channels.ts).
 # With the mailto it makes the two contact signals the GEO audit asks for.
 CONTACT_WHATSAPP = "https://wa.me/5547991582170"
+ORGANIZATION_ID = "https://valorbrain.com.br/#organization"
+GUIDE = re.compile(r"^(/en)?/docs/guides/[^/]+$")
+BRASILIA = timezone(timedelta(hours=-3))  # no DST since 2019
 
 
 class Head(HTMLParser):
@@ -55,6 +66,7 @@ class Head(HTMLParser):
         self.meta: dict[str, str] = {}
         self.jsonld: list[str] = []
         self.footer_hrefs: list[str] = []
+        self.times: list[str] = []
         self._footer_depth = 0
         self._in_ld = False
         self._buf: list[str] = []
@@ -65,6 +77,8 @@ class Head(HTMLParser):
             self.html_lang = a.get("lang", "")
         if tag == "footer":
             self._footer_depth += 1
+        if tag == "time" and a.get("datetime"):
+            self.times.append(a["datetime"])
         if tag == "link" and a.get("rel") == "canonical":
             self.canonicals.append(a.get("href", ""))
         elif tag == "meta" and (a.get("property") or a.get("name")):
@@ -188,6 +202,57 @@ def check_home(problems: list[str]) -> None:
         problems.append("/: WebSite.publisher não aponta para o @id da Organization")
 
 
+def iso(value: object) -> datetime | None:
+    """ISO 8601 with an offset (a date without one can't be placed on a day)."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else None
+
+
+def is_organization(node: object) -> bool:
+    return (
+        isinstance(node, dict)
+        and node.get("@id") == ORGANIZATION_ID
+        and all(node.get(k) for k in ("name", "url", "logo"))
+    )
+
+
+def check_article(head: Head, found: list[dict], where: str, problems: list[str]) -> None:
+    articles = of_type(found, "TechArticle")
+    if len(articles) != 1:
+        problems.append(f"{where}: {len(articles)} TechArticle (esperado 1)")
+        return
+    art = articles[0]
+    canonical = head.canonicals[0] if head.canonicals else ""
+    if not art.get("headline"):
+        problems.append(f"{where}: TechArticle sem headline")
+    if art.get("inLanguage") != expected_lang(where):
+        problems.append(f"{where}: TechArticle inLanguage {art.get('inLanguage')!r} (esperado {expected_lang(where)!r})")
+    if art.get("url") != canonical or (art.get("mainEntityOfPage") or {}).get("@id") != canonical:
+        problems.append(f"{where}: TechArticle url/mainEntityOfPage ≠ canonical {canonical or 'ausente'}")
+    for role in ("author", "publisher"):
+        if not is_organization(art.get(role)):
+            problems.append(f"{where}: TechArticle {role} não é a Organization ({ORGANIZATION_ID}) com name, url e logo")
+    published, modified = iso(art.get("datePublished")), iso(art.get("dateModified"))
+    if not published or not modified:
+        problems.append(
+            f"{where}: TechArticle sem datePublished/dateModified ISO 8601 com fuso "
+            f"({art.get('datePublished')!r}, {art.get('dateModified')!r})"
+        )
+        return
+    if published > modified:
+        problems.append(f"{where}: datePublished {art['datePublished']} depois de dateModified {art['dateModified']}")
+    if art["datePublished"] not in head.times:
+        problems.append(f"{where}: sem <time datetime={art['datePublished']!r}> visível")
+    later_day = modified.astimezone(BRASILIA).date() != published.astimezone(BRASILIA).date()
+    if later_day and art["dateModified"] not in head.times:
+        problems.append(f"{where}: sem <time datetime={art['dateModified']!r}> visível")
+
+
 def check_page(url: str, known: set[str]) -> list[str]:
     problems: list[str] = []
     where = url[len(CANONICAL):] or "/"
@@ -196,7 +261,10 @@ def check_page(url: str, known: set[str]) -> list[str]:
         return [f"{where}: {err}"]
     check_html_lang(head, where, problems)
     check_footer_links(head, where, problems)
-    lists = of_type(nodes(head, where, problems), "BreadcrumbList")
+    found = nodes(head, where, problems)
+    if GUIDE.match(where):
+        check_article(head, found, where, problems)
+    lists = of_type(found, "BreadcrumbList")
     if not lists:
         return problems + [f"{where}: sem BreadcrumbList"]
     items = lists[0].get("itemListElement") or []
@@ -243,7 +311,12 @@ def main() -> int:
         for p in problems:
             print("  -", p)
         return 1
-    print(f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; {len(pages)} páginas com BreadcrumbList, rodapé e <html lang> do idioma")
+    guides = sum(1 for u in pages if GUIDE.match(u[len(CANONICAL):]))
+    print(
+        f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; "
+        f"{len(pages)} páginas com BreadcrumbList, rodapé e <html lang> do idioma; "
+        f"{guides} guias com TechArticle datado e data visível"
+    )
     return 0
 
 
