@@ -11,6 +11,10 @@ A mesma busca no Claude Code chega inteira. Com 60.000 caracteres, o Claude Code
 
 Nenhuma das duas ferramentas está quebrada. Ambas têm um limite para resultado de ferramenta, e ambas documentam esse limite. O que a documentação não deixa claro é o tamanho de um deles, onde cada um corta e o que o modelo recebe no lugar do texto. Este guia mostra o que cada ferramenta documenta, o que medimos, um script que mede os resultados da sua ferramenta e o que mudar no servidor para a resposta chegar.
 
+<a href="/guides/mcp-tool-result-too-large-what-the-model-sees-pt.png">
+  <img src="/guides/mcp-tool-result-too-large-what-the-model-sees-pt.png" alt="Card: A resposta estava no meio. Ao lado do título, a cena: o agente de deploy busca “deploy freeze” na memória; o resultado 17 diz que os deploys estão congelados de 18/12 a 05/01; o Codex não vê o congelamento e faz o deploy; o Claude Code recebe o resultado inteiro. À esquerda, uma janela de terminal escura do laboratório de 02/12/2026, codex-cli 0.156.1 e Claude Code 2.1.329 com uma API local, com o que chegou ao modelo em cada ferramenta: 11.000 caracteres, tudo nas duas; 12.000 e 40.000 caracteres, os primeiros e os últimos 5.982 bytes no Codex e tudo no Claude Code; 51.000 caracteres, o mesmo corte no Codex e uma prévia com o caminho do arquivo no Claude Code; 120.000 caracteres, o mesmo corte no Codex e um erro com o caminho no Claude Code; 45.000 caracteres em japonês, 4.022 caracteres no Codex e tudo no Claude Code. À direita, o resultado da busca, 38.000 caracteres e 40 resultados por pontuação, em duas barras: no Codex, que guarda as pontas e joga fora o meio, chegam 5.982 bytes de cada ponta e o meio some com o resultado 17 dentro; no Claude Code, inteiro até 50.000 caracteres, a barra chega toda, com o 17. No lugar do meio, o modelo lê …8 tokens truncated…, e eram 26.000 bytes. No terminal, nada. Na faixa de baixo, o que mudar: devolva menos, 10 × 300 caracteres = 3 KB passa em qualquer lugar; o que importa primeiro; limite por ferramenta." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que cada ferramenta documenta
 
 | | Claude Code | Codex |
