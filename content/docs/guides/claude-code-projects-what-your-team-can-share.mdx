@@ -62,9 +62,17 @@ Crie um workspace de time pelo terminal, se ainda não tiver (funciona também d
 npx -y @valorbrain/cli@latest init --agent --ref docs-claude-code-projects-what-your-team-can-share --agent-caller claude-code --json
 ```
 
+Esse workspace ainda não tem login de gente, e o conector do claude.ai entra com um. Reivindique com o seu e-mail: digite no prompt o código que chega por e-mail e abra o link que o comando imprime para criar o seu login no app. Você vira admin do workspace.
+
+```bash
+npx -y @valorbrain/cli@latest init --email voce@empresa.com
+```
+
+Convide cada colega pela [página Usuários](https://valorbrain.valor.digital/settings/users) do app, em **Convidar usuário**; quantos lugares você tem depende do plano. No plano Team ou Enterprise do Claude, um Owner também adiciona o conector uma vez em **Organization settings > Connectors**, como o [guia de conectores personalizados](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) da Anthropic descreve, e os membros se conectam a ele.
+
 Depois, cada colega, uma vez:
 
-1. Abre [claude.ai/customize/connectors](https://claude.ai/customize/connectors), adiciona um conector personalizado com a URL `https://mcpbrain.valor.digital/mcp` e entra no mesmo workspace do time. Não tem token para colar.
+1. Abre [claude.ai/customize/connectors](https://claude.ai/customize/connectors), adiciona um conector personalizado com a URL `https://mcpbrain.valor.digital/mcp` (no Team ou Enterprise, conecta o que o Owner adicionou) e entra com o login do ValorBrain que veio no convite. Não tem token para colar.
 2. Põe algumas linhas nas instruções do próprio projeto, para as threads usarem:
 
 ```text
@@ -104,7 +112,7 @@ Se o admin da sua organização compartilha um ambiente na nuvem configurado com
 
 ## O que conferimos e o que não conferimos
 
-Lemos as seis issues e as páginas da Anthropic em 3 de dezembro de 2026 e chamamos o endereço de descoberta OAuth acima. Não rodamos uma thread de Projects com o conector: tudo o que está aqui sobre o que uma thread na nuvem carrega vem da documentação da Anthropic, não de um teste nosso. Usamos esse mesmo conector no claude.ai todo dia, fora de Projects.
+Lemos as seis issues e as páginas da Anthropic em 3 de dezembro de 2026 e chamamos o endereço de descoberta OAuth acima. Não rodamos uma thread de Projects com o conector: tudo o que está aqui sobre o que uma thread na nuvem carrega vem da documentação da Anthropic, não de um teste nosso. Usamos esse mesmo conector no claude.ai, fora de Projects.
 
 ## Checklist
 
@@ -114,6 +122,6 @@ Lemos as seis issues e as páginas da Anthropic em 3 de dezembro de 2026 e chama
 - Você leu a memória do projeto com uma pergunta: a thread de um colega precisaria disso? Cada sim foi para o arquivo commitado ou para a memória do time, e saiu do projeto.
 - Todo colega que precisa da memória do time nas threads na nuvem tem o mesmo conector na própria conta claude.ai, e as instruções do projeto dele dizem quando usar.
 
-Fontes, lidas em 3 de dezembro de 2026: Claude Code, [Let Claude coordinate ongoing work with Projects](https://code.claude.com/docs/en/claude-projects) (limitações, memória do projeto, o que as threads na nuvem carregam, conectores) e [Cloud environments](https://code.claude.com/docs/en/cloud-environments#network-access); Central de Ajuda do Claude, [What are projects?](https://support.claude.com/en/articles/9517075-what-are-projects) (compartilhamento de projetos clássicos); issues [#113565](https://github.com/anthropics/claude-code/issues/113565), [#113573](https://github.com/anthropics/claude-code/issues/113573), [#113589](https://github.com/anthropics/claude-code/issues/113589), [#113622](https://github.com/anthropics/claude-code/issues/113622), [#113628](https://github.com/anthropics/claude-code/issues/113628) e [#113685](https://github.com/anthropics/claude-code/issues/113685).
+Fontes, lidas em 3 de dezembro de 2026: Claude Code, [Let Claude coordinate ongoing work with Projects](https://code.claude.com/docs/en/claude-projects) (limitações, memória do projeto, o que as threads na nuvem carregam, conectores) e [Cloud environments](https://code.claude.com/docs/en/cloud-environments#network-access); Central de Ajuda do Claude, [What are projects?](https://support.claude.com/en/articles/9517075-what-are-projects) (compartilhamento de projetos clássicos) e [Get started with custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) (quem adiciona conector personalizado no Team e no Enterprise); issues [#113565](https://github.com/anthropics/claude-code/issues/113565), [#113573](https://github.com/anthropics/claude-code/issues/113573), [#113589](https://github.com/anthropics/claude-code/issues/113589), [#113622](https://github.com/anthropics/claude-code/issues/113622), [#113628](https://github.com/anthropics/claude-code/issues/113628) e [#113685](https://github.com/anthropics/claude-code/issues/113685).
 
 Próximos: [O Claude lembrou num notebook só](/docs/guides/claude-code-auto-memory-what-the-team-does-not-get) para a auto memory local, [A decisão num repositório, o agente em outro](/docs/guides/decisions-across-repositories-what-agents-read) para decisões que cruzam repositórios, e [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para o que um job de CI tem no começo.
