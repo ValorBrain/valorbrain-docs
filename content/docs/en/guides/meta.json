@@ -30,6 +30,7 @@
     "claude-code-auto-memory-what-the-team-does-not-get",
     "agents-md-size-limit-what-codex-cuts",
     "mcp-tool-result-too-large-what-the-model-sees",
-    "claude-code-projects-what-your-team-can-share"
+    "claude-code-projects-what-your-team-can-share",
+    "agent-remembers-old-tool-call-mcp-schema-change"
   ]
 }
