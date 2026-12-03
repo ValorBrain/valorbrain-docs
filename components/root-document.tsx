@@ -1,7 +1,8 @@
 import { RootProvider } from 'fumadocs-ui/provider/next';
-import './global.css';
+import '@/app/global.css';
 import { Hanken_Grotesk, JetBrains_Mono } from 'next/font/google';
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import { Attribution } from '@/components/attribution';
 import { SITE_URL } from '@/lib/shared';
 
@@ -17,7 +18,7 @@ const jetbrainsMono = JetBrains_Mono({
   variable: '--font-jetbrains',
 });
 
-export const metadata: Metadata = {
+export const rootMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: 'ValorBrain Docs',
@@ -39,10 +40,19 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Layout({ children }: LayoutProps<'/'>) {
+/** `lang` of the <html> of each root layout: pt under /, /docs; en under /en. */
+export type DocumentLang = 'pt-BR' | 'en';
+
+/**
+ * The <html> and <body> every root layout renders. There is one root layout
+ * per language (app/(pt)/layout.tsx and app/en/layout.tsx) because the root
+ * layout is the only place that writes <html lang>, and it does not get the
+ * path: a single root layout would announce the English pages as Portuguese.
+ */
+export function RootDocument({ lang, children }: { lang: DocumentLang; children: ReactNode }) {
   return (
     <html
-      lang="pt-BR"
+      lang={lang}
       className={`${hanken.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >

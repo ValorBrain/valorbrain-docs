@@ -16,6 +16,9 @@ the page's own canonical.
 Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
 and has the mailto and the WhatsApp link (two contact signals for the audit).
 
+<html lang> of the language of the page: pt-BR on the home and /docs, en on
+/en/docs (screen readers and crawlers read the document's language from it).
+
 Exit 1 on any failure, listing each one.
 """
 from __future__ import annotations
@@ -48,6 +51,7 @@ class Head(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.canonicals: list[str] = []
+        self.html_lang: str | None = None
         self.meta: dict[str, str] = {}
         self.jsonld: list[str] = []
         self.footer_hrefs: list[str] = []
@@ -57,6 +61,8 @@ class Head(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = {k: v or "" for k, v in attrs}
+        if tag == "html" and self.html_lang is None:
+            self.html_lang = a.get("lang", "")
         if tag == "footer":
             self._footer_depth += 1
         if tag == "link" and a.get("rel") == "canonical":
@@ -115,6 +121,16 @@ def normalized_href(href: str) -> str:
     return urlunparse((parsed.scheme.lower(), parsed.netloc.lower(), path, "", "", ""))
 
 
+def expected_lang(path: str) -> str:
+    return "en" if path == "/en" or path.startswith("/en/") else "pt-BR"
+
+
+def check_html_lang(head: Head, where: str, problems: list[str]) -> None:
+    want = expected_lang(where)
+    if head.html_lang != want:
+        problems.append(f"{where}: <html lang={head.html_lang!r}> (esperado {want!r})")
+
+
 def check_footer_links(head: Head, where: str, problems: list[str]) -> None:
     hrefs = {normalized_href(href) for href in head.footer_hrefs}
     for label, target in TRUST_LINKS.items():
@@ -159,6 +175,7 @@ def check_home(problems: list[str]) -> None:
         status, ctype, _ = fetch(to_base(image))
         if status != 200 or not ctype.startswith("image/"):
             problems.append(f"/: og:image {image} responde {status} {ctype}")
+    check_html_lang(head, "/", problems)
     check_footer_links(head, "/", problems)
     found = nodes(head, "/", problems)
     orgs = [n for n in of_type(found, "Organization") if all(n.get(k) for k in ("name", "url", "logo"))]
@@ -177,6 +194,7 @@ def check_page(url: str, known: set[str]) -> list[str]:
     head, err = parse(url)
     if head is None:
         return [f"{where}: {err}"]
+    check_html_lang(head, where, problems)
     check_footer_links(head, where, problems)
     lists = of_type(nodes(head, where, problems), "BreadcrumbList")
     if not lists:
@@ -225,7 +243,7 @@ def main() -> int:
         for p in problems:
             print("  -", p)
         return 1
-    print(f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; {len(pages)} páginas com BreadcrumbList e rodapé")
+    print(f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; {len(pages)} páginas com BreadcrumbList, rodapé e <html lang> do idioma")
     return 0
 
 

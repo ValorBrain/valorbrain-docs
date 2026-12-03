@@ -168,6 +168,12 @@ and the project adheres to
   `max-age=31536000` (no includeSubDomains, no preload), `nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin`.
 - "Edit on GitHub" pointed at `content/docs/$/…` for regular pages.
+- English pages (`/en/docs/…`) were served as `<html lang="pt-BR">`, so screen
+  readers and crawlers read them as Portuguese. One root layout per language
+  now (`app/(pt)/layout.tsx`, `app/en/layout.tsx`) writes `lang="en"` there;
+  a URL no route matches gets `app/global-not-found.tsx` (pt-BR).
+  `scripts/check-seo.py` fails when a sitemap page's `<html lang>` is not its
+  language.
 
 ### Security
 
