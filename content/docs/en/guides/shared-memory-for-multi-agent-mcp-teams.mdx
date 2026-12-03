@@ -55,7 +55,7 @@ The next session on any harness, Claude Code, Cursor, Codex or a plain script, g
 Harnesses with hooks (Claude Code, Codex, Cursor, Kiro, Gemini CLI) can run the prepare step automatically on each prompt. The fastest route is the connect command, which writes the MCP entry, a rules block and the hooks:
 
 ```bash
-npx -y @valorbrain/cli@latest init --agent --agent-caller claude-code --json
+npx -y @valorbrain/cli@latest init --agent --ref docs-shared-memory-for-multi-agent-mcp-teams --agent-caller claude-code --json
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness claude-code
 ```
 
