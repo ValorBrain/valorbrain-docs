@@ -7,7 +7,7 @@
 
 /* Brand V. v2.0.0 tipografia: Hanken Grotesk é a única sans (wordmark/display
    800, rótulos 600, corpo 400/500); JetBrains Mono para código. Vars carregadas
-   por next/font em app/layout.tsx (--font-hanken / --font-jetbrains). */
+   por next/font em components/root-document.tsx (--font-hanken / --font-jetbrains). */
 @theme inline {
   --font-sans: var(--font-hanken), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), 'JetBrains Mono', ui-monospace, monospace;
