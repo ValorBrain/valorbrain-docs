@@ -5,7 +5,7 @@ import { appName } from '@/lib/shared';
 export const dynamic = 'force-static';
 export const revalidate = false;
 
-/** og:image of the docs home (HOME_OG_IMAGE in app/(home)/page.tsx). */
+/** og:image of the docs home (HOME_OG_IMAGE in app/(pt)/(home)/page.tsx). */
 export function GET() {
   return new ImageResponse(
     <DocsOGImage

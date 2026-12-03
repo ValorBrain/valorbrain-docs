@@ -5,7 +5,7 @@ import { SITE_URL } from '@/lib/shared';
 
 export const dynamic = 'force-static';
 
-const HOME_SOURCE = 'app/(home)/page.tsx';
+const HOME_SOURCE = 'app/(pt)/(home)/page.tsx';
 const GIT_PATHS = ['--', 'content/docs', HOME_SOURCE];
 const GIT_OPTIONS: ExecFileSyncOptionsWithStringEncoding = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
 

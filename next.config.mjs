@@ -42,6 +42,12 @@ const config = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  // One root layout per language (app/(pt)/layout.tsx, app/en/layout.tsx), so
+  // <html lang> matches the page; a URL no route matches gets its own document
+  // from app/global-not-found.tsx.
+  experimental: {
+    globalNotFound: true,
+  },
   async redirects() {
     // Origin-side edge: a plain-http request through the tunnel goes to https.
     return [
