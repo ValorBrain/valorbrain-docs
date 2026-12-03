@@ -1,0 +1,119 @@
+---
+title: "There is no share button: what a Claude Code project keeps to itself, and what your team can share instead"
+description: "Six people asked Anthropic the same question in twelve hours: where is the share button for my project? What the documentation says about the new Projects and the classic ones, which part of a project stays with its owner, where each part can live so the team gets it, and where a team memory fits and where it does not."
+---
+
+Between the afternoon of December 2 and the morning of December 3, 2026, six people filed the same question on the Claude Code issue tracker, all through **Report a problem**: [Where is the share button for projects?](https://github.com/anthropics/claude-code/issues/113628), [I cannot see how to share this project with other people in my company](https://github.com/anthropics/claude-code/issues/113685), [created org level project and there's no way to share it and teammates can't find it](https://github.com/anthropics/claude-code/issues/113622), [I am not able to share this project with my teammates. There is no share option](https://github.com/anthropics/claude-code/issues/113573), [How can I share a organizational project with org member?](https://github.com/anthropics/claude-code/issues/113589), and one that reads like the same thing from the other side: a project [created under Projects > Organization](https://github.com/anthropics/claude-code/issues/113565) that showed up in the Organization view first and later only under "Your projects".
+
+When we read them on December 3, none had a comment. The answer is in the documentation, in two sentences, and it is not a missing button.
+
+## The short answer
+
+Claude now has two kinds of project, and only one of them can be shared.
+
+| | Projects (the new version, beta) | Classic projects |
+| --- | --- | --- |
+| What it is | One coordinating conversation that starts parallel threads, mostly cloud sessions, with instructions, memory, repositories and files | Conversations grouped with reference files and instructions, in claude.ai chat and Cowork, no threads |
+| Can it be shared | No. "A project belongs to one user. You can't share a project with another user." ([Claude Code docs, Limitations](https://code.claude.com/docs/en/claude-projects#limitations)) | Yes, on Team and Enterprise: with named members, a list of emails or the whole organization, as **Can view** or **Can edit** ([Help Center](https://support.claude.com/en/articles/9517075-what-are-projects)) |
+| What the Help Center says | "Projects on the new version (beta) can't be shared with other members." | "Multiple members can contribute documents, create chats, and work together within the same project environment" |
+| Upgrading | — | Upgrading a classic project creates a new one with copies of its instructions, files and memory and archives the original. A shared project can't be upgraded |
+
+If your project has a **Project coordinator**, threads and an **Overview** pane, it is the new kind, and nobody else in your organization will see it, whatever tab it was created from. The [Projects page](https://code.claude.com/docs/en/claude-projects#prerequisites) adds a trap: on Team and Enterprise, a **New project** button in chat or Cowork creates classic projects too, so the button alone does not tell you which kind you are about to get. We can't tell from outside whether the tab placement in [#113565](https://github.com/anthropics/claude-code/issues/113565) is a bug; the documented rule is that the new kind has one owner.
+
+## What stays with the owner, and where the team can get it
+
+A new project is not one thing. Each part has a place the team can already reach, and most of those places cost nothing.
+
+| Part of a new project | Who sees it | Where to put it so the team gets it |
+| --- | --- | --- |
+| The project conversation, its threads and the Overview pane | The owner | The pull requests the threads open are on GitHub for everyone. If several people need to hand Claude work and steer it together, the docs point to [Claude Tag](https://claude.com/docs/claude-tag/overview) in a Slack channel, on Team and Enterprise |
+| Project instructions (up to 16,000 characters, sent to every new thread) | The owner | Rules about a repository go in its `CLAUDE.md`: every cloud thread reads it from its clone, and so does every teammate's local session. Keep the project brief for what this one stream of work is for |
+| Project memory (`MEMORY.md` and the files Claude writes when you say "remember this") | The owner. It is separate from the auto memory on your laptop and from `CLAUDE.md`, and a thread that runs on your own computer starts without it | A decision or a state the team needs goes where every person's project, local session and CI job reads it: the committed file by pull request when it is stable, a team memory with a date when it will change |
+| Files and folders you upload | The owner. They are copies: a change on your computer does not reach the project until you upload again | A shared classic project, a shared folder, or the repository |
+| Repositories | Everyone with access on GitHub | Already shared. The project's threads need the Claude GitHub App on each one |
+| MCP servers | Cloud threads do not load a repository's `.mcp.json`. They get MCP tools from the connectors on the owner's claude.ai account | Each teammate connects the same server at [claude.ai/customize/connectors](https://claude.ai/customize/connectors) |
+| Hooks, permission rules and `env` in `.claude/settings.json` | Not applied in cloud threads | Cloud environment settings, or run the thread on your own computer through Remote Control |
+
+The row that hurts is project memory. It is the part the docs tell you to feed ("when you correct a thread, also tell Claude to remember the correction"), so after a few weeks it holds the pitfalls and decisions the team paid for, and it lives in a project only one person can open.
+
+## Pick by what the team needs
+
+- **A shared knowledge base for chat, on Team or Enterprise**: a classic project, shared with the people who need it. It is built in and costs nothing extra. Do not upgrade it while it is shared; the docs say you can't.
+- **Several people giving Claude work and watching it run**: Claude Tag in a Slack channel, not a project.
+- **Rules about a repository**: its `CLAUDE.md`, by pull request. Every cloud thread, local session and teammate reads it, with review and history.
+- **Decisions and states that change, which every person's project, local session and CI job has to read**: a memory outside any one project, reached as a connector. That is the one case where a product like ours fits.
+
+## The same decision, in every teammate's project
+
+ValorBrain is a memory server for teams of agents, reached over MCP at one URL. The new Projects can't be shared, but every teammate's project can read the same team memory, because cloud threads take their MCP tools from the connectors on each person's claude.ai account.
+
+Check that the server speaks the OAuth flow claude.ai custom connectors use. This runs without an account:
+
+```bash
+curl -s https://mcpbrain.valor.digital/.well-known/oauth-authorization-server \
+  | jq '{issuer, registration_endpoint, code_challenge_methods_supported}'
+```
+
+On December 3 it returned the issuer `https://mcpbrain.valor.digital`, dynamic client registration at `/oauth/register`, and `S256` for PKCE.
+
+Create a team workspace from the terminal if you do not have one (this also works from inside an agent session):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-claude-code-projects-what-your-team-can-share --agent-caller claude-code --json
+```
+
+Then each teammate, once:
+
+1. Opens [claude.ai/customize/connectors](https://claude.ai/customize/connectors), adds a custom connector with the URL `https://mcpbrain.valor.digital/mcp`, and signs in to the same team workspace. There is no token to paste.
+2. Adds a few lines to the project instructions of their own project, so threads use it:
+
+```text
+Team decisions and states with a date live in the ValorBrain connector, not in project memory.
+At the start of a thread, call memory_prepare with the task.
+When we decide something the team needs (a date, an owner, a yes/no), write it with upsert_keyed_fact and say where it was decided.
+Rules about a repository go in its CLAUDE.md by pull request.
+```
+
+A decision one person's thread records becomes one keyed fact:
+
+```json
+{
+  "tool": "upsert_keyed_fact",
+  "arguments": {
+    "fact_key": "billing.invoices.pdf_renderer",
+    "fact_value": "move to the new renderer on 2026-12-10; the old one stays for credit notes until January",
+    "as_of": "2026-12-03",
+    "evidence": "decided in the billing thread with Ana, PR #412",
+    "authority": "agent"
+  }
+}
+```
+
+A teammate's project, a local Claude Code session with the same server and the nightly CI job read that value under the same key. When it changes, the new value replaces it and `keyed_facts_as_of` still answers what was true on an earlier date. For local sessions, `npx -y @valorbrain/connect@latest --token <vbm_…> --harness claude-code` adds the server, the instruction lines and the session hooks in one step.
+
+If your organization's admin shares a cloud environment set to **None**, or ever saved at **Limited** with **Allow package managers** cleared, the [cloud environments page](https://code.claude.com/docs/en/cloud-environments#network-access) says sessions can start without a connector whose host is not allowed. An Owner selects **Limited** and adds `mcpbrain.valor.digital` to **Allowed domains**. In your own environments, connector traffic goes through Anthropic's servers and needs no allowlist entry.
+
+## What ValorBrain does not do here
+
+- **It does not make a project shareable.** The conversation, the threads, the Overview pane and the project's own memory stay with their owner.
+- **It does not read or import project memory.** What Claude already saved there stays there until someone moves it.
+- **It does nothing in a cloud thread unless the instructions ask.** Cloud threads do not run the hooks that fetch memory automatically on a laptop, so the four lines in the project instructions are what makes a thread read and write.
+- **It does not replace `CLAUDE.md` or a shared classic project.** Build commands and conventions belong next to the code; a shared chat knowledge base already exists on Team and Enterprise.
+- **It is not free in context.** Its tool definitions ride in every session that has the connector; [What a memory MCP server costs in context](/en/docs/guides/memory-mcp-server-context-cost) measures it.
+- **It does not fix a bug.** If you created a project expecting the classic kind, that is Anthropic's to answer in the issue you filed.
+
+## What we checked and what we did not
+
+We read the six issues and Anthropic's pages on December 3, 2026, and called the OAuth discovery endpoint above. We did not run a Projects thread with the connector: everything here about what a cloud thread loads comes from Anthropic's documentation, not from our own run. We do use this same connector from claude.ai every day, outside Projects.
+
+## Checklist
+
+- You know whether each of your projects is the new kind (coordinator, threads, Overview) or a classic one.
+- Knowledge the team chats over is in a shared classic project, not in someone's new project.
+- Repository rules that live in project instructions were moved to the repository's `CLAUDE.md`.
+- You read your project memory with one question: would a teammate's thread need this? Each yes moved to the committed file or to the team memory, and was deleted from the project.
+- Every teammate who needs the team memory in cloud threads has the same connector on their own claude.ai account, and their project instructions say when to use it.
+
+Sources, read on December 3, 2026: Claude Code, [Let Claude coordinate ongoing work with Projects](https://code.claude.com/docs/en/claude-projects) (limitations, project memory, what cloud threads load, connectors) and [Cloud environments](https://code.claude.com/docs/en/cloud-environments#network-access); Claude Help Center, [What are projects?](https://support.claude.com/en/articles/9517075-what-are-projects) (sharing classic projects); issues [#113565](https://github.com/anthropics/claude-code/issues/113565), [#113573](https://github.com/anthropics/claude-code/issues/113573), [#113589](https://github.com/anthropics/claude-code/issues/113589), [#113622](https://github.com/anthropics/claude-code/issues/113622), [#113628](https://github.com/anthropics/claude-code/issues/113628) and [#113685](https://github.com/anthropics/claude-code/issues/113685).
+
+Next: [Claude remembered it on one laptop](/en/docs/guides/claude-code-auto-memory-what-the-team-does-not-get) for the local auto memory, [A decision in one repo, an agent in another](/en/docs/guides/decisions-across-repositories-what-agents-read) for decisions that cross repositories, and [Headless and scheduled agent runs](/en/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) for what a CI job starts with.

@@ -1,0 +1,119 @@
+---
+title: "Não existe botão de compartilhar: o que um projeto do Claude Code guarda só para o dono, e o que o time pode compartilhar no lugar"
+description: "Seis pessoas fizeram a mesma pergunta à Anthropic em doze horas: cadê o botão de compartilhar do meu projeto? O que a documentação diz sobre os Projects novos e os clássicos, que parte de um projeto fica com o dono, onde cada parte pode morar para o time ter acesso, e onde uma memória de time entra e onde não entra."
+---
+
+Entre a tarde de 2 e a manhã de 3 de dezembro de 2026, seis pessoas abriram a mesma pergunta no rastreador de issues do Claude Code, todas pelo **Report a problem**: [Where is the share button for projects?](https://github.com/anthropics/claude-code/issues/113628), [I cannot see how to share this project with other people in my company](https://github.com/anthropics/claude-code/issues/113685), [created org level project and there's no way to share it and teammates can't find it](https://github.com/anthropics/claude-code/issues/113622), [I am not able to share this project with my teammates. There is no share option](https://github.com/anthropics/claude-code/issues/113573), [How can I share a organizational project with org member?](https://github.com/anthropics/claude-code/issues/113589), e uma que parece a mesma coisa vista do outro lado: um projeto [criado em Projects > Organization](https://github.com/anthropics/claude-code/issues/113565) que apareceu primeiro na visão da organização e depois só em "Your projects".
+
+Quando lemos, em 3 de dezembro, nenhuma tinha comentário. A resposta está na documentação, em duas frases, e não é um botão faltando.
+
+## A resposta curta
+
+O Claude agora tem dois tipos de projeto, e só um deles pode ser compartilhado.
+
+| | Projects (a versão nova, beta) | Projetos clássicos |
+| --- | --- | --- |
+| O que é | Uma conversa coordenadora que abre threads em paralelo, a maioria sessões na nuvem, com instruções, memória, repositórios e arquivos | Conversas agrupadas com arquivos de referência e instruções, no chat do claude.ai e no Cowork, sem threads |
+| Dá para compartilhar | Não. "A project belongs to one user. You can't share a project with another user." ([docs do Claude Code, Limitations](https://code.claude.com/docs/en/claude-projects#limitations)) | Sim, nos planos Team e Enterprise: com membros pelo nome, com uma lista de e-mails ou com a organização inteira, como **Can view** ou **Can edit** ([Central de Ajuda](https://support.claude.com/en/articles/9517075-what-are-projects)) |
+| O que a Central de Ajuda diz | "Projects on the new version (beta) can't be shared with other members." | "Multiple members can contribute documents, create chats, and work together within the same project environment" |
+| Upgrade | — | O upgrade de um projeto clássico cria um projeto novo com cópias das instruções, dos arquivos e da memória e arquiva o original. Projeto compartilhado não pode passar pelo upgrade |
+
+Se o seu projeto tem um **Project coordinator**, threads e o painel **Overview**, ele é do tipo novo, e ninguém mais da organização vai enxergá-lo, não importa a aba em que foi criado. A [página de Projects](https://code.claude.com/docs/en/claude-projects#prerequisites) ainda avisa de uma pegadinha: no Team e no Enterprise, o botão **New project** do chat ou do Cowork também cria projetos clássicos, então o botão sozinho não diz que tipo você vai ganhar. De fora, não dá para saber se o lugar em que o projeto da [#113565](https://github.com/anthropics/claude-code/issues/113565) apareceu é bug; a regra documentada é que o tipo novo tem um dono só.
+
+## O que fica com o dono, e onde o time consegue pegar
+
+Um projeto novo não é uma coisa só. Cada parte tem um lugar que o time já alcança, e a maioria desses lugares não custa nada.
+
+| Parte do projeto novo | Quem vê | Onde colocar para o time ter |
+| --- | --- | --- |
+| A conversa do projeto, as threads e o painel Overview | O dono | Os pull requests que as threads abrem estão no GitHub para todo mundo. Se várias pessoas precisam passar trabalho ao Claude e conduzir juntas, a documentação aponta o [Claude Tag](https://claude.com/docs/claude-tag/overview) num canal do Slack, no Team e no Enterprise |
+| Instruções do projeto (até 16.000 caracteres, enviadas a toda thread nova) | O dono | Regra de um repositório vai no `CLAUDE.md` dele: toda thread na nuvem lê o arquivo do próprio clone, e a sessão local de cada colega também. Deixe nas instruções do projeto o que é desta frente de trabalho |
+| Memória do projeto (o `MEMORY.md` e os arquivos que o Claude escreve quando você diz "lembra disso") | O dono. Ela é separada da auto memory do seu notebook e do `CLAUDE.md`, e uma thread que roda no seu próprio computador começa sem ela | Decisão ou estado de que o time precisa vai para onde o projeto de cada pessoa, a sessão local e o job de CI leem: o arquivo commitado, por pull request, quando é estável; uma memória de time com data, quando vai mudar |
+| Arquivos e pastas enviados | O dono. São cópias: mudança no seu computador só chega ao projeto se você enviar de novo | Um projeto clássico compartilhado, uma pasta compartilhada ou o repositório |
+| Repositórios | Todo mundo com acesso no GitHub | Já são compartilhados. As threads precisam do Claude GitHub App em cada um |
+| Servidores MCP | Threads na nuvem não carregam o `.mcp.json` do repositório. Elas pegam ferramentas MCP dos conectores da conta claude.ai do dono | Cada colega conecta o mesmo servidor em [claude.ai/customize/connectors](https://claude.ai/customize/connectors) |
+| Hooks, regras de permissão e `env` do `.claude/settings.json` | Não valem em thread na nuvem | Configuração do ambiente na nuvem, ou rodar a thread no seu computador pelo Remote Control |
+
+A linha que dói é a da memória do projeto. É a parte que a documentação manda alimentar ("when you correct a thread, also tell Claude to remember the correction"), então depois de algumas semanas ela guarda as armadilhas e decisões que o time pagou para aprender, num projeto que só uma pessoa abre.
+
+## Escolha pelo que o time precisa
+
+- **Uma base de conhecimento compartilhada para o chat, no Team ou no Enterprise**: um projeto clássico, compartilhado com quem precisa. Já vem no plano e não custa nada a mais. Não faça o upgrade enquanto ele estiver compartilhado; a documentação diz que não dá.
+- **Várias pessoas passando trabalho ao Claude e acompanhando a execução**: Claude Tag num canal do Slack, não um projeto.
+- **Regras de um repositório**: o `CLAUDE.md` dele, por pull request. Toda thread na nuvem, sessão local e colega lê, com revisão e histórico.
+- **Decisões e estados que mudam e que o projeto de cada pessoa, a sessão local e o job de CI precisam ler**: uma memória fora de qualquer projeto, alcançada como conector. É o único caso em que um produto como o nosso entra.
+
+## A mesma decisão no projeto de cada colega
+
+O ValorBrain é um servidor de memória para times de agentes, acessado por MCP numa URL só. Os Projects novos não se compartilham, mas o projeto de cada colega consegue ler a mesma memória de time, porque as threads na nuvem pegam ferramentas MCP dos conectores da conta claude.ai de cada pessoa.
+
+Confira se o servidor fala o fluxo OAuth que os conectores personalizados do claude.ai usam. Isto roda sem conta:
+
+```bash
+curl -s https://mcpbrain.valor.digital/.well-known/oauth-authorization-server \
+  | jq '{issuer, registration_endpoint, code_challenge_methods_supported}'
+```
+
+Em 3 de dezembro, a resposta trouxe o emissor `https://mcpbrain.valor.digital`, registro dinâmico de cliente em `/oauth/register` e `S256` para o PKCE.
+
+Crie um workspace de time pelo terminal, se ainda não tiver (funciona também de dentro de uma sessão de agente):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-claude-code-projects-what-your-team-can-share --agent-caller claude-code --json
+```
+
+Depois, cada colega, uma vez:
+
+1. Abre [claude.ai/customize/connectors](https://claude.ai/customize/connectors), adiciona um conector personalizado com a URL `https://mcpbrain.valor.digital/mcp` e entra no mesmo workspace do time. Não tem token para colar.
+2. Põe algumas linhas nas instruções do próprio projeto, para as threads usarem:
+
+```text
+Team decisions and states with a date live in the ValorBrain connector, not in project memory.
+At the start of a thread, call memory_prepare with the task.
+When we decide something the team needs (a date, an owner, a yes/no), write it with upsert_keyed_fact and say where it was decided.
+Rules about a repository go in its CLAUDE.md by pull request.
+```
+
+Uma decisão que a thread de uma pessoa registra vira um fato com chave:
+
+```json
+{
+  "tool": "upsert_keyed_fact",
+  "arguments": {
+    "fact_key": "billing.invoices.pdf_renderer",
+    "fact_value": "move to the new renderer on 2026-12-10; the old one stays for credit notes until January",
+    "as_of": "2026-12-03",
+    "evidence": "decided in the billing thread with Ana, PR #412",
+    "authority": "agent"
+  }
+}
+```
+
+O projeto de um colega, uma sessão local do Claude Code com o mesmo servidor e o job noturno de CI leem esse valor pela mesma chave. Quando ele muda, o valor novo substitui o antigo e o `keyed_facts_as_of` ainda responde o que valia numa data anterior. Para sessões locais, `npx -y @valorbrain/connect@latest --token <vbm_…> --harness claude-code` adiciona o servidor, as linhas de instrução e os hooks de sessão num passo só.
+
+Se o admin da sua organização compartilha um ambiente na nuvem configurado como **None**, ou que já foi salvo em **Limited** com **Allow package managers** desmarcado, a [página de ambientes na nuvem](https://code.claude.com/docs/en/cloud-environments#network-access) diz que as sessões podem começar sem um conector cujo host não esteja liberado. Um Owner escolhe **Limited** e adiciona `mcpbrain.valor.digital` em **Allowed domains**. Nos seus próprios ambientes, o tráfego do conector passa pelos servidores da Anthropic e não precisa de liberação.
+
+## O que o ValorBrain não faz aqui
+
+- **Não torna um projeto compartilhável.** A conversa, as threads, o painel Overview e a memória do próprio projeto continuam com o dono.
+- **Não lê nem importa a memória do projeto.** O que o Claude já salvou lá fica lá até alguém mover.
+- **Não faz nada numa thread na nuvem se as instruções não pedirem.** Thread na nuvem não roda os hooks que buscam memória sozinhos no notebook, então são as quatro linhas nas instruções do projeto que fazem a thread ler e gravar.
+- **Não substitui o `CLAUDE.md` nem um projeto clássico compartilhado.** Comando de build e convenção ficam junto do código; uma base de conhecimento compartilhada para o chat já existe no Team e no Enterprise.
+- **Não sai de graça em contexto.** As definições das ferramentas vão em toda sessão que tem o conector; [Quanto um servidor MCP de memória custa em contexto](/docs/guides/memory-mcp-server-context-cost) mede isso.
+- **Não corrige bug.** Se você criou um projeto esperando o tipo clássico, quem responde é a Anthropic, na issue que você abriu.
+
+## O que conferimos e o que não conferimos
+
+Lemos as seis issues e as páginas da Anthropic em 3 de dezembro de 2026 e chamamos o endereço de descoberta OAuth acima. Não rodamos uma thread de Projects com o conector: tudo o que está aqui sobre o que uma thread na nuvem carrega vem da documentação da Anthropic, não de um teste nosso. Usamos esse mesmo conector no claude.ai todo dia, fora de Projects.
+
+## Checklist
+
+- Você sabe se cada projeto seu é do tipo novo (coordenador, threads, Overview) ou clássico.
+- O conhecimento sobre o qual o time conversa está num projeto clássico compartilhado, não no projeto novo de alguém.
+- Regra de repositório que estava nas instruções do projeto foi para o `CLAUDE.md` do repositório.
+- Você leu a memória do projeto com uma pergunta: a thread de um colega precisaria disso? Cada sim foi para o arquivo commitado ou para a memória do time, e saiu do projeto.
+- Todo colega que precisa da memória do time nas threads na nuvem tem o mesmo conector na própria conta claude.ai, e as instruções do projeto dele dizem quando usar.
+
+Fontes, lidas em 3 de dezembro de 2026: Claude Code, [Let Claude coordinate ongoing work with Projects](https://code.claude.com/docs/en/claude-projects) (limitações, memória do projeto, o que as threads na nuvem carregam, conectores) e [Cloud environments](https://code.claude.com/docs/en/cloud-environments#network-access); Central de Ajuda do Claude, [What are projects?](https://support.claude.com/en/articles/9517075-what-are-projects) (compartilhamento de projetos clássicos); issues [#113565](https://github.com/anthropics/claude-code/issues/113565), [#113573](https://github.com/anthropics/claude-code/issues/113573), [#113589](https://github.com/anthropics/claude-code/issues/113589), [#113622](https://github.com/anthropics/claude-code/issues/113622), [#113628](https://github.com/anthropics/claude-code/issues/113628) e [#113685](https://github.com/anthropics/claude-code/issues/113685).
+
+Próximos: [O Claude lembrou num notebook só](/docs/guides/claude-code-auto-memory-what-the-team-does-not-get) para a auto memory local, [A decisão num repositório, o agente em outro](/docs/guides/decisions-across-repositories-what-agents-read) para decisões que cruzam repositórios, e [Runs headless e agendados](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para o que um job de CI tem no começo.
