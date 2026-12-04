@@ -14,6 +14,13 @@ const SYMBOL_SVG =
 
 const symbolDataUri = `data:image/svg+xml;base64,${Buffer.from(SYMBOL_SVG).toString('base64')}`;
 
+/** Smaller type for longer titles, so most fit in the 3 lines the image allows. */
+function titleSize(title: string): number {
+  if (title.length <= 40) return 80;
+  if (title.length <= 70) return 64;
+  return 52;
+}
+
 export function DocsOGImage({
   title,
   description,
@@ -35,7 +42,7 @@ export function DocsOGImage({
         color: '#FFFFFF',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+      <div style={{ display: 'flex', flexShrink: 0, alignItems: 'center', gap: '20px' }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={symbolDataUri} width={64} height={64} alt="" />
         <p
@@ -49,14 +56,21 @@ export function DocsOGImage({
           {site ?? 'ValorBrain'}
         </p>
       </div>
+      {/* Title and description are clamped (3 + 2 lines) so a long guide
+          title can't push them over each other or over the footer: the
+          space between header and footer holds 3 title lines at 64px and
+          2 description lines at 36px. */}
       <p
         style={{
+          display: 'block',
           margin: 0,
           marginTop: 'auto',
           fontWeight: 800,
-          fontSize: title.length > 60 ? 64 : 80,
+          fontSize: titleSize(title),
           lineHeight: 1.1,
           letterSpacing: '-0.025em',
+          lineClamp: 3,
+          flexShrink: 0,
         }}
       >
         {title}
@@ -64,11 +78,14 @@ export function DocsOGImage({
       {description ? (
         <p
           style={{
+            display: 'block',
             margin: 0,
             marginTop: '20px',
-            fontSize: 40,
+            fontSize: 36,
             lineHeight: 1.3,
             color: '#D8DCD7', /* --vb-neutral-300 */
+            lineClamp: 2,
+            flexShrink: 0,
           }}
         >
           {description}
@@ -77,6 +94,7 @@ export function DocsOGImage({
       <div
         style={{
           display: 'flex',
+          flexShrink: 0,
           marginTop: '32px',
           paddingBottom: '10px',
           borderBottom: '6px solid #3F9E5E', /* --vb-green: acento da marca */
