@@ -6,9 +6,11 @@ REST="${REST_URL:-https://valorbrain-api.valor.digital}"
 
 echo "== $DOCS/llms.txt =="
 llms="$(curl -fsS --max-time 20 "$DOCS/llms.txt")"
-echo "$llms" | grep -q 'init --agent' || { echo "llms.txt missing init --agent"; exit 1; }
-echo "$llms" | grep -q 'help --json' || { echo "llms.txt missing help --json"; exit 1; }
-echo "$llms" | grep -q 'memory_store' || { echo "llms.txt missing memory_store"; exit 1; }
+# Here-strings, not `echo | grep -q`: grep -q exits on the first match, and under
+# pipefail the echo still writing a 36 KB body dies of SIGPIPE and fails the check.
+for needle in 'init --agent' 'help --json' 'memory_store'; do
+  grep -qF -- "$needle" <<<"$llms" || { echo "llms.txt missing $needle"; exit 1; }
+done
 echo "llms.txt ok ($(wc -c <<<"$llms") bytes)"
 
 # The docs copy of the engine's public spec: client routes, servers rewritten.
