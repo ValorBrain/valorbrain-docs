@@ -87,12 +87,15 @@ const config = {
         source: '/en/docs/:path*',
         headers: [{ key: 'Vary', value: 'Accept' }],
       },
-      {
-        source: '/llms.txt',
+      ...['/llms.txt', '/llms-full.txt', '/en/llms.txt', '/en/llms-full.txt'].map((source) => ({
+        source,
         headers: [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }],
-      },
+      })),
+      // Scripts the guides link to (public/guides/*.py). Served as
+      // application/octet-stream, which nosniff turns into a download; the
+      // reader is meant to read the script before running it.
       {
-        source: '/llms-full.txt',
+        source: '/guides/:file*.py',
         headers: [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }],
       },
     ];

@@ -49,5 +49,22 @@ read -r code loc < <(curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$
 [[ "$loc" == */en/docs ]] || bad "/en location: $loc"
 echo "/en: $code → $loc"
 
+# 5. llms files in both languages: 200 text/plain; /llms.txt also lists the English pages
+for p in llms.txt llms-full.txt en/llms.txt en/llms-full.txt; do
+  read -r code ctype < <(curl -s -o /dev/null -w '%{http_code} %{content_type}\n' "${md_args[@]}" "$BASE/$p")
+  [[ "$code" == 200 && "$ctype" == "text/plain; charset=utf-8" ]] || bad "/$p: $code $ctype"
+  echo "/$p: $code $ctype"
+done
+en_guides="$(curl -s "${md_args[@]}" "$BASE/llms.txt" | grep -c '](/en/docs/guides/' || true)"
+[[ "$en_guides" -gt 0 ]] || bad "/llms.txt lists no /en/docs/guides/ page"
+echo "/llms.txt: $en_guides English guide links"
+
+# 6. guide scripts open as text: octet-stream + nosniff would download them
+for p in guides/agent-secret-sweep.py guides/mcp-tool-drift.py; do
+  read -r code ctype < <(curl -s -o /dev/null -w '%{http_code} %{content_type}\n' "${md_args[@]}" "$BASE/$p")
+  [[ "$code" == 200 && "$ctype" == "text/plain; charset=utf-8" ]] || bad "/$p: $code $ctype"
+  echo "/$p: $code $ctype"
+done
+
 [[ $fail == 0 ]] && echo "check-edge: ok"
 exit $fail

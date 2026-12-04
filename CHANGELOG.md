@@ -9,6 +9,12 @@ and the project adheres to
 
 ### Added
 
+- English llms files: `/en/llms.txt` lists the English pages and
+  `/en/llms-full.txt` dumps them, both `text/plain; charset=utf-8`. `/llms.txt`
+  keeps the Portuguese list under `## Pages` and adds the English one under
+  `## Pages (English)`, without the extra `# Documentação` H1 the fumadocs index
+  opened with. `check-edge.sh` checks the four llms files and that `/llms.txt`
+  lists English guides; `check-links.py` starts from the English files too.
 - Structured data and share tags for AI search and link previews: the home
   declares its canonical, Open Graph and Twitter tags with a 1200x630 image
   (`/og/home.png`) and `Organization` + `WebSite` JSON-LD (the same
@@ -158,6 +164,9 @@ and the project adheres to
 
 ### Fixed
 
+- `public/guides/*.py` (the guide scripts) is served as
+  `text/plain; charset=utf-8`: as `application/octet-stream` with `nosniff` the
+  browser downloaded it instead of showing it. `check-edge.sh` checks it.
 - Quickstart and claim pages: `@valorbrain/cli@0.1.0` and `you@company.com`
   were rewritten by Cloudflare email obfuscation into "[email protected]".
 - `/docs/<page>.md` and `Accept: text/markdown` returned 500 behind the
