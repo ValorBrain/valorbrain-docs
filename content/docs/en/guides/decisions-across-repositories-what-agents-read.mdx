@@ -1,6 +1,6 @@
 ---
-title: "A decision in one repo, an agent in another: what Claude Code, Codex and Grok Build read across repositories"
-description: "The API team writes a rule in its AGENTS.md and an agent in the web repo breaks it the next day. What Claude Code, Codex and Grok Build document about instruction files outside the repo you launched in, what we measured with --add-dir, imports, symlinks and a parent folder, and where a decision that crosses repositories has to live."
+title: "A decision in one repo, an agent in another"
+description: "What Claude Code, Codex and Grok Build read outside your repo, tested with --add-dir, imports, symlinks and a parent folder, and where shared rules go."
 ---
 
 The API team freezes `/v1/orders`. The pull request that does it also adds a line to `api/AGENTS.md`: "`/v1/orders` is frozen since 2026-11-20; new callers use `/v2/orders`." Reviewed, merged, done.

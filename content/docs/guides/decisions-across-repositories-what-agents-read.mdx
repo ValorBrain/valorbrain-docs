@@ -1,6 +1,6 @@
 ---
-title: "A decisão num repositório, o agente em outro: o que Claude Code, Codex e Grok Build leem entre repositórios"
-description: "O time da API escreve uma regra no AGENTS.md dele e, no dia seguinte, um agente no repositório do front quebra a regra. O que Claude Code, Codex e Grok Build documentam sobre arquivos de instrução fora do repositório em que o agente abriu, o que medimos com --add-dir, imports, symlinks e uma pasta acima dos repositórios, e onde precisa morar uma decisão que atravessa repositórios."
+title: "A decisão num repositório, o agente em outro"
+description: "O que Claude Code, Codex e Grok Build leem fora do repositório aberto, medido com --add-dir, imports, symlinks e pasta-pai, e onde guardar a regra entre repos."
 ---
 
 O time da API congela o `/v1/orders`. O pull request que faz isso também acrescenta uma linha no `api/AGENTS.md`: "`/v1/orders` congelado desde 2026-11-20; quem chamar de novo usa `/v2/orders`." Revisado, mergeado, pronto.
