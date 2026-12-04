@@ -32,7 +32,17 @@ from urllib.parse import urldefrag, urljoin, urlsplit
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3012").rstrip("/")
 CANONICAL = "https://docs.valorbrain.com.br"
-SEEDS = ["/docs", "/en/docs", "/llms.txt", "/llms-full.txt", "/openapi.json", "/mcp-schemas.md", "/cli-help.json"]
+SEEDS = [
+    "/docs",
+    "/en/docs",
+    "/llms.txt",
+    "/llms-full.txt",
+    "/en/llms.txt",
+    "/en/llms-full.txt",
+    "/openapi.json",
+    "/mcp-schemas.md",
+    "/cli-help.json",
+]
 EXTERNAL_CHECKED = ("https://valorbrain.com.br/", "https://github.com/ValorBrain/valorbrain-docs/")
 # /cdn-cgi/ is injected by Cloudflare (email obfuscation) and resolved by its JS.
 SKIP_PREFIXES = ("/_next/", "/api/search", "/og/", "/en/og/", "/cdn-cgi/")
