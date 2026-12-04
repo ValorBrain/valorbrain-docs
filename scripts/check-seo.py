@@ -28,6 +28,10 @@ and has the mailto and the WhatsApp link (two contact signals for the audit).
 <html lang> of the language of the page: pt-BR on the home and /docs, en on
 /en/docs (screen readers and crawlers read the document's language from it).
 
+A missing page inside /docs and /en/docs: 404 text/html, the language's
+<html lang> (not Next's bare error document, <html id="__next_error__">), the
+docs footer and an <h1> in that language.
+
 Exit 1 on any failure, listing each one.
 """
 from __future__ import annotations
@@ -58,6 +62,11 @@ CONTACT_WHATSAPP = "https://wa.me/5547991582170"
 ORGANIZATION_ID = "https://valorbrain.com.br/#organization"
 GUIDE = re.compile(r"^(/en)?/docs/guides/[^/]+$")
 BRASILIA = timezone(timedelta(hours=-3))  # no DST since 2019
+# A path no docs page will ever have, per language, and the <h1> its 404 shows.
+NOT_FOUND = {
+    "/docs/check-seo-pagina-inexistente": "Página não encontrada",
+    "/en/docs/check-seo-missing-page": "Page not found",
+}
 
 
 class Head(HTMLParser):
@@ -65,6 +74,9 @@ class Head(HTMLParser):
         super().__init__()
         self.canonicals: list[str] = []
         self.html_lang: str | None = None
+        self.html_id = ""
+        self.h1: list[str] = []
+        self._in_h1 = False
         self.meta: dict[str, str] = {}
         self.jsonld: list[str] = []
         self.footer_hrefs: list[str] = []
@@ -77,6 +89,10 @@ class Head(HTMLParser):
         a = {k: v or "" for k, v in attrs}
         if tag == "html" and self.html_lang is None:
             self.html_lang = a.get("lang", "")
+            self.html_id = a.get("id", "")
+        if tag == "h1":
+            self._in_h1 = True
+            self.h1.append("")
         if tag == "footer":
             self._footer_depth += 1
         if tag == "time" and a.get("datetime"):
@@ -94,8 +110,12 @@ class Head(HTMLParser):
     def handle_data(self, data):
         if self._in_ld:
             self._buf.append(data)
+        if self._in_h1:
+            self.h1[-1] += data
 
     def handle_endtag(self, tag):
+        if tag == "h1":
+            self._in_h1 = False
         if tag == "footer" and self._footer_depth:
             self._footer_depth -= 1
         if tag == "script" and self._in_ld:
@@ -103,13 +123,21 @@ class Head(HTMLParser):
             self._in_ld = False
 
 
-def fetch(url: str) -> tuple[int, str, bytes]:
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # the 3xx itself is the answer under test
+
+
+_no_redirect = urllib.request.build_opener(_NoRedirect)
+
+
+def fetch(url: str, headers: dict[str, str] | None = None, follow: bool = True) -> tuple[int, str, bytes]:
+    req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with (urllib.request.urlopen if follow else _no_redirect.open)(req, timeout=30) as resp:
             return resp.status, resp.headers.get("Content-Type", ""), resp.read()
     except urllib.error.HTTPError as e:
-        return e.code, e.headers.get("Content-Type", ""), b""
+        return e.code, e.headers.get("Content-Type", ""), e.read()
     except Exception as e:  # network error
         return 0, str(e), b""
 
@@ -215,6 +243,35 @@ def check_home(problems: list[str]) -> None:
         problems.append("/: WebSite.publisher não aponta para o @id da Organization")
 
 
+def check_not_found(problems: list[str]) -> None:
+    # Also as the tunnel sends it (X-Forwarded-Proto: https to the plain-http
+    # origin): a proxy rewrite to an absolute URL breaks only there (EPROTO).
+    # No redirects followed: a 308 to the public host would test production.
+    for tunnel in (False, True):
+        for path, title in NOT_FOUND.items():
+            where = f"{path} (X-Forwarded-Proto: https)" if tunnel else path
+            headers = {"X-Forwarded-Proto": "https"} if tunnel else None
+            check_one_not_found(path, where, title, headers, problems)
+
+
+def check_one_not_found(
+    path: str, where: str, title: str, headers: dict[str, str] | None, problems: list[str]
+) -> None:
+    status, ctype, body = fetch(BASE + path, headers, follow=False)
+    if status != 404 or "text/html" not in ctype:
+        problems.append(f"{where}: {status} {ctype} (esperado 404 text/html)")
+        return
+    head = Head()
+    head.feed(body.decode("utf-8", "replace"))
+    if head.html_id == "__next_error__":
+        problems.append(f"{where}: documento de erro do Next (<html id=\"__next_error__\">), fora do layout dos docs")
+    check_html_lang(head, where, problems)
+    check_footer_links(head, where, problems)
+    h1 = [" ".join(t.split()) for t in head.h1]
+    if title not in h1:
+        problems.append(f"{where}: <h1> {h1} (esperado {title!r})")
+
+
 def iso(value: object) -> datetime | None:
     """ISO 8601 with an offset (a date without one can't be placed on a day)."""
     if not isinstance(value, str):
@@ -311,6 +368,7 @@ def check_page(url: str, known: set[str]) -> list[str]:
 def main() -> int:
     problems: list[str] = []
     check_home(problems)
+    check_not_found(problems)
     status, _, body = fetch(BASE + "/sitemap.xml")
     if status != 200:
         problems.append(f"/sitemap.xml: {status}")
@@ -333,7 +391,8 @@ def main() -> int:
     print(
         f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; "
         f"{len(pages)} páginas com BreadcrumbList, rodapé e <html lang> do idioma; "
-        f"{guides} guias com TechArticle datado e data visível"
+        f"{guides} guias com TechArticle datado e data visível; "
+        f"404 de /docs e /en/docs no layout e no idioma"
     )
     return 0
 

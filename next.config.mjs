@@ -33,6 +33,16 @@ function markdownRewrites(prefix) {
   ];
 }
 
+// proxy.ts marks a docs URL with no page (and sets status 404); the language's
+// 404 page renders in-process, inside the docs layout. Same name as
+// DOCS_MISSING_HEADER in lib/shared.ts.
+const DOCS_MISSING = { type: 'header', key: 'x-docs-missing-page' };
+
+const missingPageRewrites = [
+  { source: '/docs/:path*', has: [DOCS_MISSING], destination: '/docs/404' },
+  { source: '/en/docs/:path*', has: [DOCS_MISSING], destination: '/en/docs/404' },
+];
+
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
@@ -65,7 +75,11 @@ const config = {
   },
   async rewrites() {
     return {
-      beforeFiles: [...markdownRewrites(''), ...markdownRewrites('/en')],
+      beforeFiles: [
+        ...missingPageRewrites,
+        ...markdownRewrites(''),
+        ...markdownRewrites('/en'),
+      ],
     };
   },
   async headers() {
