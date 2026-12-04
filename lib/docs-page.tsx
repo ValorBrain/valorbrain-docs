@@ -147,12 +147,21 @@ export function docsBreadcrumb(page: ReturnType<typeof resolveDocsPage>, locale:
 
 export function docsMetadata(slug: Slug, locale: Locale): Metadata {
   const page = resolveDocsPage(slug, locale);
+  const guide = isGuide(page.slugs);
+  const dates = guide ? getFileDates(getPageSourcePath(page)) : undefined;
 
   return {
     title: page.data.title,
     description: page.data.description,
     openGraph: {
       images: getPageImageUrl(page).url,
+      ...(guide
+        ? {
+            type: 'article' as const,
+            ...(dates?.published && { publishedTime: dates.published }),
+            ...(dates?.modified && { modifiedTime: dates.modified }),
+          }
+        : {}),
     },
     alternates: {
       canonical: page.url,
