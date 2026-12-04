@@ -31,6 +31,7 @@
     "agents-md-size-limit-what-codex-cuts",
     "mcp-tool-result-too-large-what-the-model-sees",
     "claude-code-projects-what-your-team-can-share",
-    "agent-remembers-old-tool-call-mcp-schema-change"
+    "agent-remembers-old-tool-call-mcp-schema-change",
+    "secrets-coding-agents-write-into-repo-files"
   ]
 }

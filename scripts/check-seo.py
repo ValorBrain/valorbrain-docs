@@ -16,10 +16,12 @@ the page's own canonical.
 Every guide (/docs/guides/<slug>, /en/docs/guides/<slug>): one TechArticle
 with headline, inLanguage of the page, url and mainEntityOfPage equal to the
 canonical, datePublished <= dateModified (ISO 8601 with offset), author and
-publisher the Organization (@id, name, url, logo); Open Graph marks the guide
-as an article and repeats those dates in article:published_time and
-article:modified_time; and a visible <time> with datePublished, plus one with
-dateModified when it falls on a later day in Brasília.
+publisher the Organization (@id, name, url, logo); an image equal to the
+page's og:image, which answers 200 image/* (the guide's card when it embeds
+one, else the generated image); Open Graph marks the guide as an article and
+repeats those dates in article:published_time and article:modified_time; and a
+visible <time> with datePublished, plus one with dateModified when it falls on
+a later day in Brasília.
 
 Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
 and has the mailto and the WhatsApp link (two contact signals for the audit).
@@ -115,6 +117,17 @@ def fetch(url: str) -> tuple[int, str, bytes]:
 
 def to_base(url: str) -> str:
     return BASE + url[len(CANONICAL):] if url.startswith(CANONICAL) else url
+
+
+_images: dict[str, bool] = {}
+
+
+def image_ok(url: str) -> bool:
+    """200 image/* at the build under test, cached per URL."""
+    if url not in _images:
+        status, ctype, _ = fetch(to_base(url))
+        _images[url] = status == 200 and ctype.startswith("image/")
+    return _images[url]
 
 
 def parse(url: str) -> tuple[Head | None, str]:
@@ -235,6 +248,11 @@ def check_article(head: Head, found: list[dict], where: str, problems: list[str]
         problems.append(f"{where}: TechArticle inLanguage {art.get('inLanguage')!r} (esperado {expected_lang(where)!r})")
     if art.get("url") != canonical or (art.get("mainEntityOfPage") or {}).get("@id") != canonical:
         problems.append(f"{where}: TechArticle url/mainEntityOfPage ≠ canonical {canonical or 'ausente'}")
+    og_image = head.meta.get("og:image", "")
+    if not og_image or art.get("image") != og_image:
+        problems.append(f"{where}: TechArticle image {art.get('image')!r} ≠ og:image {og_image or 'ausente'}")
+    elif not image_ok(og_image):
+        problems.append(f"{where}: og:image {og_image} não responde 200 image/*")
     for role in ("author", "publisher"):
         if not is_organization(art.get(role)):
             problems.append(f"{where}: TechArticle {role} não é a Organization ({ORGANIZATION_ID}) com name, url e logo")

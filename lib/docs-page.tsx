@@ -23,6 +23,7 @@ import { GuideCta, guideCtaSlug } from '@/components/guide-cta';
 import { gitConfig, SITE_URL } from '@/lib/shared';
 import { breadcrumbJsonLd, DOCS_SITE_NAME, JsonLd, techArticleJsonLd, type Crumb } from '@/lib/jsonld';
 import { getFileDates, type FileDates } from '@/lib/page-dates';
+import { getGuideCard } from '@/lib/guide-card';
 
 type Slug = string[] | undefined;
 
@@ -41,6 +42,7 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
   const pageLocale = (page.locale ?? DEFAULT_LOCALE) as Locale;
   const guide = isGuide(page.slugs);
   const dates = guide ? getFileDates(getPageSourcePath(page)) : undefined;
+  const shareImage = guide ? getGuideCard(getPageSourcePath(page)) : undefined;
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
@@ -54,7 +56,7 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
             inLanguage: HREFLANG[pageLocale],
             datePublished: dates?.published,
             dateModified: dates?.modified,
-            image: getPageImageUrl(page).url,
+            image: shareImage?.url ?? getPageImageUrl(page).url,
           })}
         />
       )}
@@ -147,14 +149,17 @@ export function docsBreadcrumb(page: ReturnType<typeof resolveDocsPage>, locale:
 
 export function docsMetadata(slug: Slug, locale: Locale): Metadata {
   const page = resolveDocsPage(slug, locale);
+  // A guide with a card shares the card (Next fills twitter:image from it);
+  // every other page shares the generated 1200x630 image.
   const guide = isGuide(page.slugs);
+  const card = guide ? getGuideCard(getPageSourcePath(page)) : undefined;
   const dates = guide ? getFileDates(getPageSourcePath(page)) : undefined;
 
   return {
     title: page.data.title,
     description: page.data.description,
     openGraph: {
-      images: getPageImageUrl(page).url,
+      images: card ? { url: card.url, width: card.width, height: card.height } : getPageImageUrl(page).url,
       ...(guide
         ? {
             type: 'article' as const,
