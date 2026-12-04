@@ -1,6 +1,6 @@
 ---
-title: "The run exited 0 and nothing was saved: what Claude Code and Codex do when an MCP server is slow or fails mid-run"
-description: "A scheduled agent calls a memory server that answers 500, hangs or drops the connection, and the job is still green. What Claude Code, Codex and Grok Build document about startup timeouts, tool-call timeouts and retries, what we measured against a local fault-injection server in 23 runs, and the timeout, the gate and the three lines of instruction that turn a silent miss into a failed job or a recovered write."
+title: "The run exited 0 and nothing was saved: MCP server failures"
+description: "What Claude Code and Codex do when an MCP server returns 500, hangs or drops mid-run, measured in 23 runs, and the gate that makes a silent miss fail."
 ---
 
 A nightly job runs an agent over the day's merged pull requests and asks it to save the decisions to the team's memory server. At 02:10 the server has a bad minute: a deploy, a cold start, a database that answers late. The agent's write comes back with an error. The agent says so, in one polite sentence, to nobody. The job exits 0 and the dashboard is green.
