@@ -13,6 +13,7 @@ Next.js). Conteúdo é **regenerado a partir do engine vivo** — este repo não
 | `.source/` | Índice gerado pelo Fumadocs a partir de `content/` (não editar à mão) |
 | `app/` + `components/` | Shell Next.js/Fumadocs (navegação, busca) |
 | `next.config.mjs` | Borda na origem: `X.md` e `Accept: text/markdown` → rota de Markdown (rewrites de config, não middleware), http→https 308, HSTS/nosniff/Referrer-Policy |
+| `proxy.ts` | Página inexistente em `/docs` e `/en/docs`: mesma busca da página (`source.getPage`); sem página, status 404 + header que um rewrite de config leva a `/docs/404` ou `/en/docs/404` (o proxy não reescreve para URL absoluta: atrás do túnel isso vira EPROTO) |
 
 ## Regras
 

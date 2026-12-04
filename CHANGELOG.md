@@ -164,6 +164,15 @@ and the project adheres to
 
 ### Fixed
 
+- A missing page inside `/docs` or `/en/docs` answered 404 with Next's bare
+  error document (`<html id="__next_error__">`: no `lang`, no docs layout,
+  Next's English text on the Portuguese side too). `proxy.ts` now runs the
+  page's own lookup first and sends a path with no page, with status 404, to
+  `/docs/404` or `/en/docs/404`: the docs layout, `<html lang>` and text of
+  that language, `noindex`. `check-seo.py` checks both, with and without the
+  tunnel's `X-Forwarded-Proto: https`. The language switch no longer
+  prefetches (on a 404 its twin is missing too).
+
 - `public/guides/*.py` (the guide scripts) is served as
   `text/plain; charset=utf-8`: as `application/octet-stream` with `nosniff` the
   browser downloaded it instead of showing it. `check-edge.sh` checks it.
