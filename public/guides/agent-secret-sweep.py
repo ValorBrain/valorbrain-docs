@@ -37,7 +37,14 @@ RULES = [
     ("assigned secret", re.compile(r"\b[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|APIKEY|SERVICE_ROLE_KEY)\s*[=:]\s*['\"]?" + V)),
     ("prose password", re.compile(r"\b(?:password|passwd|senha)\b\s*(?:is|=|:|é)?\s*['\"]?" + V, re.I)),
 ]
+WORDY = ("prose password", "bearer header")       # "password manager", "Bearer tokens"
+NOT_A_VALUE = ("$", "${", "%", "secrets.", "env.", "process.env", "os.environ")
 PLACEHOLDER = re.compile(r"^(x{3,}|\*{3,}|\.{3,}|<[^>]*>|changeme|password|passwd|secret|token|example|placeholder|redacted|\[redacted\]|your[_-].*|dummy|test|null|none|true|false)$", re.I)
+
+def looks_like_word(val):
+    """A plain word ("authentication", "manager,"): no digit, no symbol, no inner capital."""
+    word = val.rstrip(".,;:!?")
+    return word.isalpha() and not any(c.isupper() for c in word[1:])
 
 def is_candidate(path):
     base = os.path.basename(path)
@@ -68,8 +75,13 @@ def git_status(path):
         return "NOT tracked now, but IN GIT HISTORY"
     ign = git(["check-ignore", "-v", rel], root)
     if ign and ign.returncode == 0:
-        src = ign.stdout.split(":", 1)[0]
-        where = "repo .gitignore" if os.path.abspath(os.path.join(root, src)).startswith(root) and not src.startswith(("/", "~")) else "your global ignore only (a clone elsewhere is not covered)"
+        src = ign.stdout.split(":", 1)[0].replace("\\", "/")
+        if src == ".git/info/exclude" or src.endswith("/.git/info/exclude"):
+            where = "this clone's .git/info/exclude only (another clone is not covered)"
+        elif not os.path.isabs(src) and not src.startswith("~"):
+            where = "a .gitignore in the repo"
+        else:
+            where = "your global ignore only (a clone elsewhere is not covered)"
         return f"ignored by {where}"
     return "UNTRACKED and NOT ignored (git add -A takes it)"
 
@@ -85,7 +97,9 @@ def scan_file(path):
         for kind, rx in RULES:
             for m in rx.finditer(line):
                 val = m.group(1)
-                if PLACEHOLDER.match(val.strip("'\"")) or val.startswith(("$", "${", "%")):
+                if PLACEHOLDER.match(val.strip("'\"")) or val.startswith(NOT_A_VALUE):
+                    continue
+                if kind in WORDY and looks_like_word(val):
                     continue
                 if kind in ("prose password", "assigned secret", "bearer header") and len(set(val)) < 5:
                     continue
@@ -99,6 +113,8 @@ def scan_file(path):
 def walk(roots):
     for root in roots:
         root = os.path.expanduser(root)
+        if not os.path.exists(root):
+            continue
         if os.path.isfile(root):
             yield root; continue
         for d, dirs, files in os.walk(root):
@@ -111,7 +127,7 @@ def walk(roots):
 def canaries():
     a = string.ascii_letters + string.digits
     r = lambda n: "".join(random.choice(a) for _ in range(n))
-    pw, host = r(12), "db.canary.example.com"
+    pw, host = r(11) + random.choice(string.digits), "db.canary.example.com"
     lines = [
         f"PGPASSWORD={pw} psql -h {host} -U postgres -c 'select 1'",
         f"sshpass -p '{pw}' ssh root@{host} uptime",
@@ -131,6 +147,9 @@ def main(argv):
         canaries(); return 0
     if any(a.startswith("-") for a in argv):
         print(__doc__); return 2
+    missing = [a for a in argv if not os.path.exists(os.path.expanduser(a))]
+    if missing:
+        print(f"No such file or folder: {', '.join(missing)}", file=sys.stderr); return 2
     roots = argv or [".", "~/.claude/projects"]
     files = sorted(set(walk(roots)))
     total = 0
