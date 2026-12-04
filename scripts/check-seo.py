@@ -30,7 +30,8 @@ and has the mailto and the WhatsApp link (two contact signals for the audit).
 
 A missing page inside /docs and /en/docs: 404 text/html, the language's
 <html lang> (not Next's bare error document, <html id="__next_error__">), the
-docs footer and an <h1> in that language.
+docs footer and an <h1> in that language, inside the layout's main grid area
+([grid-area:main]; outside it the grid puts the 404 beside the header).
 
 Exit 1 on any failure, listing each one.
 """
@@ -76,7 +77,13 @@ class Head(HTMLParser):
         self.html_lang: str | None = None
         self.html_id = ""
         self.h1: list[str] = []
+        # Per <h1>: inside the element that takes the docs layout's main grid
+        # area ([grid-area:main]). Outside it the grid auto-places the element
+        # in the first free cell, next to the header.
+        self.h1_in_main: list[bool] = []
         self._in_h1 = False
+        self._main_tag = ""
+        self._main_depth = 0
         self.meta: dict[str, str] = {}
         self.jsonld: list[str] = []
         self.footer_hrefs: list[str] = []
@@ -90,9 +97,14 @@ class Head(HTMLParser):
         if tag == "html" and self.html_lang is None:
             self.html_lang = a.get("lang", "")
             self.html_id = a.get("id", "")
+        if self._main_depth and tag == self._main_tag:
+            self._main_depth += 1
+        elif not self._main_depth and "[grid-area:main]" in a.get("class", "").split():
+            self._main_tag, self._main_depth = tag, 1
         if tag == "h1":
             self._in_h1 = True
             self.h1.append("")
+            self.h1_in_main.append(self._main_depth > 0)
         if tag == "footer":
             self._footer_depth += 1
         if tag == "time" and a.get("datetime"):
@@ -116,6 +128,8 @@ class Head(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "h1":
             self._in_h1 = False
+        if self._main_depth and tag == self._main_tag:
+            self._main_depth -= 1
         if tag == "footer" and self._footer_depth:
             self._footer_depth -= 1
         if tag == "script" and self._in_ld:
@@ -270,6 +284,11 @@ def check_one_not_found(
     h1 = [" ".join(t.split()) for t in head.h1]
     if title not in h1:
         problems.append(f"{where}: <h1> {h1} (esperado {title!r})")
+    elif not head.h1_in_main[h1.index(title)]:
+        problems.append(
+            f"{where}: <h1> fora do [grid-area:main] do layout dos docs "
+            "(o grid põe o 404 na primeira célula livre, ao lado do cabeçalho)"
+        )
 
 
 def iso(value: object) -> datetime | None:

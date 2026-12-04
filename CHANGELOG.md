@@ -172,6 +172,11 @@ and the project adheres to
   that language, `noindex`. `check-seo.py` checks both, with and without the
   tunnel's `X-Forwarded-Proto: https`. The language switch no longer
   prefetches (on a 404 its twin is missing too).
+- That 404 body had no `[grid-area:main]`, so the docs layout's grid placed it
+  in the first free cell, beside the header: at 390px the header got half the
+  width and its search and menu buttons went off screen. It is now a `<main>`
+  in the main area, and `check-seo.py` fails when the 404's `<h1>` is outside
+  it.
 
 - `public/guides/*.py` (the guide scripts) is served as
   `text/plain; charset=utf-8`: as `application/octet-stream` with `nosniff` the
