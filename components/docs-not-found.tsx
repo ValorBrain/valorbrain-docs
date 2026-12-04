@@ -35,8 +35,11 @@ export function docsNotFoundMetadata(locale: Locale): Metadata {
  */
 export function DocsNotFound({ locale }: { locale: Locale }) {
   const t = copy[locale];
+  // The docs layout is a named grid: a child without [grid-area:main] is
+  // auto-placed in the first free cell and pushes the header aside (at 390px
+  // the header lost half the width and its buttons went off screen).
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-4 px-6 py-24 text-center">
+    <main className="mx-auto flex w-full max-w-xl flex-col items-center justify-center gap-4 px-6 py-24 text-center [grid-area:main]">
       <p className="text-sm font-semibold text-fd-muted-foreground">404</p>
       <h1 className="text-2xl font-semibold">{t.title}</h1>
       <p className="text-fd-muted-foreground">{t.lead}</p>
@@ -48,6 +51,6 @@ export function DocsNotFound({ locale }: { locale: Locale }) {
           {t.guides}
         </Link>
       </p>
-    </div>
+    </main>
   );
 }
