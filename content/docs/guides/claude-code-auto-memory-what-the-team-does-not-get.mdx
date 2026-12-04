@@ -1,6 +1,6 @@
 ---
-title: "O Claude lembrou num notebook só: o que a auto memory do Claude Code compartilha com o time"
-description: "O agente de uma pessoa descobre que o sandbox de pagamentos do staging está só leitura, e no dia seguinte o agente do colega e o job noturno de CI batem na mesma parede. O que Claude Code, Codex e Grok Build documentam sobre a própria memória, o que medimos sobre onde a auto memory do Claude Code carrega, onde ela é cortada e o que o autoMemoryDirectory muda, e onde um time deve guardar o que um agente aprende."
+title: "Auto memory do Claude Code: o que o time não recebe"
+description: "A auto memory fica na máquina de quem aprendeu, e o colega e o CI batem na mesma parede. Onde ela carrega, onde é cortada e onde o time deve guardar."
 ---
 
 Terça à tarde, a sessão do Claude Code da Marta recebe um 403 do sandbox de pagamentos no staging. Vinte minutos depois a causa está clara: o provedor está migrando, o sandbox fica só leitura até 5 de dezembro, e os testes de integração que criam cobranças precisam usar o mock local até lá. O Claude diz "Saved 1 memory". A Marta segue em frente.

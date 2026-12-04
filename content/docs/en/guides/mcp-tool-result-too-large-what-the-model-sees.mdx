@@ -1,6 +1,6 @@
 ---
-title: "Your MCP tool returned 40,000 characters: what Claude Code and Codex actually hand the model"
-description: "A memory search, a log query or a ticket list comes back long, the answer is in the middle, and the agent says it found nothing. What Claude Code and Codex document about large MCP tool results, what we measured (Codex keeps about 6 KB from each end, Claude Code moves anything past 50,000 characters to a file), a script that sizes your own tool's result, and what to change in the server."
+title: "A 40,000-character MCP tool result: what the model gets"
+description: "Codex keeps about 6 KB from each end; Claude Code moves anything past 50,000 characters to a file. A script to size your own tool's result, and what to change."
 ---
 
 The deploy agent's first step is a search in the team's memory server: "deploy freeze". The server is generous. It returns forty matches, 38,000 characters, sorted by score. Match number 17, around character 20,000, says: production deploys are frozen from December 18 to January 5, decided by Ana on December 1.

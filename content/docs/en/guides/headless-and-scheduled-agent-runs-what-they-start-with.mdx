@@ -1,6 +1,6 @@
 ---
-title: "Headless and scheduled agent runs: what a cron or CI agent starts with, and where last night's result has to live"
-description: "A run with nobody watching starts from what is on that machine: no terminal to ask, often no home directory, no memory of the run before. What Claude Code, Codex and Grok Build document about instruction files, MCP servers, approvals, harness memory and sessions in non-interactive and scheduled runs, two small tests we ran, a 15-minute drill and where a nightly job has to keep what it found."
+title: "Agents in cron or CI: what a headless run starts with"
+description: "No terminal, often no home directory, no memory of the last run. What Claude Code, Codex and Grok Build load in a scheduled run, and where its result lives."
 ---
 
 A nightly job triages failing tests. You wrote it on your laptop: `claude -p` with a prompt file, a memory server you added last month so the agent could look up what it had already reported, and a line in your own `CLAUDE.md` saying the payments migration tests are quarantined until the 12th. On the laptop it behaved. On Monday you moved it to CI. By Friday it had opened the same issue about the same flaky test five times and had "fixed" a quarantined test twice. Every run exited 0.

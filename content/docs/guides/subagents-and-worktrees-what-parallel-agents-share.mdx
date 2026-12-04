@@ -1,6 +1,6 @@
 ---
-title: "Subagentes e worktrees: o que agentes de código em paralelo compartilham, e onde uma decisão precisa morar para todo worker enxergar"
-description: "Um subagente começa com contexto limpo e devolve um resumo. Um worktree isola arquivos e mais nada. O que Claude Code, Codex e Grok Build documentam sobre o que um worker em paralelo recebe ao começar, o que volta e quais hooks rodam quando ele começa, um teste de 20 minutos com quatro fatos plantados e onde guardar as decisões que precisam chegar a todo worker."
+title: "Subagentes e worktrees: o que agentes paralelos compartilham"
+description: "Subagente começa com contexto limpo e worktree isola só arquivos. O que cada ferramenta passa a um worker, um teste de 20 min e onde guardar a decisão comum."
 ---
 
 Você divide uma refatoração entre quatro workers. Vinte minutos antes, na sessão principal, você tinha dito: não mexe no adaptador legado de cobrança, o app mobile ainda chama ele. Três workers não mexem. O quarto reescreve. Nenhum erro apareceu e o git fez a parte dele: cada worker tinha o próprio worktree e nada colidiu. A regra estava na sua conversa, o quarto worker começou com um briefing mais curto, e a frase não estava nele.

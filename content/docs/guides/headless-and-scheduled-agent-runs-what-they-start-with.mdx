@@ -1,6 +1,6 @@
 ---
-title: "Runs headless e agendados: com o que um agente de cron ou CI começa, e onde o resultado de ontem precisa morar"
-description: "Um run sem ninguém olhando começa com o que está naquela máquina: sem terminal para perguntar, muitas vezes sem diretório home, sem lembrança do run anterior. O que Claude Code, Codex e Grok Build documentam sobre arquivos de instrução, servidores MCP, aprovações, memória do harness e sessões em runs não interativos e agendados, dois testes pequenos que rodamos, um teste de 15 minutos e onde um job noturno precisa guardar o que encontrou."
+title: "Agente em cron ou CI: com o que ele começa"
+description: "Sem terminal, muitas vezes sem home, sem lembrança do run anterior. O que Claude Code, Codex e Grok Build carregam num run agendado e onde guardar o resultado."
 ---
 
 Um job noturno faz a triagem dos testes que falham. Você escreveu no seu laptop: `claude -p` com um arquivo de prompt, um servidor de memória que você adicionou no mês passado para o agente consultar o que já tinha reportado, e uma linha no seu `CLAUDE.md` dizendo que os testes da migração de pagamentos estão em quarentena até o dia 12. No laptop funcionou. Na segunda você moveu para o CI. Na sexta ele tinha aberto a mesma issue sobre o mesmo teste instável cinco vezes e "consertado" um teste em quarentena duas vezes. Todo run saiu com 0.
