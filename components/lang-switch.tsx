@@ -15,6 +15,9 @@ export function LangSwitch() {
   return (
     <Link
       href={target}
+      // No prefetch: on a missing page the twin is missing too (en falls back
+      // to pt), and the prefetch would log a 404 in the console.
+      prefetch={false}
       className="inline-flex items-center gap-1 rounded-md border border-fd-border px-2 py-1 text-xs font-medium text-fd-muted-foreground hover:text-fd-primary"
     >
       {en ? 'PT' : 'EN'}
