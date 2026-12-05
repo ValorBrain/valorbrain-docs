@@ -35,6 +35,15 @@ The engine checkout is VALORBRAIN_ENGINE (default /opt/valorbrain).
                                                   MCP catalog, mcp-schemas.md, toolset and
                                                   alias blocks) differs from what the engine
                                                   produces now, or the engine is missing
+  python3 scripts/generate-reference.py --check-public
+                                                  write nothing; exit 1 when a committed file
+                                                  generated from the public spec (openapi.json,
+                                                  openapi.yaml, generated-rest.mdx) or from the
+                                                  npm `latest` CLI (cli-help.json, cli-reference.mdx
+                                                  pt + en) differs from what they produce now, or
+                                                  the spec or npm cannot be reached. Runs daily in
+                                                  verify-public-path, so a drift shows up that day
+                                                  and not at the next deploy's clean-tree gate
 """
 from __future__ import annotations
 
@@ -558,21 +567,40 @@ def emit_cli_reference(help_data: dict, locale: str) -> str:
     return "\n".join(out)
 
 
+def cli_outputs(help_json: str) -> dict[Path, str]:
+    """public/cli-help.json and cli-reference.mdx (pt + en), from one `help --json` dump."""
+    help_data = json.loads(help_json)
+    return {
+        ROOT / "public" / "cli-help.json": help_json,
+        ROOT / "content" / "docs" / "cli-reference.mdx": emit_cli_reference(help_data, "pt"),
+        ROOT / "content" / "docs" / "en" / "cli-reference.mdx": emit_cli_reference(help_data, "en"),
+    }
+
+
 def write_cli_reference(public: Path) -> None:
     """cli-reference.mdx (pt + en) from public/cli-help.json — fresh or committed."""
     help_json = emit_cli_help()
     if help_json:
-        (public / "cli-help.json").write_text(help_json, encoding="utf-8")
         print(f"generate-reference: cli-help.json={len(help_json)}B")
     else:
         print("generate-reference: npm CLI unreachable, using committed cli-help.json", file=sys.stderr)
-    help_data = json.loads((public / "cli-help.json").read_text(encoding="utf-8"))
-    targets = {
-        "pt": ROOT / "content" / "docs" / "cli-reference.mdx",
-        "en": ROOT / "content" / "docs" / "en" / "cli-reference.mdx",
+        help_json = (public / "cli-help.json").read_text(encoding="utf-8")
+    for path, content in cli_outputs(help_json).items():
+        path.write_text(content, encoding="utf-8")
+
+
+def rest_outputs(spec: dict) -> dict[Path, str]:
+    """public/openapi.{yaml,json} and generated-rest.mdx from the public spec, with our servers."""
+    spec["servers"] = [
+        {"url": PUBLIC_REST, "description": "Hosted engine REST"},
+        {"url": "http://localhost:7438", "description": "Local engine (self-hosted)"},
+    ]
+    public = ROOT / "public"
+    return {
+        public / "openapi.yaml": yaml.safe_dump(spec, sort_keys=False, allow_unicode=True),
+        public / "openapi.json": json.dumps(spec, indent=2, ensure_ascii=False) + "\n",
+        ROOT / "content" / "docs" / "$" / "api" / "generated-rest.mdx": emit_rest(spec),
     }
-    for locale, path in targets.items():
-        path.write_text(emit_cli_reference(help_data, locale), encoding="utf-8")
 
 
 def credential_pages() -> dict[Path, str] | None:
@@ -885,17 +913,11 @@ def engine_rev() -> str:
         return "unknown"
 
 
-def check() -> int:
-    """Exit 1 when a committed engine-generated file differs from what the engine produces now."""
+def report_drift(outputs: dict[Path, str]) -> list[str]:
+    """Print, per committed file that differs from its regenerated content, the line count and the
+    first lines of the diff; return the differing paths (repo-relative)."""
     import difflib
 
-    outputs, missing = engine_outputs()
-    if missing:
-        print(
-            "generate-reference --check: cannot compare, missing: " + ", ".join(missing)
-            + f". Point VALORBRAIN_ENGINE at an engine checkout (now {ENGINE})."
-        )
-        return 1
     drift = []
     for path in sorted(outputs):
         want = outputs[path]
@@ -906,12 +928,25 @@ def check() -> int:
         drift.append(rel)
         diff = list(
             difflib.unified_diff(
-                have.splitlines(), want.splitlines(), f"committed/{rel}", f"engine/{rel}", n=0, lineterm=""
+                have.splitlines(), want.splitlines(), f"committed/{rel}", f"regenerated/{rel}", n=0, lineterm=""
             )
         )
         print(f"  {rel}: {sum(1 for d in diff if d[:1] in '+-' and d[:3] not in ('+++', '---'))} lines differ")
         for line in diff[2:14]:
             print(f"    {line[:200]}")
+    return drift
+
+
+def check() -> int:
+    """Exit 1 when a committed engine-generated file differs from what the engine produces now."""
+    outputs, missing = engine_outputs()
+    if missing:
+        print(
+            "generate-reference --check: cannot compare, missing: " + ", ".join(missing)
+            + f". Point VALORBRAIN_ENGINE at an engine checkout (now {ENGINE})."
+        )
+        return 1
+    drift = report_drift(outputs)
     rev = engine_rev()
     if drift:
         print(
@@ -924,9 +959,57 @@ def check() -> int:
     return 0
 
 
+def check_public() -> int:
+    """Exit 1 when a committed file generated from the public spec or the npm `latest` CLI differs
+    from what they produce now, or when either cannot be reached (nothing to compare against).
+
+    The prebuild rewrites these six files from the network on every build, and the deploy refuses a
+    build that leaves the tree dirty; docs-ci's build rewrites them too but never compares, and the
+    engine-reference job only covers the engine's pages. So without this check a new route in the
+    public spec or a new CLI release is first seen by the next deploy.
+    """
+    outputs: dict[Path, str] = {}
+    missing: list[str] = []
+    spec = load_spec()
+    if spec is None:
+        missing.append(f"the public spec ({LIVE_SPEC_URL})")
+    else:
+        outputs.update(rest_outputs(spec))
+    help_json = emit_cli_help()
+    if help_json is None:
+        missing.append(f"help --json of the npm latest @valorbrain/cli ({NPM_LATEST_URL})")
+        cli_version = None
+    else:
+        outputs.update(cli_outputs(help_json))
+        cli_version = json.loads(help_json).get("version")
+    drift = report_drift(outputs)
+    origin = ", ".join(
+        part
+        for part in (
+            f"the public spec ({LIVE_SPEC_URL})" if spec is not None else "",
+            f"@valorbrain/cli {cli_version} (npm latest)" if help_json is not None else "",
+        )
+        if part
+    )
+    if drift:
+        print(
+            f"generate-reference --check-public: {len(drift)} of {len(outputs)} committed files differ from "
+            f"{origin}: {', '.join(drift)}. Run `bun run generate` (needs the network, not the engine) and "
+            "commit the files it rewrites; never edit them by hand."
+        )
+    if missing:
+        print("generate-reference --check-public: cannot compare, unreachable: " + "; ".join(missing))
+    if drift or missing:
+        return 1
+    print(f"generate-reference --check-public: ok — {len(outputs)} files match {origin}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if "--check" in argv:
         return check()
+    if "--check-public" in argv:
+        return check_public()
     api_dir = ROOT / "content" / "docs" / "$" / "api"
     public = ROOT / "public"
     api_dir.mkdir(parents=True, exist_ok=True)
@@ -938,18 +1021,9 @@ def main(argv: list[str]) -> int:
             return 1
         print("generate-reference: public spec unreachable, keeping the committed REST snapshot")
     else:
-        spec["servers"] = [
-            {"url": PUBLIC_REST, "description": "Hosted engine REST"},
-            {"url": "http://localhost:7438", "description": "Local engine (self-hosted)"},
-        ]
         public.mkdir(exist_ok=True)
-        (public / "openapi.yaml").write_text(
-            yaml.safe_dump(spec, sort_keys=False, allow_unicode=True), encoding="utf-8"
-        )
-        (public / "openapi.json").write_text(
-            json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
-        (api_dir / "generated-rest.mdx").write_text(emit_rest(spec), encoding="utf-8")
+        for path, content in rest_outputs(spec).items():
+            path.write_text(content, encoding="utf-8")
 
     outputs, missing = engine_outputs()
     for m in missing:
