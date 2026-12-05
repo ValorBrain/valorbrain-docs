@@ -71,6 +71,17 @@ class Source:
                     yield rel, p.stat().st_size, (lambda p=p: open(p, "rb"))
 
 
+def safe_parts(rel):
+    """Path parts that stay inside the backup folder, or None.
+
+    A zip entry can be named /etc/x, ../../x or C:/x; copying it as-is would
+    write outside the backup folder, so those entries are skipped."""
+    parts = rel.parts
+    if not parts or rel.is_absolute() or ":" in parts[0] or any(x in ("", ".", "..") for x in parts):
+        return None
+    return parts
+
+
 def classify(rel):
     parts = [x.lower() for x in rel.parts]
     for i, part in enumerate(parts[:-1]):
@@ -152,14 +163,21 @@ def backup(src, dest):
         if dest == s or s in dest.parents:
             sys.exit("refusing: backup folder is inside the source folder")
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    out = dest / f"dispatch-backup-{stamp}"
-    out.mkdir(parents=True, exist_ok=False)
-    manifest = []
+    out, n = dest / f"dispatch-backup-{stamp}", 1
+    while out.exists():
+        n += 1
+        out = dest / f"dispatch-backup-{stamp}-{n}"
+    out.mkdir(parents=True)
+    manifest, skipped = [], []
     for rel, size, opener in src.files():
         kind, _ = classify(rel)
         if kind not in ("memory", "chat", "schedule"):
             continue
-        target = out / Path(*rel.parts)
+        parts = safe_parts(rel)
+        target = out / Path(*parts) if parts else None
+        if target is None or out not in target.resolve().parents:
+            skipped.append(str(rel))
+            continue
         target.parent.mkdir(parents=True, exist_ok=True)
         h = hashlib.sha256()
         with opener() as fi, open(target, "wb") as fo:
@@ -170,9 +188,11 @@ def backup(src, dest):
             shutil.copystat(src.path / Path(*rel.parts), target)
         manifest.append({"path": str(rel), "kind": kind, "bytes": size, "sha256": h.hexdigest()})
     (out / "MANIFEST.json").write_text(json.dumps(
-        {"source": str(src.path), "copied_at": stamp, "files": manifest}, indent=2))
+        {"source": str(src.path), "copied_at": stamp, "files": manifest, "skipped": skipped}, indent=2))
     print(f"\ncopied {len(manifest)} file(s) to {out} (MANIFEST.json has a SHA-256 per file);"
           " the source was not changed")
+    for name in skipped:
+        print(f"  skipped, path would leave the backup folder: {name}")
 
 
 def main():
