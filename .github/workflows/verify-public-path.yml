@@ -33,6 +33,16 @@ jobs:
       - name: Live credential matrix equals the committed snapshot
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: python3 scripts/check-credential-matrix.py --live
+      # The prebuild rewrites openapi.json/.yaml, the generated REST page,
+      # cli-help.json and both cli-reference pages from the public spec and the
+      # npm `latest` CLI, and the deploy refuses a dirty tree. Red here means:
+      # run `bun run generate` and commit the files it rewrites (README,
+      # "Pages generated from the public spec and the npm CLI").
+      - name: Committed spec/CLI reference equals what they generate now
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/generate-reference.py --check-public
       - name: Live origin edge
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: bash scripts/check-edge.sh https://docs.valorbrain.com.br
