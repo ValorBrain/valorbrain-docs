@@ -32,6 +32,7 @@
     "mcp-tool-result-too-large-what-the-model-sees",
     "claude-code-projects-what-your-team-can-share",
     "agent-remembers-old-tool-call-mcp-schema-change",
-    "secrets-coding-agents-write-into-repo-files"
+    "secrets-coding-agents-write-into-repo-files",
+    "claude-dispatch-retirement-what-to-save"
   ]
 }
