@@ -31,6 +31,7 @@ import {
 } from '@/lib/jsonld';
 import { getFileDates, type FileDates } from '@/lib/page-dates';
 import { getGuideCard } from '@/lib/guide-card';
+import { DOCS_OG_SIZE, docsOgImageAlt } from '@/lib/og';
 
 type Slug = string[] | undefined;
 
@@ -165,9 +166,10 @@ export function docsBreadcrumb(page: ReturnType<typeof resolveDocsPage>, locale:
 
 export function docsMetadata(slug: Slug, locale: Locale): Metadata {
   const page = resolveDocsPage(slug, locale);
-  // A guide with a card shares the card and the start of its alt (Next fills
-  // twitter:image and twitter:image:alt from it); every other page shares the
-  // generated 1200x630 image.
+  // A guide with a card shares the card and the start of its alt; every other
+  // page shares the generated 1200x630 image, with an alt that says what it
+  // draws. Next fills twitter:image and twitter:image:alt from either.
+  const pageLocale = (page.locale ?? DEFAULT_LOCALE) as Locale;
   const guide = isGuide(page.slugs);
   const card = guide ? getGuideCard(getPageSourcePath(page)) : undefined;
   const dates = guide ? getFileDates(getPageSourcePath(page)) : undefined;
@@ -178,7 +180,11 @@ export function docsMetadata(slug: Slug, locale: Locale): Metadata {
     openGraph: {
       images: card
         ? { url: card.url, width: card.width, height: card.height, alt: card.alt }
-        : getPageImageUrl(page).url,
+        : {
+            url: getPageImageUrl(page).url,
+            ...DOCS_OG_SIZE,
+            alt: docsOgImageAlt(page.data.title, page.data.description, pageLocale),
+          },
       ...(guide
         ? {
             type: 'article' as const,

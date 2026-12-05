@@ -1,3 +1,6 @@
+import { shareAlt } from '@/lib/guide-card';
+import type { Locale } from '@/lib/source';
+
 /**
  * OG image Brand V. v2.0.0: obsidian + símbolo oficial + wordmark Hanken 800.
  * O SVG abaixo são os bytes exatos do kit
@@ -13,6 +16,27 @@ const SYMBOL_SVG =
   '</svg>';
 
 const symbolDataUri = `data:image/svg+xml;base64,${Buffer.from(SYMBOL_SVG).toString('base64')}`;
+
+/** Size of the generated share image; the og:image width/height metas repeat it. */
+export const DOCS_OG_SIZE = { width: 1200, height: 630 } as const;
+
+const ALT_PREFIX: Record<Locale, string> = {
+  pt: 'Card das docs do ValorBrain',
+  en: 'ValorBrain docs card',
+};
+
+/**
+ * og:image:alt (and the twitter:image:alt Next copies from it) of the image
+ * DocsOGImage draws for a page: what the card says, the page's title and then
+ * its description, in the page's language. Cut like a guide card's alt
+ * (shareAlt) so it fits the 420 characters X reads.
+ */
+export function docsOgImageAlt(title: string, description: string | undefined, locale: Locale): string {
+  const head = `${ALT_PREFIX[locale]}: ${title.replace(/\s+/g, ' ').trim()}`;
+  const body = description?.replace(/\s+/g, ' ').trim();
+  if (!body) return shareAlt(head);
+  return shareAlt(`${head}${/[.!?…]$/.test(head) ? ' ' : '. '}${body}`);
+}
 
 /** Smaller type for longer titles, so most fit in the 3 lines the image allows. */
 function titleSize(title: string): number {
