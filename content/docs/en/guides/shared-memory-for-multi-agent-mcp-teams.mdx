@@ -56,14 +56,14 @@ The next session on any harness, Claude Code, Cursor, Codex or a plain script, g
 
 ## Wiring the harnesses
 
-Harnesses with hooks (Claude Code, Codex, Cursor, Kiro, Gemini CLI) can run the prepare step automatically on each prompt. The fastest route is the connect command, which writes the MCP entry, a rules block and the hooks:
+Harnesses with hooks can run the prepare step automatically: Claude Code, Codex, Kiro and Gemini CLI on each prompt, Cursor only at session start (its before-prompt hook can block a prompt but cannot add context). The fastest route is the connect command, which writes the MCP entry, a rules block and the hooks:
 
 ```bash
 npx -y @valorbrain/cli@latest init --agent --ref docs-shared-memory-for-multi-agent-mcp-teams --agent-caller claude-code --json
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness claude-code
 ```
 
-Read what the hooks send before you enable them. Each turn's prompt, up to 8,000 characters, goes to the memory engine. To keep prompts out, run `npx -y @valorbrain/connect@latest --prompt off` (it saves the choice and exits) or set `VALORBRAIN_SEND_PROMPT=off` for the whole machine. Clients without hooks get MCP only, at `https://mcpbrain.valor.digital/mcp`: VS Code with `Authorization: Bearer <vbm_…>`, claude.ai and Claude Desktop as a custom connector that signs in by OAuth, with no token to paste.
+Read what the hooks send before you enable them. On the harnesses with a prompt hook, each turn's prompt, up to 8,000 characters, goes to the memory engine. To keep prompts out, run `npx -y @valorbrain/connect@latest --prompt off` (it saves the choice and exits) or set `VALORBRAIN_SEND_PROMPT=off` for the whole machine. Clients without hooks get MCP only, at `https://mcpbrain.valor.digital/mcp`: VS Code with `Authorization: Bearer <vbm_…>`, claude.ai and Claude Desktop as a custom connector that signs in by OAuth, with no token to paste.
 
 Without hooks, nothing forces the agent to call `memory_prepare`. It happens when the model decides it should. Put the loop in the project's rules file (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules`) so the instruction is there at session start, and check the `memory_used` numbers to see whether it is followed.
 
