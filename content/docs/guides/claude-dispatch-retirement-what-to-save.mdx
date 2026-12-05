@@ -1,0 +1,146 @@
+---
+title: "O Claude Dispatch vai desligar: o que salvar e o que para"
+description: "O Dispatch desliga em etapas. O que Copy to project e Download guardam, os limites de tamanho, as tarefas agendadas que param e um script que faz backup antes."
+---
+
+Se você usava o Dispatch para mandar mensagem ao Claude pelo celular e deixar ele trabalhando no desktop, a Anthropic está desligando o recurso. O artigo da Central de Ajuda, [Assign tasks from anywhere in Claude Cowork](https://support.claude.com/en/articles/13947068-assign-tasks-from-anywhere-in-claude-cowork) (atualizado em 30 de novembro de 2026), agora abre assim: "Dispatch is being retired. It turns off for accounts in stages, and you'll see a notice in Dispatch seven days before it turns off for your account." A imprensa data a primeira etapa em 7 de dezembro; o artigo não dá data, só o aviso de sete dias.
+
+Nada do que está no Dispatch sai sozinho: "Your memory and chats don't move unless you choose to move them." Este guia mostra o que cada um dos dois botões de exportação guarda e corta, quais tarefas agendadas param, onde ficam os arquivos no disco, um script que faz backup antes de você clicar em qualquer coisa e a parte dessa memória que o seu time nunca ia ver de qualquer jeito.
+
+## Os dois botões e o que cada um guarda
+
+Abra o Claude Desktop no computador que você usava com o Dispatch, logado na mesma conta, e procure o aviso no Dispatch ou o card **Dispatch is going away** em **Settings > Desktop app**. As duas opções ficam lá por pelo menos 30 dias depois do aviso, e nenhuma muda ou apaga os dados do Dispatch.
+
+| | Copy to project | Download files |
+| --- | --- | --- |
+| Planos | Pro, Max e Ultra | Todos, menos organizações com a configuração HIPAA |
+| Team, Enterprise, Free, retenção zero | Não aparece | A única opção |
+| Para onde vai | Um projeto privado chamado "Claude Dispatch" (o novo tipo de projeto, ligado para você se ainda não tiver) | Um zip na pasta Downloads |
+| Memória | Copiada para a memória do projeto e para a Library. **Nota acima de 100 KB vai só para a Library** | No zip |
+| Histórico de chat | Um arquivo na Library do projeto. **Chat muito longo guarda só as mensagens mais novas, até 20 MiB** | No zip. **Chat muito longo guarda só as mensagens mais novas, até 64 MiB** |
+| Tarefas agendadas | Um arquivo com o que cada tarefa faz, quando roda e quais pastas usa. Tarefa de uma vez só não entra. **A lista não roda nada** | A mesma lista |
+
+Dois detalhes decidem qual botão usar. Um log de chat entre 20 e 64 MiB só sobrevive inteiro no download. E o projeto que o "Copy to project" cria é um dos novos Projects, que a [página de Projects](https://code.claude.com/docs/en/claude-projects#limitations) da Anthropic descreve assim: "A project belongs to one user. You can't share a project with another user."
+
+## O que para quando a sua conta desliga
+
+Do mesmo artigo:
+
+- Não dá mais para mandar mensagem ao Dispatch nem parear um celular novo, e as notificações param.
+- **Tarefas agendadas criadas no Dispatch que ainda estão no seu computador param de rodar.** As que já foram para a nuvem continuam.
+- O Dispatch some do Claude Desktop e da web. No Claude Mobile, a aba fica só leitura se você tiver histórico.
+- O Remote Control do Claude Code não é afetado.
+
+O [artigo de tarefas agendadas](https://support.claude.com/en/articles/13854387-schedule-recurring-tasks-in-claude-cowork) (atualizado em 4 de dezembro) explica quais das suas tarefas já estão a salvo: no Pro, Max e Ultra, e no Team e Enterprise com o Cowork na nuvem ligado, tarefas agendadas criadas no computador vão para a nuvem automaticamente, e tarefa na nuvem roda "even when your computer is asleep or the Claude Desktop app is closed." Então abra **Scheduled** na barra lateral (ou claude.ai/scheduled-task) e veja o que já está lá antes de recriar qualquer coisa, senão o mesmo trabalho acaba rodando duas vezes.
+
+Tarefa que precisa de uma pasta da sua máquina é outra história. Escolher uma pasta liga o **Require this computer**, e aí a tarefa só roda com o computador acordado e o Claude Desktop aberto, e essa opção só aparece em organizações com o Computer access ligado. Se o trabalho é na verdade um script contra um repositório, um cron ou um agendamento no CI pode ser lugar melhor; [Execuções headless e agendadas](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) mostra com o que essa execução começa.
+
+## Onde estão os arquivos, e um script que copia antes
+
+Depois que as opções de exportação somem, os arquivos continuam no computador, mas o Claude Desktop não copia nem baixa mais. A Anthropic dá o caminho:
+
+- macOS: `~/Library/Application Support/Claude/local-agent-mode-sessions`
+- Linux: `~/.config/Claude/local-agent-mode-sessions`
+- Windows: procure por `local-agent-mode-sessions`
+
+Lá dentro: uma pasta com o ID da sua conta, outra com o ID da organização e então `agent`. As notas de memória ficam em `memory`; os logs de chat são arquivos brutos em pastas que começam com `local_ditto_`. "Copy the files out instead of moving or deleting them." A lista de tarefas agendadas normalmente não está nessa pasta.
+
+O [dispatch-data-check.py](/guides/dispatch-data-check.py) lê essa pasta, ou o zip do **Download files**, e mostra o que os botões cortariam antes de você apertar:
+
+```bash
+curl -fsSLO https://docs.valorbrain.com.br/guides/dispatch-data-check.py
+python3 dispatch-data-check.py                    # procura na pasta padrão do seu sistema
+python3 dispatch-data-check.py ~/Downloads/<o zip> --team
+python3 dispatch-data-check.py --backup ~/dispatch-backup
+```
+
+Ele lista as notas de memória e marca as acima de 100 KB, mede cada pasta `local_ditto_` e marca acima de 20 MiB (a cópia corta) ou de 64 MiB (as duas cortam) e, com `--team`, mostra as linhas da memória com cara de regra ou decisão do time, escondendo strings opacas longas. O `--backup` copia memória, logs de chat e qualquer arquivo de agenda para uma pasta datada, com SHA-256 de cada arquivo no `MANIFEST.json`. Ele nunca move, edita ou apaga nada na origem, e recusa uma pasta de backup dentro dela. Só biblioteca padrão; nada sai da sua máquina. Leia antes de rodar.
+
+No laboratório descrito no fim deste guia, ele imprimiu:
+
+```text
+memory notes: 3 file(s), 172.2 KB
+  OVER 100 KB, Library only on copy: acc-1111/org-2222/agent/memory/research-dump.md (171.9 KB)
+
+chat logs: 3 folder(s), 95.0 MiB
+  acc-1111/org-2222/agent/local_ditto_ccc (70.0 MiB)  OVER 64 MiB: copy AND download keep only the newest messages
+  acc-1111/org-2222/agent/local_ditto_bbb (25.0 MiB)  OVER 20 MiB: copy keeps only the newest messages; download keeps it whole
+  acc-1111/org-2222/agent/local_ditto_aaa (11 B)
+
+scheduled tasks: no list found here (Anthropic: the list usually isn't in this folder; it comes in the copy/download, as a list that does not run anything)
+
+lines that read like team rules or decisions: 4
+  acc-1111/org-2222/agent/memory/ongoing-work.md:2 [we decided] We decided to deploy the billing service only on Tuesdays, after the staging check.
+  acc-1111/org-2222/agent/memory/ongoing-work.md:3 [staging] The staging token is [32 chars hidden] (do not share).
+  acc-1111/org-2222/agent/memory/ongoing-work.md:4 [never] Never run migrations on prod without the on-call owner online.
+  acc-1111/org-2222/agent/memory/preferences.md:2 [always] Always run the test suite before opening a pull request in the api repo.
+```
+
+A terceira linha lembra que a exportação de memória leva o que o Claude anotou, seja o que for. Se aparecer uma credencial, troque antes de a exportação ir para qualquer lugar; [A senha que o seu agente anotou](/docs/guides/secrets-coding-agents-write-into-repo-files) tem uma varredura para os outros lugares onde agentes deixam isso.
+
+## A parte que o seu time nunca teve
+
+A memória do Dispatch guardava, nas palavras da Anthropic, "your preferences, your ongoing work, and the notes Claude kept." Para uma pessoa, essa era a graça: uma conversa que nunca zerava. Mas uma decisão como "deploy do billing só às terças" estava no Dispatch de uma pessoa, em um computador. Depois da exportação, ela fica num projeto que só essa pessoa abre ou num zip na pasta Downloads dela. Os agentes dos seus colegas não liam isso antes e não vão ler agora.
+
+Então separe as linhas do `--team` antes de importar qualquer coisa:
+
+- **Preferências pessoais** ("respostas curtas, em português") vão para a memória ou as instruções do seu próprio projeto. É para isso que a cópia serve.
+- **Regras estáveis de um repositório** ("rodar os testes antes de PR no repo da api") vão para o `CLAUDE.md` ou `AGENTS.md` desse repositório por pull request, onde todo agente e toda pessoa leem. [Uma fonte para CLAUDE.md, AGENTS.md e regras do Cursor](/docs/guides/claude-md-agents-md-cursor-rules-one-source) mostra como manter esses arquivos em sincronia.
+- **Decisões e estados que mudam** ("deploy às terças", quem está de plantão) precisam de data, de dono e de um lugar que a sessão de qualquer colega consulte. Um arquivo no repositório funciona se alguém mantiver atualizado; uma memória do time é a outra opção.
+
+## Uma memória do time para o terceiro grupo
+
+O ValorBrain é um servidor de memória para times de agentes, acessado por MCP a partir do Claude Code, do Codex, do Cursor e dos conectores personalizados do claude.ai, para que o projeto de um colega, uma sessão local do Claude Code e um job noturno leiam os mesmos fatos. Ele não importa dados do Dispatch: você grava o que é do time, uma decisão por chave.
+
+```json
+{
+  "tool": "upsert_keyed_fact",
+  "arguments": {
+    "fact_key": "billing.deploy.window",
+    "fact_value": "Deploy do billing só às terças, depois do check de staging. Migração em prod exige o dono do plantão online.",
+    "as_of": "2026-12-05",
+    "evidence": "movido da memória do Dispatch (ongoing-work.md, linhas 2 e 4) antes do desligamento",
+    "authority": "agent"
+  }
+}
+```
+
+Quando muda, o novo valor substitui o antigo na mesma chave, e o `keyed_facts_as_of` ainda responde o que valia numa data anterior.
+
+Crie um workspace pelo terminal (funciona também de dentro de uma sessão de agente):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-claude-dispatch-retirement-what-to-save --agent-caller claude-code --json
+```
+
+Ou ligue um workspace existente às suas ferramentas:
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+```
+
+Para usar em Projects e no Cowork do claude.ai, adicione como conector personalizado; [O que um projeto do Claude Code guarda só para si](/docs/guides/claude-code-projects-what-your-team-can-share) mostra o passo a passo e as linhas de instrução que fazem a conversa do projeto ler e gravar nele. Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_source=docs&utm_medium=guide&utm_campaign=claude-dispatch-retirement).
+
+## O que o ValorBrain não faz aqui
+
+- **Não lê nem exporta o Dispatch.** Os arquivos no disco e os dois botões do Claude Desktop são a única saída.
+- **Não roda as suas tarefas agendadas.** Elas vão para o Cowork na nuvem, para um cron ou job de CI, ou param.
+- **Não decide o que é regra do time.** O filtro `--team` é por palavra-chave; vai mostrar linhas que não são decisão e deixar passar algumas que são.
+- **Não é lugar de preferência pessoal.** Isso fica no seu próprio projeto.
+
+## O que rodamos e o que não rodamos
+
+Lemos os dois artigos da Central de Ajuda da Anthropic em 5 de dezembro de 2026 (atualizados em 30 de novembro e 4 de dezembro) e a página de Projects do Claude Code. Não temos Dispatch: está em beta limitado e "isn't available to new users", então não vimos aviso real, exportação real nem uma pasta `local-agent-mode-sessions` de verdade. O script foi testado no Linux contra um laboratório montado com a estrutura que a Anthropic documenta: pasta da conta, pasta da organização e `agent`, três notas de memória (uma de 172 KB), três pastas `local_ditto_` de 11 bytes, 25 MiB e 70 MiB e um arquivo solto; depois num zip da mesma pasta, numa execução de `--backup` conferida com hashes SHA-256 antes e depois (origem intacta), numa pasta de backup dentro da origem (recusada) e numa home sem pasta do Dispatch. A estrutura dentro do zip da Anthropic não é documentada, então o script classifica pelo nome das pastas e diz o que encontrou em vez de supor. O caminho padrão no Windows (`%APPDATA%` e `%LOCALAPPDATA%`) é um palpite que não testamos; passe a pasta que você achar na busca.
+
+## Checklist
+
+- **Scheduled** na barra lateral conferido: quais tarefas do Dispatch já rodam na nuvem e quais ainda dependem deste computador.
+- `dispatch-data-check.py --backup` rodou antes de clicar em qualquer botão.
+- Logs de chat acima de 20 MiB passaram pelo **Download files**, não só pelo **Copy to project**.
+- Notas acima de 100 KB encontradas na Library do projeto, não esperadas na memória dele.
+- Qualquer credencial numa nota de memória trocada antes de a exportação ser compartilhada.
+- Regras do time levadas ao repositório por pull request; decisões que mudam gravadas, com data, num lugar que a sessão dos colegas lê.
+
+Fontes, lidas em 5 de dezembro de 2026: Central de Ajuda da Anthropic, [Assign tasks from anywhere in Claude Cowork](https://support.claude.com/en/articles/13947068-assign-tasks-from-anywhere-in-claude-cowork) (atualizado em 30 de novembro de 2026) e [Schedule recurring tasks in Claude Cowork](https://support.claude.com/en/articles/13854387-schedule-recurring-tasks-in-claude-cowork) (atualizado em 4 de dezembro de 2026); Claude Code, [Projects](https://code.claude.com/docs/en/claude-projects#limitations).
+
+Próximo: [O que um projeto do Claude Code guarda só para si](/docs/guides/claude-code-projects-what-your-team-can-share) para o projeto que a cópia cria, [Memória automática do Claude Code: o que o time não recebe](/docs/guides/claude-code-auto-memory-what-the-team-does-not-get) para a mesma lacuna do lado local e [Execuções headless e agendadas](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para os jobs que saem do Dispatch.
