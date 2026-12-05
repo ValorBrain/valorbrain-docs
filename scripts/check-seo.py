@@ -18,9 +18,10 @@ with headline, inLanguage of the page, url and mainEntityOfPage equal to the
 canonical, datePublished <= dateModified (ISO 8601 with offset), author and
 publisher the Organization (@id, name, url, logo); an image equal to the
 page's og:image, which answers 200 image/* (the guide's card when it embeds
-one, else the generated image); and a visible <time> with
-datePublished, plus one with dateModified when it falls on a later day in
-Brasília.
+one, else the generated image); Open Graph marks the guide as an article and
+repeats those dates in article:published_time and article:modified_time; and a
+visible <time> with datePublished, plus one with dateModified when it falls on
+a later day in Brasília.
 
 Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
 and has the mailto and the WhatsApp link (two contact signals for the audit).
@@ -340,6 +341,18 @@ def check_article(head: Head, found: list[dict], where: str, problems: list[str]
         return
     if published > modified:
         problems.append(f"{where}: datePublished {art['datePublished']} depois de dateModified {art['dateModified']}")
+    if head.meta.get("og:type") != "article":
+        problems.append(f"{where}: og:type {head.meta.get('og:type')!r} (esperado 'article')")
+    if head.meta.get("article:published_time") != art["datePublished"]:
+        problems.append(
+            f"{where}: article:published_time {head.meta.get('article:published_time')!r} "
+            f"≠ TechArticle datePublished {art['datePublished']!r}"
+        )
+    if head.meta.get("article:modified_time") != art["dateModified"]:
+        problems.append(
+            f"{where}: article:modified_time {head.meta.get('article:modified_time')!r} "
+            f"≠ TechArticle dateModified {art['dateModified']!r}"
+        )
     if art["datePublished"] not in head.times:
         problems.append(f"{where}: sem <time datetime={art['datePublished']!r}> visível")
     later_day = modified.astimezone(BRASILIA).date() != published.astimezone(BRASILIA).date()
@@ -410,7 +423,7 @@ def main() -> int:
     print(
         f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; "
         f"{len(pages)} páginas com BreadcrumbList, rodapé e <html lang> do idioma; "
-        f"{guides} guias com TechArticle datado e data visível; "
+        f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível; "
         f"404 de /docs e /en/docs no layout e no idioma"
     )
     return 0
