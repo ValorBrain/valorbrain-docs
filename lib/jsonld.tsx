@@ -79,6 +79,36 @@ export function techArticleJsonLd(article: TechArticleInput): JsonLdNode {
   };
 }
 
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface FaqPageInput {
+  url: string;
+  inLanguage: string;
+  items: FaqItem[];
+}
+
+export function faqPageJsonLd(faq: FaqPageInput): JsonLdNode {
+  const url = absolute(faq.url);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    '@id': `${url}#faq`,
+    url,
+    inLanguage: faq.inLanguage,
+    mainEntity: faq.items.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
+  };
+}
+
 export function websiteJsonLd(): JsonLdNode {
   return {
     '@context': 'https://schema.org',

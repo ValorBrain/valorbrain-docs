@@ -1,6 +1,19 @@
 ---
 title: "Claude Dispatch turns off: what to save, what stops"
 description: "Dispatch turns off in stages. What Copy to project and Download keep, the size caps, the scheduled tasks that stop, and a script that backs it up first."
+faq:
+  - question: "When does Claude Dispatch turn off?"
+    answer: "Anthropic is turning it off in stages, account by account, with a notice in Dispatch seven days before. Press coverage dates the first stage to December 7, 2026; the Help Center article gives no date."
+  - question: "What does Copy to project keep?"
+    answer: "It creates a private project called Claude Dispatch with the memory and a history file in the Library. A note over 100 KB goes to the Library only, a very long chat keeps only the newest messages up to 20 MiB, and the scheduled-task list does not run anything."
+  - question: "What does Download files keep?"
+    answer: "Download files creates a zip in the Downloads folder. In it the memory stays whole, a very long chat keeps only the newest messages up to 64 MiB and the scheduled-task list does not run anything either."
+  - question: "Which scheduled tasks stop?"
+    answer: "The scheduled tasks created in Dispatch that are still on your computer stop. The ones that already moved to the cloud keep running, even when the computer is asleep or Claude Desktop is closed."
+  - question: "Where are the Dispatch files?"
+    answer: "On macOS, in ~/Library/Application Support/Claude/local-agent-mode-sessions; on Linux, in ~/.config/Claude/local-agent-mode-sessions; on Windows, search for local-agent-mode-sessions."
+  - question: "Does ValorBrain import or export Dispatch?"
+    answer: "No. ValorBrain does not read or export Dispatch. It is where you keep, with a date and an owner, the team rules and decisions you sort out before importing any export."
 ---
 
 If you used Dispatch to message Claude from your phone and have it work on your desktop, Anthropic is turning it off. Its Help Center article, [Assign tasks from anywhere in Claude Cowork](https://support.claude.com/en/articles/13947068-assign-tasks-from-anywhere-in-claude-cowork) (updated November 30, 2026), now opens with: "Dispatch is being retired. It turns off for accounts in stages, and you'll see a notice in Dispatch seven days before it turns off for your account." Press coverage dates the first stage to December 7; the article itself gives no date, only the seven-day notice.
@@ -135,6 +148,32 @@ To use it from Projects and Cowork in claude.ai, add it as a custom connector; [
 ## What we ran and what we did not
 
 We read Anthropic's two Help Center articles on December 5, 2026 (last updated November 30 and December 4) and the Claude Code Projects page. We do not have Dispatch: it is in limited beta and "isn't available to new users", so we have not seen a real notice, a real export or a real `local-agent-mode-sessions` folder. The script was tested on Linux against a lab built from the layout Anthropic documents: an account folder, an organization folder and `agent`, three memory notes (one of 172 KB), three `local_ditto_` folders of 11 bytes, 25 MiB and 70 MiB, and a stray file; then on a zip of the same folder, a `--backup` run checked against SHA-256 hashes taken before and after (source unchanged), a backup folder inside the source (refused) and a home with no Dispatch folder. The layout inside Anthropic's zip is not documented, so the script classifies by folder names and tells you what it found rather than assuming. The Windows default path (`%APPDATA%` and `%LOCALAPPDATA%`) is a guess we did not test; pass the folder you find with a search.
+
+## Frequently asked questions
+
+### When does Claude Dispatch turn off?
+
+Anthropic is turning it off in stages, account by account, with a notice in Dispatch seven days before. Press coverage dates the first stage to December 7, 2026; the Help Center article gives no date.
+
+### What does Copy to project keep?
+
+It creates a private project called Claude Dispatch with the memory and a history file in the Library. A note over 100 KB goes to the Library only, a very long chat keeps only the newest messages up to 20 MiB, and the scheduled-task list does not run anything.
+
+### What does Download files keep?
+
+Download files creates a zip in the Downloads folder. In it the memory stays whole, a very long chat keeps only the newest messages up to 64 MiB and the scheduled-task list does not run anything either.
+
+### Which scheduled tasks stop?
+
+The scheduled tasks created in Dispatch that are still on your computer stop. The ones that already moved to the cloud keep running, even when the computer is asleep or Claude Desktop is closed.
+
+### Where are the Dispatch files?
+
+On macOS, in ~/Library/Application Support/Claude/local-agent-mode-sessions; on Linux, in ~/.config/Claude/local-agent-mode-sessions; on Windows, search for local-agent-mode-sessions.
+
+### Does ValorBrain import or export Dispatch?
+
+No. ValorBrain does not read or export Dispatch. It is where you keep, with a date and an owner, the team rules and decisions you sort out before importing any export.
 
 ## Checklist
 
