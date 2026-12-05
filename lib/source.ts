@@ -5,6 +5,7 @@ import { lucideIconsPlugin } from 'fumadocs-core/source/lucide-icons';
 import { docsContentRoute, docsImageRoute, docsRoute } from './shared';
 import { defineDocs } from 'fumadocs-mdx/macro';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
+import { z } from 'zod';
 
 /**
  * Locales served by the docs. Files without a locale prefix live in the
@@ -17,10 +18,19 @@ export const LOCALES = ['pt', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = 'pt';
 
+const guideFaqSchema = z.object({
+  question: z.string().min(1),
+  answer: z.string().min(1),
+});
+
+const docsPageSchema = pageSchema.extend({
+  faq: z.array(guideFaqSchema).min(1).optional(),
+});
+
 const docs = defineDocs({
   dir: 'content/docs',
   docs: {
-    schema: pageSchema,
+    schema: docsPageSchema,
     postprocess: {
       includeProcessedMarkdown: true,
     },

@@ -1,6 +1,19 @@
 ---
 title: "O Claude Dispatch vai desligar: o que salvar e o que para"
 description: "O Dispatch desliga em etapas. O que Copy to project e Download guardam, os limites de tamanho, as tarefas agendadas que param e um script que faz backup antes."
+faq:
+  - question: "Quando o Claude Dispatch desliga?"
+    answer: "A Anthropic desliga em etapas, conta por conta, com aviso no Dispatch sete dias antes. A imprensa data a primeira etapa em 7 de dezembro de 2026; o artigo da Central de Ajuda não dá data."
+  - question: "O que o Copy to project guarda?"
+    answer: "Ele cria um projeto privado chamado Claude Dispatch com a memória e um arquivo de histórico na Library. Nota acima de 100 KB vai só para a Library, chat muito longo guarda só as mensagens mais novas até 20 MiB, e a lista de tarefas agendadas não executa nada."
+  - question: "O que o Download files guarda?"
+    answer: "O Download files cria um zip na pasta Downloads. Nele a memória vai inteira, chat muito longo guarda só as mensagens mais novas até 64 MiB e a lista de tarefas agendadas também não executa nada."
+  - question: "Quais tarefas agendadas param?"
+    answer: "Param as tarefas agendadas criadas no Dispatch que ainda estão no seu computador. As que já foram para a nuvem continuam rodando, inclusive com o computador dormindo ou o Claude Desktop fechado."
+  - question: "Onde ficam os arquivos do Dispatch?"
+    answer: "No macOS, em ~/Library/Application Support/Claude/local-agent-mode-sessions; no Linux, em ~/.config/Claude/local-agent-mode-sessions; no Windows, procure por local-agent-mode-sessions."
+  - question: "O ValorBrain importa ou exporta o Dispatch?"
+    answer: "Não. O ValorBrain não lê nem exporta o Dispatch. Ele serve para guardar, com data e dono, as regras e decisões do time que você separar antes de importar qualquer exportação."
 ---
 
 Se você usava o Dispatch para mandar mensagem ao Claude pelo celular e deixar ele trabalhando no desktop, a Anthropic está desligando o recurso. O artigo da Central de Ajuda, [Assign tasks from anywhere in Claude Cowork](https://support.claude.com/en/articles/13947068-assign-tasks-from-anywhere-in-claude-cowork) (atualizado em 30 de novembro de 2026), agora abre assim: "Dispatch is being retired. It turns off for accounts in stages, and you'll see a notice in Dispatch seven days before it turns off for your account." A imprensa data a primeira etapa em 7 de dezembro; o artigo não dá data, só o aviso de sete dias.
@@ -135,6 +148,32 @@ Para usar em Projects e no Cowork do claude.ai, adicione como conector personali
 ## O que rodamos e o que não rodamos
 
 Lemos os dois artigos da Central de Ajuda da Anthropic em 5 de dezembro de 2026 (atualizados em 30 de novembro e 4 de dezembro) e a página de Projects do Claude Code. Não temos Dispatch: está em beta limitado e "isn't available to new users", então não vimos aviso real, exportação real nem uma pasta `local-agent-mode-sessions` de verdade. O script foi testado no Linux contra um laboratório montado com a estrutura que a Anthropic documenta: pasta da conta, pasta da organização e `agent`, três notas de memória (uma de 172 KB), três pastas `local_ditto_` de 11 bytes, 25 MiB e 70 MiB e um arquivo solto; depois num zip da mesma pasta, numa execução de `--backup` conferida com hashes SHA-256 antes e depois (origem intacta), numa pasta de backup dentro da origem (recusada) e numa home sem pasta do Dispatch. A estrutura dentro do zip da Anthropic não é documentada, então o script classifica pelo nome das pastas e diz o que encontrou em vez de supor. O caminho padrão no Windows (`%APPDATA%` e `%LOCALAPPDATA%`) é um palpite que não testamos; passe a pasta que você achar na busca.
+
+## Perguntas frequentes
+
+### Quando o Claude Dispatch desliga?
+
+A Anthropic desliga em etapas, conta por conta, com aviso no Dispatch sete dias antes. A imprensa data a primeira etapa em 7 de dezembro de 2026; o artigo da Central de Ajuda não dá data.
+
+### O que o Copy to project guarda?
+
+Ele cria um projeto privado chamado Claude Dispatch com a memória e um arquivo de histórico na Library. Nota acima de 100 KB vai só para a Library, chat muito longo guarda só as mensagens mais novas até 20 MiB, e a lista de tarefas agendadas não executa nada.
+
+### O que o Download files guarda?
+
+O Download files cria um zip na pasta Downloads. Nele a memória vai inteira, chat muito longo guarda só as mensagens mais novas até 64 MiB e a lista de tarefas agendadas também não executa nada.
+
+### Quais tarefas agendadas param?
+
+Param as tarefas agendadas criadas no Dispatch que ainda estão no seu computador. As que já foram para a nuvem continuam rodando, inclusive com o computador dormindo ou o Claude Desktop fechado.
+
+### Onde ficam os arquivos do Dispatch?
+
+No macOS, em ~/Library/Application Support/Claude/local-agent-mode-sessions; no Linux, em ~/.config/Claude/local-agent-mode-sessions; no Windows, procure por local-agent-mode-sessions.
+
+### O ValorBrain importa ou exporta o Dispatch?
+
+Não. O ValorBrain não lê nem exporta o Dispatch. Ele serve para guardar, com data e dono, as regras e decisões do time que você separar antes de importar qualquer exportação.
 
 ## Checklist
 
