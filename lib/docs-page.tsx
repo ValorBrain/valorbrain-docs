@@ -149,8 +149,9 @@ export function docsBreadcrumb(page: ReturnType<typeof resolveDocsPage>, locale:
 
 export function docsMetadata(slug: Slug, locale: Locale): Metadata {
   const page = resolveDocsPage(slug, locale);
-  // A guide with a card shares the card (Next fills twitter:image from it);
-  // every other page shares the generated 1200x630 image.
+  // A guide with a card shares the card and the start of its alt (Next fills
+  // twitter:image and twitter:image:alt from it); every other page shares the
+  // generated 1200x630 image.
   const guide = isGuide(page.slugs);
   const card = guide ? getGuideCard(getPageSourcePath(page)) : undefined;
   const dates = guide ? getFileDates(getPageSourcePath(page)) : undefined;
@@ -159,7 +160,9 @@ export function docsMetadata(slug: Slug, locale: Locale): Metadata {
     title: page.data.title,
     description: page.data.description,
     openGraph: {
-      images: card ? { url: card.url, width: card.width, height: card.height } : getPageImageUrl(page).url,
+      images: card
+        ? { url: card.url, width: card.width, height: card.height, alt: card.alt }
+        : getPageImageUrl(page).url,
       ...(guide
         ? {
             type: 'article' as const,

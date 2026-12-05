@@ -18,10 +18,12 @@ with headline, inLanguage of the page, url and mainEntityOfPage equal to the
 canonical, datePublished <= dateModified (ISO 8601 with offset), author and
 publisher the Organization (@id, name, url, logo); an image equal to the
 page's og:image, which answers 200 image/* (the guide's card when it embeds
-one, else the generated image); Open Graph marks the guide as an article and
-repeats those dates in article:published_time and article:modified_time; and a
-visible <time> with datePublished, plus one with dateModified when it falls on
-a later day in Brasília.
+one, else the generated image); when it is the card (under /guides/), an
+og:image:alt and an equal twitter:image:alt of at most 420 characters (X's
+limit) that start the card's alt on the page; Open Graph marks the guide as
+an article and repeats those dates in article:published_time and
+article:modified_time; and a visible <time> with datePublished, plus one with
+dateModified when it falls on a later day in Brasília.
 
 Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
 and has the mailto and the WhatsApp link (two contact signals for the audit).
@@ -63,6 +65,10 @@ CONTACT_MAILTO = "mailto:valorbrain@valor.digital"
 CONTACT_WHATSAPP = "https://wa.me/5547991582170"
 ORGANIZATION_ID = "https://valorbrain.com.br/#organization"
 GUIDE = re.compile(r"^(/en)?/docs/guides/[^/]+$")
+# A guide's card lives in public/guides/; the generated share image under /og/.
+CARD_DIR = "/guides/"
+# X takes at most 420 characters in twitter:image:alt (SHARE_ALT_MAX in lib/guide-card.ts).
+SHARE_ALT_MAX = 420
 BRASILIA = timezone(timedelta(hours=-3))  # no DST since 2019
 # A path no docs page will ever have, per language, and the <h1> its 404 shows.
 NOT_FOUND = {
@@ -89,6 +95,7 @@ class Head(HTMLParser):
         self.jsonld: list[str] = []
         self.footer_hrefs: list[str] = []
         self.times: list[str] = []
+        self.imgs: list[tuple[str, str]] = []  # (src, alt) of every <img>
         self._footer_depth = 0
         self._in_ld = False
         self._buf: list[str] = []
@@ -110,6 +117,8 @@ class Head(HTMLParser):
             self._footer_depth += 1
         if tag == "time" and a.get("datetime"):
             self.times.append(a["datetime"])
+        if tag == "img" and a.get("src"):
+            self.imgs.append((a["src"], a.get("alt", "")))
         if tag == "link" and a.get("rel") == "canonical":
             self.canonicals.append(a.get("href", ""))
         elif tag == "meta" and (a.get("property") or a.get("name")):
@@ -311,6 +320,28 @@ def is_organization(node: object) -> bool:
     )
 
 
+_card_guides: set[str] = set()
+
+
+def check_share_alt(head: Head, card: str, where: str, problems: list[str]) -> None:
+    """A guide that shares its card shares the start of the card's alt with it."""
+    alt = head.meta.get("og:image:alt", "")
+    if not alt.strip():
+        problems.append(f"{where}: guia com card ({card}) sem og:image:alt")
+        return
+    if len(alt) > SHARE_ALT_MAX:
+        problems.append(f"{where}: og:image:alt com {len(alt)} caracteres (máximo {SHARE_ALT_MAX})")
+    twitter = head.meta.get("twitter:image:alt")
+    if twitter != alt:
+        problems.append(f"{where}: twitter:image:alt {twitter!r} ≠ og:image:alt {alt!r}")
+    # Whole sentences from the start of the card's alt, or its first one cut
+    # at a word with an ellipsis.
+    start = alt[:-1] if alt.endswith("…") else alt
+    card_alts = [" ".join(a.split()) for src, a in head.imgs if urlparse(src).path == card]
+    if not any(a.startswith(start) for a in card_alts):
+        problems.append(f"{where}: og:image:alt não é o começo do alt do card ({card}) na página")
+
+
 def check_article(head: Head, found: list[dict], where: str, problems: list[str]) -> None:
     articles = of_type(found, "TechArticle")
     if len(articles) != 1:
@@ -329,6 +360,9 @@ def check_article(head: Head, found: list[dict], where: str, problems: list[str]
         problems.append(f"{where}: TechArticle image {art.get('image')!r} ≠ og:image {og_image or 'ausente'}")
     elif not image_ok(og_image):
         problems.append(f"{where}: og:image {og_image} não responde 200 image/*")
+    if og_image and urlparse(og_image).path.startswith(CARD_DIR):
+        _card_guides.add(where)
+        check_share_alt(head, urlparse(og_image).path, where, problems)
     for role in ("author", "publisher"):
         if not is_organization(art.get(role)):
             problems.append(f"{where}: TechArticle {role} não é a Organization ({ORGANIZATION_ID}) com name, url e logo")
@@ -423,7 +457,8 @@ def main() -> int:
     print(
         f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; "
         f"{len(pages)} páginas com BreadcrumbList, rodapé e <html lang> do idioma; "
-        f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível; "
+        f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível "
+        f"({len(_card_guides)} com o card e o começo do alt dele na prévia); "
         f"404 de /docs e /en/docs no layout e no idioma"
     )
     return 0
