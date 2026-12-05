@@ -21,7 +21,14 @@ import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { getMDXComponents } from '@/components/mdx';
 import { GuideCta, guideCtaSlug } from '@/components/guide-cta';
 import { gitConfig, SITE_URL } from '@/lib/shared';
-import { breadcrumbJsonLd, DOCS_SITE_NAME, JsonLd, techArticleJsonLd, type Crumb } from '@/lib/jsonld';
+import {
+  breadcrumbJsonLd,
+  DOCS_SITE_NAME,
+  faqPageJsonLd,
+  JsonLd,
+  techArticleJsonLd,
+  type Crumb,
+} from '@/lib/jsonld';
 import { getFileDates, type FileDates } from '@/lib/page-dates';
 import { getGuideCard } from '@/lib/guide-card';
 
@@ -57,6 +64,15 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
             datePublished: dates?.published,
             dateModified: dates?.modified,
             image: shareImage?.url ?? getPageImageUrl(page).url,
+          })}
+        />
+      )}
+      {guide && page.data.faq && (
+        <JsonLd
+          data={faqPageJsonLd({
+            url: page.url,
+            inLanguage: HREFLANG[pageLocale],
+            items: page.data.faq,
           })}
         />
       )}

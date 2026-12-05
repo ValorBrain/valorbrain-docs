@@ -23,7 +23,9 @@ og:image:alt and an equal twitter:image:alt of at most 420 characters (X's
 limit) that start the card's alt on the page; Open Graph marks the guide as
 an article and repeats those dates in article:published_time and
 article:modified_time; and a visible <time> with datePublished, plus one with
-dateModified when it falls on a later day in Brasília.
+dateModified when it falls on a later day in Brasília. A guide that carries
+FAQPage JSON-LD has one such node, and every Question name and acceptedAnswer
+text appears in the visible text of the same page.
 
 Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
 and has the mailto and the WhatsApp link (two contact signals for the audit).
@@ -75,6 +77,10 @@ NOT_FOUND = {
     "/docs/check-seo-pagina-inexistente": "Página não encontrada",
     "/en/docs/check-seo-missing-page": "Page not found",
 }
+FAQ_REQUIRED = {
+    "/docs/guides/claude-dispatch-retirement-what-to-save": 6,
+    "/en/docs/guides/claude-dispatch-retirement-what-to-save": 6,
+}
 
 
 class Head(HTMLParser):
@@ -96,12 +102,16 @@ class Head(HTMLParser):
         self.footer_hrefs: list[str] = []
         self.times: list[str] = []
         self.imgs: list[tuple[str, str]] = []  # (src, alt) of every <img>
+        self.text_parts: list[str] = []
         self._footer_depth = 0
+        self._hidden_text_depth = 0
         self._in_ld = False
         self._buf: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         a = {k: v or "" for k, v in attrs}
+        if tag in ("script", "style"):
+            self._hidden_text_depth += 1
         if tag == "html" and self.html_lang is None:
             self.html_lang = a.get("lang", "")
             self.html_id = a.get("id", "")
@@ -132,6 +142,8 @@ class Head(HTMLParser):
     def handle_data(self, data):
         if self._in_ld:
             self._buf.append(data)
+        if self._hidden_text_depth == 0:
+            self.text_parts.append(data)
         if self._in_h1:
             self.h1[-1] += data
 
@@ -145,6 +157,8 @@ class Head(HTMLParser):
         if tag == "script" and self._in_ld:
             self.jsonld.append("".join(self._buf))
             self._in_ld = False
+        if tag in ("script", "style") and self._hidden_text_depth:
+            self._hidden_text_depth -= 1
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -237,6 +251,65 @@ def nodes(head: Head, where: str, problems: list[str]) -> list[dict]:
 
 def of_type(found: list[dict], name: str) -> list[dict]:
     return [n for n in found if name in (n.get("@type") if isinstance(n.get("@type"), list) else [n.get("@type")])]
+
+
+def compact_text(value: object) -> str:
+    return "".join(str(value).split())
+
+
+_faq_pages: set[str] = set()
+
+
+def check_faq(head: Head, found: list[dict], where: str, problems: list[str]) -> None:
+    faqs = of_type(found, "FAQPage")
+    required = FAQ_REQUIRED.get(where)
+    if required and not faqs:
+        problems.append(f"{where}: sem FAQPage (esperado 1, com {required} perguntas)")
+        return
+    if not faqs:
+        return
+    if len(faqs) != 1:
+        problems.append(f"{where}: {len(faqs)} FAQPage (esperado 1)")
+        return
+    faq = faqs[0]
+    canonical = head.canonicals[0] if head.canonicals else ""
+    if faq.get("url") != canonical:
+        problems.append(f"{where}: FAQPage url {faq.get('url')!r} ≠ canonical {canonical or 'ausente'}")
+    if faq.get("@id") != f"{canonical}#faq":
+        problems.append(f"{where}: FAQPage @id {faq.get('@id')!r} (esperado {canonical}#faq)")
+    if faq.get("inLanguage") != expected_lang(where):
+        problems.append(f"{where}: FAQPage inLanguage {faq.get('inLanguage')!r} (esperado {expected_lang(where)!r})")
+    entities = faq.get("mainEntity")
+    if not isinstance(entities, list) or not entities:
+        problems.append(f"{where}: FAQPage mainEntity ausente ou vazio")
+        return
+    if required and len(entities) != required:
+        problems.append(f"{where}: FAQPage com {len(entities)} perguntas (esperado {required})")
+
+    visible = compact_text(" ".join(head.text_parts))
+    names: list[str] = []
+    for pos, entity in enumerate(entities, 1):
+        if not isinstance(entity, dict) or entity.get("@type") != "Question":
+            problems.append(f"{where}: FAQPage mainEntity {pos} não é Question")
+            continue
+        name = entity.get("name")
+        answer = entity.get("acceptedAnswer")
+        answer_text = answer.get("text") if isinstance(answer, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            problems.append(f"{where}: FAQPage Question {pos} sem name")
+            continue
+        names.append(name)
+        if not isinstance(answer, dict) or answer.get("@type") != "Answer" or not isinstance(answer_text, str) or not answer_text.strip():
+            problems.append(f"{where}: FAQPage Question {name!r} sem acceptedAnswer Answer/text")
+            continue
+        if compact_text(name) not in visible:
+            problems.append(f"{where}: pergunta do FAQPage não aparece visível na página ({name!r})")
+        if compact_text(answer_text) not in visible:
+            problems.append(f"{where}: resposta do FAQPage não aparece visível na página ({name!r})")
+    if len(names) != len(set(names)):
+        problems.append(f"{where}: FAQPage com pergunta repetida")
+    if names:
+        _faq_pages.add(where)
 
 
 def check_home(problems: list[str]) -> None:
@@ -405,6 +478,7 @@ def check_page(url: str, known: set[str]) -> list[str]:
     found = nodes(head, where, problems)
     if GUIDE.match(where):
         check_article(head, found, where, problems)
+        check_faq(head, found, where, problems)
     lists = of_type(found, "BreadcrumbList")
     if not lists:
         return problems + [f"{where}: sem BreadcrumbList"]
@@ -458,7 +532,8 @@ def main() -> int:
         f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; "
         f"{len(pages)} páginas com BreadcrumbList, rodapé e <html lang> do idioma; "
         f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível "
-        f"({len(_card_guides)} com o card e o começo do alt dele na prévia); "
+        f"({len(_card_guides)} com o card e o começo do alt dele na prévia; "
+        f"{len(_faq_pages)} com FAQPage e texto visível); "
         f"404 de /docs e /en/docs no layout e no idioma"
     )
     return 0
