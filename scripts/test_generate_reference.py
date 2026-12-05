@@ -175,6 +175,33 @@ class PublicReferenceCheck(unittest.TestCase):
         self.assertEqual(self.generate(), 0)
         self.assertEqual(self.snapshot(), before)
 
+    def test_deleted_committed_file_is_drift(self) -> None:
+        (self.root / "public/openapi.yaml").unlink()
+        rc, out = self.check_public()
+        self.assertEqual(rc, 1)
+        self.assertIn("1 of 6 committed files differ", out)
+        self.assertIn("  public/openapi.yaml: ", out)
+
+    def test_published_spec_lists_our_servers_not_the_engine_ones(self) -> None:
+        self.spec = fake_spec()
+        self.spec["servers"] = [{"url": "https://mcpbrain.valor.digital"}]
+        self.assertEqual(self.generate(), 0)
+        want = [gr.PUBLIC_REST, "http://localhost:7438"]
+        as_json = json.loads((self.root / "public/openapi.json").read_text(encoding="utf-8"))
+        as_yaml = gr.yaml.safe_load((self.root / "public/openapi.yaml").read_text(encoding="utf-8"))
+        self.assertEqual([s["url"] for s in as_json["servers"]], want)
+        self.assertEqual([s["url"] for s in as_yaml["servers"]], want)
+        self.assertEqual(self.check_public()[0], 0)
+
+    def test_write_mode_rebuilds_the_cli_pages_from_the_committed_help_when_npm_is_down(self) -> None:
+        pages = [self.root / "content/docs/cli-reference.mdx", self.root / "content/docs/en/cli-reference.mdx"]
+        want = [page.read_text(encoding="utf-8") for page in pages]
+        for page in pages:
+            page.write_text("stale\n", encoding="utf-8")
+        self.help = None
+        self.assertEqual(self.generate(), 0)
+        self.assertEqual([page.read_text(encoding="utf-8") for page in pages], want)
+
     def test_write_mode_and_check_agree_after_a_regeneration(self) -> None:
         self.spec = fake_spec("Store a memory, deduplicated")
         self.help = fake_help("0.2.4")
