@@ -27,6 +27,14 @@ dateModified when it falls on a later day in Brasília. A guide that carries
 FAQPage JSON-LD has one such node, and every Question name and acceptedAnswer
 text appears in the visible text of the same page.
 
+Every docs page has an og:image. A page that shares the generated image
+(/og/docs/<slug>/image.png, /en/og/docs/<slug>/image.png: every page without a
+card) shares its own page's image, 1200x630 in og:image:width/height, which
+answers 200 image/*, the same twitter:image, and an og:image:alt of at most
+420 characters that says what the image draws: the card label of the page's
+language, its <h1> and its meta description, whole or cut like a card's alt;
+twitter:image:alt is equal.
+
 Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
 and has the mailto and the WhatsApp link (two contact signals for the audit).
 
@@ -71,6 +79,12 @@ GUIDE = re.compile(r"^(/en)?/docs/guides/[^/]+$")
 CARD_DIR = "/guides/"
 # X takes at most 420 characters in twitter:image:alt (SHARE_ALT_MAX in lib/guide-card.ts).
 SHARE_ALT_MAX = 420
+# The image app/og/docs and app/en/og/docs render for a page, and its size
+# (DOCS_OG_SIZE in lib/og.tsx).
+GENERATED_IMAGE = re.compile(r"^(/en)?/og/docs(/[^?#]*)?/image\.png$")
+GENERATED_SIZE = ("1200", "630")
+# What the alt calls the generated image, per <html lang> (ALT_PREFIX in lib/og.tsx).
+GENERATED_ALT_LABEL = {"pt-BR": "Card das docs do ValorBrain", "en": "ValorBrain docs card"}
 BRASILIA = timezone(timedelta(hours=-3))  # no DST since 2019
 # A path no docs page will ever have, per language, and the <h1> its 404 shows.
 NOT_FOUND = {
@@ -415,6 +429,60 @@ def check_share_alt(head: Head, card: str, where: str, problems: list[str]) -> N
         problems.append(f"{where}: og:image:alt não é o começo do alt do card ({card}) na página")
 
 
+_generated_pages: set[str] = set()
+
+
+def generated_image_path(where: str) -> str:
+    """The generated image of the page at where: /docs/a -> /og/docs/a/image.png."""
+    lang, rest = ("/en", where[3:]) if where.startswith("/en/") else ("", where)
+    return f"{lang}/og{rest}/image.png"
+
+
+def check_generated_alt(head: Head, where: str, problems: list[str]) -> None:
+    """A page that shares the generated image says in the alt what it draws: the page's title."""
+    _generated_pages.add(where)
+    og_image = head.meta.get("og:image", "")
+    path = urlparse(og_image).path
+    if path != generated_image_path(where):
+        problems.append(f"{where}: og:image {og_image} não é a imagem gerada desta página ({generated_image_path(where)})")
+    if head.meta.get("twitter:image") != og_image:
+        problems.append(f"{where}: twitter:image {head.meta.get('twitter:image')!r} ≠ og:image {og_image!r}")
+    size = (head.meta.get("og:image:width"), head.meta.get("og:image:height"))
+    if size != GENERATED_SIZE:
+        problems.append(f"{where}: og:image:width/height {size} (esperado {GENERATED_SIZE})")
+    if not image_ok(og_image):
+        problems.append(f"{where}: og:image {og_image} não responde 200 image/*")
+    alt = head.meta.get("og:image:alt", "")
+    if not alt.strip():
+        problems.append(f"{where}: imagem gerada ({path}) sem og:image:alt")
+        return
+    if len(alt) > SHARE_ALT_MAX:
+        problems.append(f"{where}: og:image:alt com {len(alt)} caracteres (máximo {SHARE_ALT_MAX})")
+    twitter = head.meta.get("twitter:image:alt")
+    if twitter != alt:
+        problems.append(f"{where}: twitter:image:alt {twitter!r} ≠ og:image:alt {alt!r}")
+    title = " ".join(head.h1[0].split()) if head.h1 else ""
+    said = " ".join(alt.split())
+    if not title:
+        problems.append(f"{where}: sem <h1> para conferir o alt da imagem gerada")
+    elif title not in said:
+        problems.append(f"{where}: og:image:alt {alt!r} não traz o título da página ({title!r})")
+    else:
+        drawn = generated_alt(title, head.meta.get("description", ""), where)
+        start = said[:-1] if said.endswith("…") else said
+        if said != drawn and not (len(drawn) > SHARE_ALT_MAX and drawn.startswith(start)):
+            problems.append(f"{where}: og:image:alt {alt!r} não é o que a imagem gerada desenha ({drawn!r})")
+
+
+def generated_alt(title: str, description: str, where: str) -> str:
+    """docsOgImageAlt in lib/og.tsx before the cut: card label of the language, title, description."""
+    head = f"{GENERATED_ALT_LABEL[expected_lang(where)]}: {title}"
+    body = " ".join(description.split())
+    if not body:
+        return head
+    return f"{head}{' ' if head[-1] in '.!?…' else '. '}{body}"
+
+
 def check_article(head: Head, found: list[dict], where: str, problems: list[str]) -> None:
     articles = of_type(found, "TechArticle")
     if len(articles) != 1:
@@ -475,6 +543,11 @@ def check_page(url: str, known: set[str]) -> list[str]:
         return [f"{where}: {err}"]
     check_html_lang(head, where, problems)
     check_footer_links(head, where, problems)
+    og_image = head.meta.get("og:image", "")
+    if not og_image:
+        problems.append(f"{where}: sem og:image")
+    elif GENERATED_IMAGE.match(urlparse(og_image).path):
+        check_generated_alt(head, where, problems)
     found = nodes(head, where, problems)
     if GUIDE.match(where):
         check_article(head, found, where, problems)
@@ -530,7 +603,8 @@ def main() -> int:
     guides = sum(1 for u in pages if GUIDE.match(u[len(CANONICAL):]))
     print(
         f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; "
-        f"{len(pages)} páginas com BreadcrumbList, rodapé e <html lang> do idioma; "
+        f"{len(pages)} páginas com BreadcrumbList, rodapé e <html lang> do idioma "
+        f"({len(_generated_pages)} com a imagem gerada e o alt do que ela desenha); "
         f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível "
         f"({len(_card_guides)} com o card e o começo do alt dele na prévia; "
         f"{len(_faq_pages)} com FAQPage e texto visível); "

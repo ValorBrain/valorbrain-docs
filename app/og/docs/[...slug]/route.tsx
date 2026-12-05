@@ -1,7 +1,7 @@
 import { getPageImageUrl, source, DEFAULT_LOCALE } from '@/lib/source';
 import { notFound } from 'next/navigation';
 import { ImageResponse } from 'next/og';
-import { DocsOGImage } from '@/lib/og';
+import { DOCS_OG_SIZE, DocsOGImage } from '@/lib/og';
 import { appName } from '@/lib/shared';
 
 export const revalidate = false;
@@ -13,10 +13,7 @@ export async function GET(_req: Request, { params }: RouteContext<'/og/docs/[...
 
   return new ImageResponse(
     <DocsOGImage title={page.data.title} description={page.data.description} site={appName} />,
-    {
-      width: 1200,
-      height: 630,
-    },
+    { ...DOCS_OG_SIZE },
   );
 }
 
