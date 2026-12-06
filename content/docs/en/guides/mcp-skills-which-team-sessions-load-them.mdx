@@ -1,6 +1,19 @@
 ---
 title: "Your MCP server ships a skill. Which sessions load it?"
 description: "Skills over MCP is in beta in Claude Code. On a Team plan it's off by default, and claude -p, CI, the Agent SDK and LLM gateways never load it. A preflight script."
+faq:
+  - question: "Does claude -p load skills from an MCP server?"
+    answer: "No. Anthropic's docs list claude -p, GitHub Actions, the Agent SDK, cloud sessions and claude remote-control server mode among the sessions where MCP skills are not supported. A rule a CI job must follow belongs in the committed instruction file or in a tool result."
+  - question: "Why does a Team plan member see the server's tools but no skill?"
+    answer: "On Team and Enterprise, for members who sign in with /login, MCP skills are off until an admin turns them on: the Skills over MCP switch in Organization settings > Connectors for claude.ai connectors, and disableDirectMcpSkills set to false in managed settings for every other server."
+  - question: "Which Claude Code version loads skills from MCP servers?"
+    answer: "Version 2.1.331 or later, published to npm on November 23, 2026, with a Fable model or Claude Opus 4.8, Sonnet 5, Haiku 5.5 or later, and a server that speaks MCP revision 2026-07-28 or later."
+  - question: "Does DISABLE_TELEMETRY=0 keep MCP skills on?"
+    answer: "No. DISABLE_TELEMETRY turns off feature-flag fetching with any non-empty value, 0 and false included, and MCP skills need flag fetching. The same happens when an organization sets it in the env block of managed settings."
+  - question: "Can a team pre-approve the skills of a server shared in .mcp.json?"
+    answer: "No. An allow rule for a server's skills works in user or managed settings, for servers added at user or local scope and for managed servers, but not for connectors, .mcp.json servers or plugin servers. In auto mode, the default, a changed skill loads without a prompt."
+  - question: "Where should a rule every agent run must follow live?"
+    answer: "In the instruction file committed to the repository (CLAUDE.md, AGENTS.md) when it is a standing rule, and behind a tool call when it is a fact that changes, such as a dated keyed fact in ValorBrain read with memory_prepare. Tool results reach claude -p, the Agent SDK, Codex and Cursor; MCP skills do not."
 ---
 
 Your platform lead adds a `release-checklist` skill to the team's internal MCP server, so every agent cuts a release the same way. On her Max plan, `/internal:release-checklist` shows up the same afternoon. The next morning, three things happen. Two developers on the company's Team plan see the server's tools but no skill. The nightly job that tags releases with `claude -p` cuts one without the checklist. And the developer whose traffic goes through the company's LLM gateway never sees the skill at all. Nobody gets an error.
@@ -33,10 +46,12 @@ The Skills extension page says SDK and host support "is still being implemented"
 | Bedrock, Google Cloud, Foundry, a custom `ANTHROPIC_BASE_URL`, `apiKeyHelper`, `ANTHROPIC_AUTH_TOKEN` | No | Listed under connections where MCP skills "aren't supported" |
 | Feature-flag fetching off (`DISABLE_TELEMETRY`, `DO_NOT_TRACK`, `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`) | No | Skills from MCP servers are on the list of what "you can't" use with fetching off |
 | A model older than Opus 4.8, Sonnet 5 or Haiku 5.5 | No | You need "a Fable model, or Claude Opus 4.8, Sonnet 5, Haiku 5.5, or later" |
-| HIPAA, zero data retention or FERPA organizations | No | Listed under compliance settings; the changelog adds customer-managed keys for skills from connectors |
+| HIPAA, zero data retention or FERPA organizations | No | The docs list HIPAA and zero data retention under compliance settings, and customer-managed keys for connectors; the changelog adds FERPA |
 | Connectors, Desktop extensions and `claude_desktop_config.json` servers in the Desktop app | No | Listed under servers in the Desktop app |
 
 Read the rows against the opening story and every surprise has a line. The Team plan developers are in row four. The nightly job is in row seven. The developer behind the gateway is in row eight. One row is easy to miss: `DISABLE_TELEMETRY` turns flag fetching off with any value, and the env-vars page says that "setting it to `0` or `false` still opts out". A dev container that sets `DISABLE_TELEMETRY=0`, meaning to keep telemetry on, also loses MCP skills.
+
+The same row catches organizations that followed Anthropic's own recipe to [turn telemetry off for everyone](https://code.claude.com/docs/en/managed-settings#turn-telemetry-off-for-your-organization): `DISABLE_TELEMETRY` in the `env` block of managed settings. That page says the variable "also turns off feature-flag fetching" for the developers the policy reaches. An admin who sets `disableDirectMcpSkills` to `false` and keeps that block still gets no MCP skills, and nothing in the developer's shell shows why.
 
 A clean CI container is a first session on every run, so it starts without the flags an earlier session saved. On a runner, though, `claude -p` already rules skills out.
 
@@ -80,7 +95,7 @@ Anthropic scans skills from some connectors before a version loads. It "doesn't 
 
 ## Check a session before you count on it
 
-[`mcp-skills-preflight.py`](/guides/mcp-skills-preflight.py) checks the conditions from the table above that can be read from outside Claude Code. That's the CLI version, the four flag-fetching variables, cloud provider variables, `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN`, `apiKeyHelper` in the settings files, `disableDirectMcpSkills` in this machine's managed files, a CI environment and the model setting. It prints variable names and file paths, never a value, and uses only the standard library. Run it where the session runs: your shell, the dev container, the CI step.
+[`mcp-skills-preflight.py`](/guides/mcp-skills-preflight.py) checks the conditions from the table above that can be read from outside Claude Code. That's the CLI version, the four flag-fetching variables (plus `DISABLE_GROWTHBOOK`, the older name of `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`), cloud provider variables, `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN`, each in the shell and in the `env` block of every settings file, managed ones included. Then `apiKeyHelper` in the settings files, `disableDirectMcpSkills` in this machine's managed files, a CI environment and the model setting. It prints variable names, file paths, the CLI version and the model name, never a token, a URL or any other value, and uses only the standard library. Run it where the session runs: your shell, the dev container, the CI step.
 
 ```bash
 curl -sO https://docs.valorbrain.com.br/guides/mcp-skills-preflight.py
@@ -129,11 +144,37 @@ A skill can still tell the agent which tool to call. A tool result is never the 
 - **Didn't run:** a session that loads a skill from a server. Our machine is below 2.1.331, so we couldn't watch a skill load, see a prompt for a changed version, or see `claude -p` skip one. Everything in the table and the switches section is what Anthropic's documentation said on the date below.
 - **Didn't test a ValorBrain skill through this path.** This guide is about where a rule has to live so every session gets it. We make no claim here about ValorBrain serving skills over MCP.
 
+## Frequently asked questions
+
+### Does claude -p load skills from an MCP server?
+
+No. Anthropic's docs list claude -p, GitHub Actions, the Agent SDK, cloud sessions and claude remote-control server mode among the sessions where MCP skills are not supported. A rule a CI job must follow belongs in the committed instruction file or in a tool result.
+
+### Why does a Team plan member see the server's tools but no skill?
+
+On Team and Enterprise, for members who sign in with /login, MCP skills are off until an admin turns them on: the Skills over MCP switch in Organization settings > Connectors for claude.ai connectors, and disableDirectMcpSkills set to false in managed settings for every other server.
+
+### Which Claude Code version loads skills from MCP servers?
+
+Version 2.1.331 or later, published to npm on November 23, 2026, with a Fable model or Claude Opus 4.8, Sonnet 5, Haiku 5.5 or later, and a server that speaks MCP revision 2026-07-28 or later.
+
+### Does DISABLE_TELEMETRY=0 keep MCP skills on?
+
+No. DISABLE_TELEMETRY turns off feature-flag fetching with any non-empty value, 0 and false included, and MCP skills need flag fetching. The same happens when an organization sets it in the env block of managed settings.
+
+### Can a team pre-approve the skills of a server shared in .mcp.json?
+
+No. An allow rule for a server's skills works in user or managed settings, for servers added at user or local scope and for managed servers, but not for connectors, .mcp.json servers or plugin servers. In auto mode, the default, a changed skill loads without a prompt.
+
+### Where should a rule every agent run must follow live?
+
+In the instruction file committed to the repository (CLAUDE.md, AGENTS.md) when it is a standing rule, and behind a tool call when it is a fact that changes, such as a dated keyed fact in ValorBrain read with memory_prepare. Tool results reach claude -p, the Agent SDK, Codex and Cursor; MCP skills do not.
+
 ## Checklist
 
 - Every developer is on Claude Code 2.1.331 or later, and the dev container image is too.
 - On Team or Enterprise: the switch matching the server is on. That's the connector switch for claude.ai connectors and `"disableDirectMcpSkills": false` in the top admin source for everything else, and no admin source sets `true`.
-- No session that should load skills sets `DISABLE_TELEMETRY` (any value), `DO_NOT_TRACK=1`, `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, or goes through a gateway, a cloud provider or `apiKeyHelper`.
+- No session that should load skills sets `DISABLE_TELEMETRY` (any value), `DO_NOT_TRACK=1`, `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, in the shell or in the `env` block of any settings file, managed settings included, or goes through a gateway, a cloud provider or `apiKeyHelper`.
 - You decided per server how skills load: an `ask` or `deny` rule for servers you don't control, and you know that `allow` doesn't cover `.mcp.json` servers.
 - Nothing a CI job, an SDK agent, Codex or Cursor must follow lives only in a skill.
 - The preflight runs in the dev container and in the CI step, and `/skills` shows the skill on one machine of each kind.
