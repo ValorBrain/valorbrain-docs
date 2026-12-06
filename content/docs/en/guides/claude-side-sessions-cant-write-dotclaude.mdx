@@ -3,7 +3,7 @@ title: "Side sessions can't write .claude/. What to move"
 description: "Since Claude desktop 18.19841, a session started by another session can't write .claude/. We measured 6 paths in 5 CLI modes. An audit script and what to move."
 faq:
   - question: "Why can't a Claude desktop session write to the .claude folder anymore?"
-    answer: "Since Claude desktop 18.19841.1 (December 1, 2026), a session started by another session in the same folder, without a worktree of its own, is refused every write under that folder's .claude/, CLAUDE.md included, in every permission mode. The refusal comes from a guard in the desktop app, so bypass mode and allow rules don't change it."
+    answer: "Since Claude desktop 18.19841.1 (December 1, 2026), a session started by another session in the same folder, without a worktree of its own, can't write under that folder's .claude/ or CLAUDE.md: auto and bypass mode refuse, the other modes ask, and an unattended session is refused. The check is a guard in the desktop app that runs before the CLI's permissions, so allow rules don't change it."
   - question: "Does an allow rule like Edit(.claude/**) let Claude Code write to .claude?"
     answer: "No. In our CLI test on 2.1.329, a Write to .claude/seats/ or .claude/skills/ still asked in default and acceptEdits mode with Write(.claude/**) and Edit(.claude/**) in the allow list, and dontAsk denied it even with --allowedTools Write. Only bypassPermissions wrote it."
   - question: "Which paths under .claude can an agent still write?"
@@ -26,7 +26,7 @@ Claude desktop **18.19841.1**, released on December 1, 2026, added a check befor
 
 What the reports say, as of December 6:
 
-- [#113663](https://github.com/anthropics/claude-code/issues/113663), "Claude can no longer write to the .claude folder", opened December 3, still open, with reports from Windows and macOS. The last builds named in the reports, 18.35363.0 and 18.35363.2, still have it.
+- [#113663](https://github.com/anthropics/claude-code/issues/113663), "Claude can no longer write to the .claude folder", opened December 3, still open. The reports name build 18.19841.1 on Windows, and none says yet whether the later 18.35363 builds changed it.
 - [#113564](https://github.com/anthropics/claude-code/issues/113564) says the same sessions can't edit `CLAUDE.md` either.
 - [#113709](https://github.com/anthropics/claude-code/issues/113709): an isolated agent's `EnterWorktree` into `.claude/worktrees/...` is refused, although the worktrees docs describe that path.
 - [#112825](https://github.com/anthropics/claude-code/issues/112825), from November 28, is an earlier false positive of the same family of guard.
@@ -37,9 +37,9 @@ We didn't reproduce the desktop guard: there's no desktop app on the Linux machi
 
 ## What the CLI already did with .claude/
 
-The desktop guard is new, but the CLI has protected `.claude/` for a while. Anthropic's [permission modes](https://code.claude.com/docs/en/permission-modes) page lists protected paths: the repo's `.claude/`, `.mcp.json`, `.claude.json` and a few more. A write there asks in default and `acceptEdits` mode, goes to the classifier in auto mode, is denied in `dontAsk` mode and goes through in `bypassPermissions`. The page adds that an allow rule such as `Edit(.claude/**)` doesn't pre-approve these writes, and that Bash redirects and `tee` targets are checked the same way.
+The desktop guard is new, but the CLI has protected `.claude/` for a while. Anthropic's [permission modes](https://code.claude.com/docs/en/permission-modes) page lists protected paths: the repo's `.claude/`, `.mcp.json`, `.claude.json`, and others such as `.git`, `.vscode` and the shell rc files. A write there asks in default and `acceptEdits` mode, goes to the classifier in auto mode, is denied in `dontAsk` mode and goes through in `bypassPermissions`. The page adds that an allow rule such as `Edit(.claude/**)` doesn't pre-approve these writes, and the [Permissions](https://code.claude.com/docs/en/permissions) page says shell redirects and `tee` targets go through the same protected-path check.
 
-The exceptions the docs name: `.claude/worktrees/`, plan files, Markdown auto memory under `~/.claude/projects/<project>/memory/`, and subagent memory Markdown in `.claude/agent-memory/`.
+The exceptions the docs name: `.claude/worktrees/`, plan files, Markdown auto memory under `~/.claude/projects/<project>/memory/`, and subagent memory Markdown in `.claude/agent-memory/` (or `.claude/agent-memory-local/` for a subagent with local memory). The two memory exemptions don't apply in a session started with `--restricted`.
 
 So a workflow that writes notes into `.claude/` already broke in `claude -p` with `dontAsk`, in CI, and every time someone ran it in default mode and walked away. The desktop update made it break in the place people were used to it working.
 
@@ -68,8 +68,8 @@ Two rows to read twice. `.claude/agent-memory/*.md` is the one `.claude/` path a
 
 [`dotclaude-audit.py`](/guides/dotclaude-audit.py) walks a repo's `.claude/` and puts every file in one of three groups:
 
-- **config**: what Claude Code loads. That's `settings.json`, `settings.local.json`, `CLAUDE.md`, and the `rules/`, `skills/`, `agents/`, `commands/`, `hooks/` and `output-styles/` folders, plus `.mcp.json` and `.claude.json` at the root.
-- **exempt**: `.claude/worktrees/` and Markdown under `.claude/agent-memory/`, the paths the CLI documents as writable.
+- **config**: what Claude Code loads. That's `settings.json`, `settings.local.json`, `CLAUDE.md`, `AGENTS.md`, the desktop's `launch.json`, and the `rules/`, `skills/`, `agents/`, `commands/`, `workflows/`, `hooks/` and `output-styles/` folders, plus `.mcp.json` and `.claude.json` at the root.
+- **exempt**: `.claude/worktrees/` and Markdown under `.claude/agent-memory/` and `.claude/agent-memory-local/`, the paths the CLI documents as writable.
 - **move**: everything else, which is data an agent writes.
 
 It marks each file as in git or untracked, reads only file names and git's index (never contents), uses only the standard library, and exits 1 when something is in **move**, so it can gate a CI step.
@@ -109,7 +109,7 @@ Note `state.json`: it's under `agent-memory/`, but the exemption covers Markdown
 
 **Working data leaves `.claude/`.** Handoffs, seat files, ledgers, status markers and run logs go to a folder of their own at the repo root, such as `agent-notes/`, listed in `.gitignore` if it shouldn't be committed. Point the coordinator's instructions at the new path. In the CLI, that folder writes in `acceptEdits` and `bypassPermissions` without an allow rule, and in `dontAsk` with `--allowedTools Write`. We didn't test whether the desktop guard lets a side session write a root-level folder. The reports only describe `.claude/` and `CLAUDE.md`.
 
-**Use a worktree for each worker if your setup allows it.** The guard targets sessions that share a plain folder without a worktree of their own. A worker in its own worktree writes its own copy of the files. But #113709 shows a worktree path under `.claude/worktrees/` being refused too, so check this on your build before you count on it.
+**Use a worktree for each worker if your setup allows it.** The guard targets sessions that share a plain folder without a worktree of their own. A worker in its own worktree writes its own copy of the files, and in #113709 that write worked. What #113709 shows refused is an agent switching into another agent's worktree under `.claude/worktrees/`, so give each worker its own and check this on your build before you count on it.
 
 **Don't rely on `agent-memory/` as the way out yet.** It's exempt in the CLI and we watched it work in all five modes. The desktop comment only mentions "plan and memory markdown files", and we couldn't check whether that covers `.claude/agent-memory/`.
 
@@ -125,7 +125,7 @@ Note `state.json`: it's under `agent-memory/`, but the exemption covers Markdown
 
 ### Why can't a Claude desktop session write to the .claude folder anymore?
 
-Since Claude desktop 18.19841.1 (December 1, 2026), a session started by another session in the same folder, without a worktree of its own, is refused every write under that folder's .claude/, CLAUDE.md included, in every permission mode. The refusal comes from a guard in the desktop app, so bypass mode and allow rules don't change it.
+Since Claude desktop 18.19841.1 (December 1, 2026), a session started by another session in the same folder, without a worktree of its own, can't write under that folder's .claude/ or CLAUDE.md: auto and bypass mode refuse, the other modes ask, and an unattended session is refused. The check is a guard in the desktop app that runs before the CLI's permissions, so allow rules don't change it.
 
 ### Does an allow rule like `Edit(.claude/**)` let Claude Code write to .claude?
 

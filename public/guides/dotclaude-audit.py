@@ -13,12 +13,12 @@ another session.
 
 Each file lands in one of three groups:
 
-  config   Claude Code loads it (settings, CLAUDE.md, rules, skills, agents,
-           commands, hooks, output styles). Keep it, and change it only from a
-           session a person opened.
+  config   Claude Code loads it (settings, CLAUDE.md, AGENTS.md, launch.json,
+           rules, skills, agents, commands, workflows, hooks, output styles).
+           Keep it, and change it only from a session a person opened.
   exempt   A path the CLI documents as writable: .claude/worktrees/ and
-           Markdown under .claude/agent-memory/. Not confirmed for a Desktop
-           side session.
+           Markdown under .claude/agent-memory/ or .claude/agent-memory-local/
+           (subagent memory). Not confirmed for a Desktop side session.
   move     Anything else: data an agent writes. Move it out of .claude/.
 
 Exit code 0 when nothing is in "move", 1 when something is, 2 on bad input.
@@ -29,8 +29,14 @@ import os
 import subprocess
 import sys
 
-CONFIG_FILES = {"settings.json", "settings.local.json", "CLAUDE.md", "CLAUDE.local.md"}
-CONFIG_DIRS = {"rules", "skills", "agents", "commands", "hooks", "output-styles"}
+CONFIG_FILES = {
+    "settings.json", "settings.local.json", "CLAUDE.md", "CLAUDE.local.md",
+    "AGENTS.md", "launch.json",
+}
+CONFIG_DIRS = {
+    "rules", "skills", "agents", "commands", "workflows", "hooks", "output-styles",
+}
+MEMORY_DIRS = {"agent-memory", "agent-memory-local"}
 ROOT_PROTECTED = [".mcp.json", ".claude.json"]
 
 
@@ -43,7 +49,7 @@ def classify(rel):
         return "config"
     if parts[0] == "worktrees":
         return "exempt"
-    if parts[0] == "agent-memory" and rel.endswith(".md"):
+    if parts[0] in MEMORY_DIRS and rel.endswith(".md"):
         return "exempt"
     return "move"
 
@@ -60,9 +66,12 @@ def tracked(repo):
 
 
 def main(argv):
+    if "-h" in argv or "--help" in argv:
+        print(__doc__.strip())
+        return 0
     as_json = "--json" in argv
     args = [a for a in argv if a != "--json"]
-    if len(args) > 1:
+    if len(args) > 1 or any(a.startswith("-") for a in args):
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         return 2
     repo = os.path.abspath(args[0] if args else ".")
