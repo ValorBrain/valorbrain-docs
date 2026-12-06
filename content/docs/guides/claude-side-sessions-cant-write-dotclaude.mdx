@@ -18,6 +18,10 @@ Você roda uma sessão coordenadora no app Claude desktop. Ela abre duas sessõe
 
 É uma trava proposital, não uma instalação quebrada. Este guia explica o que mudou no app desktop, o que a CLI já fazia com `.claude/` antes disso, o que medimos em 35 execuções da CLI, um script que separa a sua pasta `.claude/` entre o que fica e o que sai, e para onde levar o que sai.
 
+<a href="/guides/claude-side-sessions-cant-write-dotclaude-pt.png">
+  <img src="/guides/claude-side-sessions-cant-write-dotclaude-pt.png" alt="Card: O código foi gravado. O handoff, não. Uma sessão coordenadora, aberta por você no Claude desktop, abre duas sessões de trabalho na mesma pasta, sem worktree própria, uma para a API e outra para os testes, e espera um handoff de cada uma. As duas gravam o código, em src/api e em tests, mas o handoff em .claude/seats/api/handoff.md e em .claude/seats/tests/handoff.md não é gravado, e o app responde: “This session only shares the folder, so it can’t edit them.” Linhas verdes ligam cada sessão ao código que ela gravou; linhas vermelhas tracejadas, terminadas num X, ligam cada uma ao seu handoff. No alto, o que a trava do Claude desktop 18.19841.1 faz, segundo os relatos: os modos auto e bypass recusam; default, accept edits e plan pedem permissão; uma sessão sem ninguém olhando é recusada; regra de allow não muda nada. Na faixa, para onde vai cada coisa: settings, hooks, skills e CLAUDE.md ficam, e quem muda é uma pessoa; handoff, registro e status vão para agent-notes/ na raiz do repositório; nota que outra máquina lê vai por uma chamada de ferramenta. No rodapé, o script do guia, dotclaude-audit.py, que separa o que fica e o que sai de .claude/, e o endereço do guia, docs.valorbrain.com.br." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que mudou no app desktop
 
 O Claude desktop **18.19841.1**, lançado em 1º de dezembro de 2026, passou a checar cada chamada de ferramenta de arquivo. A checagem vale para uma sessão que outra sessão abriu (de uma sessão, de um cartão de handoff ou de um fork `/btw`) na mesma pasta comum, sem worktree própria. Essa sessão não grava nada dentro do `.claude/` da pasta. A recusa diz:
