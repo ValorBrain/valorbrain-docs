@@ -34,6 +34,7 @@
     "agent-remembers-old-tool-call-mcp-schema-change",
     "secrets-coding-agents-write-into-repo-files",
     "claude-dispatch-retirement-what-to-save",
-    "mcp-skills-which-team-sessions-load-them"
+    "mcp-skills-which-team-sessions-load-them",
+    "claude-side-sessions-cant-write-dotclaude"
   ]
 }

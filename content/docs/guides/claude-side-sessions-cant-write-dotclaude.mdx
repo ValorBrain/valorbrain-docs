@@ -1,0 +1,157 @@
+---
+title: "Sessão aberta por outra não grava em .claude/. O que mudar"
+description: "Desde o Claude desktop 18.19841, sessão aberta por outra sessão não grava em .claude/. Medimos 6 caminhos em 5 modos da CLI. Um script e o que tirar de lá."
+faq:
+  - question: "Por que uma sessão do Claude desktop não consegue mais gravar na pasta .claude?"
+    answer: "Desde o Claude desktop 18.19841.1 (1º de dezembro de 2026), uma sessão aberta por outra sessão na mesma pasta, sem worktree própria, tem recusada toda escrita dentro do .claude/ daquela pasta, CLAUDE.md inclusive, em qualquer modo de permissão. A recusa vem de uma trava do app desktop, então o modo bypass e as regras de allow não mudam nada."
+  - question: "Uma regra de allow como Edit(.claude/**) deixa o Claude Code gravar em .claude?"
+    answer: "Não. No nosso teste da CLI 2.1.329, um Write em .claude/seats/ ou .claude/skills/ continuou pedindo permissão nos modos default e acceptEdits com Write(.claude/**) e Edit(.claude/**) na lista de allow, e o dontAsk recusou mesmo com --allowedTools Write. Só o bypassPermissions gravou."
+  - question: "Quais caminhos dentro de .claude um agente ainda consegue gravar?"
+    answer: "A documentação de permissões da Anthropic isenta .claude/worktrees/ e os Markdown em .claude/agent-memory/, além dos arquivos de plano e da auto memory fora do repositório. No nosso teste da CLI, .claude/agent-memory/coord/notes.md foi gravado nos cinco modos. Não está confirmado se a trava do desktop isenta os mesmos caminhos."
+  - question: "Como consertar um fluxo que grava handoffs em .claude?"
+    answer: "Tire de .claude/ todo arquivo que um agente escreve enquanto trabalha (handoffs, registros, marcadores de status, notas), para uma pasta como agent-notes/ ou para uma chamada de ferramenta, e deixe .claude/ para a configuração que uma pessoa muda a partir de uma sessão que ela mesma abriu. O script deste guia lista o que mover."
+  - question: "O bypassPermissions passa por cima da proteção do .claude?"
+    answer: "Na CLI, sim: no nosso teste o bypassPermissions gravou todos os caminhos que tentamos, .claude/settings.local.json inclusive. No app desktop, não: a trava recusa escrita em .claude/ nos modos bypass e auto para sessões abertas por outra sessão."
+---
+
+Você roda uma sessão coordenadora no app Claude desktop. Ela abre duas sessões de trabalho na mesma pasta, uma para a API e outra para os testes, e cada uma deve deixar uma nota curta em `.claude/seats/<nome>/handoff.md` quando termina. Isso funcionava semana passada. Desde a atualização do app em 1º de dezembro, as sessões param na nota com "this session only shares the folder, so it can't edit them". O código que escreveram está certo. O handoff que a coordenadora esperava nunca é gravado, e a sessão não consegue resolver isso de dentro.
+
+É uma trava proposital, não uma instalação quebrada. Este guia explica o que mudou no app desktop, o que a CLI já fazia com `.claude/` antes disso, o que medimos em 35 execuções da CLI, um script que separa a sua pasta `.claude/` entre o que fica e o que sai, e para onde levar o que sai.
+
+## O que mudou no app desktop
+
+O Claude desktop **18.19841.1**, lançado em 1º de dezembro de 2026, passou a checar cada chamada de ferramenta de arquivo. A checagem vale para uma sessão que outra sessão abriu (de uma sessão, de um cartão de handoff ou de um fork `/btw`) na mesma pasta comum, sem worktree própria. Essa sessão não grava nada dentro do `.claude/` da pasta. A recusa diz:
+
+> "...is in this folder's .claude folder, which can hold settings, instructions, or hooks for the session whose folder this is. This session only shares the folder, so it can't edit them. Tell the user what you wanted to change instead."
+
+O que os relatos dizem, em 6 de dezembro:
+
+- [#113663](https://github.com/anthropics/claude-code/issues/113663), "Claude can no longer write to the .claude folder", aberta em 3 de dezembro e ainda aberta, com relatos no Windows e no macOS. As versões mais novas citadas, 18.35363.0 e 18.35363.2, continuam com a trava.
+- [#113564](https://github.com/anthropics/claude-code/issues/113564) diz que essas sessões também não editam o `CLAUDE.md`.
+- [#113709](https://github.com/anthropics/claude-code/issues/113709): o `EnterWorktree` de um agente isolado para `.claude/worktrees/...` é recusado, embora a documentação de worktrees descreva esse caminho.
+- [#112825](https://github.com/anthropics/claude-code/issues/112825), de 28 de novembro, é um falso positivo anterior da mesma família de trava.
+
+Um comentário na #113663 leu o código do app e contou o que decide. Os modos auto e bypass sempre recusam `.claude/`. Default, Accept Edits e Plan perguntariam. Sessões sem ninguém olhando recusam. Desanexar a sessão não resolve, e as regras de allow não valem porque a checagem roda antes das permissões da própria CLI. Só "a narrow set of plan and memory markdown files" fica isento. A saída que o comentário dá: fazer a mudança "from the session you opened in that folder yourself".
+
+Não reproduzimos a trava do desktop: não há app desktop na máquina Linux onde testamos. Tudo nesta seção vem desses relatos.
+
+## O que a CLI já fazia com .claude/
+
+A trava do desktop é nova, mas a CLI protege `.claude/` faz tempo. A página de [modos de permissão](https://code.claude.com/docs/en/permission-modes) da Anthropic lista os caminhos protegidos: o `.claude/` do repositório, `.mcp.json`, `.claude.json` e mais alguns. Uma escrita ali pede permissão nos modos default e `acceptEdits`, vai para o classificador no modo auto, é recusada no `dontAsk` e passa no `bypassPermissions`. A página diz ainda que uma regra de allow como `Edit(.claude/**)` não aprova essas escritas de antemão, e que redirecionamentos do Bash e alvos de `tee` passam pela mesma checagem.
+
+As exceções que a documentação cita: `.claude/worktrees/`, arquivos de plano, a auto memory em Markdown em `~/.claude/projects/<projeto>/memory/` e a memória de subagente em Markdown em `.claude/agent-memory/`.
+
+Ou seja, um fluxo que grava notas em `.claude/` já quebrava no `claude -p` com `dontAsk`, na CI, e toda vez que alguém rodava no modo default e saía de perto. A atualização do desktop fez quebrar justo onde as pessoas estavam acostumadas a ver funcionar.
+
+## O que medimos
+
+Rodamos o Claude Code **2.1.329** no Linux com `claude -p` contra uma Messages API falsa local. O servidor falso faz o turno do modelo ser uma chamada de ferramenta fixa, então nenhum modelo é chamado e o resultado depende só da checagem de permissão. Cada execução é um repositório git novo e uma pasta de config nova, com um `Write` de uma nota de duas linhas.
+
+| Caminho gravado | default | acceptEdits | acceptEdits + regras de allow | dontAsk + allow | bypassPermissions |
+| --- | --- | --- | --- | --- | --- |
+| `.claude/seats/coord/handoff.md` | pede | pede | pede | recusado | gravado |
+| `.claude/skills/release/SKILL.md` | pede | pede | pede | recusado | gravado |
+| `.claude/settings.local.json` | pede | pede | pede | recusado | gravado |
+| `.claude/agent-memory/coord/notes.md` | gravado | gravado | gravado | gravado | gravado |
+| `CLAUDE.md` | pede | gravado | gravado | recusado | gravado |
+| `agent-notes/handoff.md` | pede | gravado | gravado | recusado | gravado |
+
+"Pede" quer dizer que a execução parou num pedido de permissão que ninguém podia responder: no `claude -p`, é uma escrita que falhou. Para `.claude/seats/` a mensagem diz "which is a sensitive file". As regras de allow eram `Write(.claude/**)`, `Edit(.claude/**)`, `Write` e `Edit` no `.claude/settings.json` do projeto, e não mudaram nada para nenhum caminho dentro de `.claude/`.
+
+A coluna `dontAsk` pede uma nota: nas nossas execuções, as regras de allow do arquivo de settings do projeto não abriram nem `agent-notes/` (um `Edit` sozinho também não). Então repetimos com `--allowedTools Write` na linha de comando. Aí `agent-notes/handoff.md` foi gravado e `.claude/seats/coord/handoff.md` continuou recusado. No `dontAsk`, a pasta de fora precisa de um allow que a execução de fato leia, e `.claude/` continua fechado mesmo com ele.
+
+O shell não contorna. No `acceptEdits` com `Bash(mkdir *)` e `Bash(printf *)` liberados, `mkdir -p .claude/seats/coord && printf "next: ship\n" > .claude/seats/coord/handoff.md` parou pedindo aprovação das duas partes. O mesmo comando apontado para `agent-notes/` rodou.
+
+Duas linhas para ler de novo. `.claude/agent-memory/*.md` é o único caminho de `.claude/` que o agente gravou em todos os modos, como a documentação diz. E o `bypassPermissions` gravou tudo, `settings.local.json` inclusive, o oposto do que você quer de um agente que só ia deixar uma nota.
+
+## Separe a sua pasta .claude/
+
+O [`dotclaude-audit.py`](/guides/dotclaude-audit.py) percorre o `.claude/` de um repositório e põe cada arquivo num de três grupos:
+
+- **config**: o que o Claude Code carrega. São `settings.json`, `settings.local.json`, `CLAUDE.md` e as pastas `rules/`, `skills/`, `agents/`, `commands/`, `hooks/` e `output-styles/`, mais `.mcp.json` e `.claude.json` na raiz.
+- **exempt**: `.claude/worktrees/` e os Markdown dentro de `.claude/agent-memory/`, os caminhos que a CLI documenta como graváveis.
+- **move**: todo o resto, que são dados que um agente escreve.
+
+Ele marca cada arquivo como versionado no git ou não, lê só nomes de arquivo e o índice do git (nunca o conteúdo), usa só a biblioteca padrão e sai com 1 quando há algo em **move**, para servir de trava num passo de CI.
+
+```bash
+curl -sO https://docs.valorbrain.com.br/guides/dotclaude-audit.py
+python3 dotclaude-audit.py /caminho/do/repo; echo "exit=$?"
+```
+
+Num repositório de exemplo montado como a história do começo, em 6 de dezembro de 2026:
+
+```text
+config  (loaded by Claude Code: edit from a session you opened)
+  .claude/settings.json  [in git]
+  .claude/settings.local.json  [untracked]
+  .claude/hooks/pre.sh  [untracked]
+  .claude/skills/release/SKILL.md  [in git]
+  .mcp.json
+exempt  (CLI allows agent writes; not confirmed in Desktop side sessions)
+  .claude/agent-memory/coord/notes.md  [untracked]
+  .claude/worktrees/
+move    (agent-written data: move out of .claude/)
+  .claude/agent-memory/coord/state.json  [untracked]
+  .claude/ledger/decisions.jsonl  [in git]
+  .claude/seats/coord/handoff.md  [untracked]
+
+3 file(s) an agent may need to write live under .claude/.
+A side session or an unattended run can't write them there.
+exit=1
+```
+
+Repare no `state.json`: está dentro de `agent-memory/`, mas a isenção cobre só Markdown. Com `--json` sai a mesma lista para outro script ler.
+
+## Para onde vai o que sai
+
+**A config fica, e quem muda é uma pessoa.** Settings, hooks, skills, regras, agentes, comandos e `CLAUDE.md` mudam o que toda sessão seguinte faz, e é exatamente isso que a trava protege. Quando uma sessão de trabalho acha que um deles deve mudar, ela escreve a mudança proposta como um patch fora de `.claude/`, por exemplo `agent-notes/proposed/settings.patch`, e avisa na mensagem final. Você aplica a partir de uma sessão que abriu naquela pasta, a saída que o comentário da #113663 dá.
+
+**Os dados de trabalho saem de `.claude/`.** Handoffs, arquivos de assento, registros, marcadores de status e logs de execução vão para uma pasta própria na raiz do repositório, como `agent-notes/`, no `.gitignore` se não devem ir para o git. Aponte as instruções da coordenadora para o caminho novo. Na CLI, essa pasta grava no `acceptEdits` e no `bypassPermissions` sem regra de allow, e no `dontAsk` com `--allowedTools Write`. Não testamos se a trava do desktop deixa uma sessão aberta por outra gravar numa pasta da raiz. Os relatos só descrevem `.claude/` e `CLAUDE.md`.
+
+**Uma worktree para cada sessão de trabalho, se o seu fluxo permitir.** A trava mira sessões que dividem uma pasta comum sem worktree própria. Uma sessão na própria worktree grava na própria cópia dos arquivos. Mas a #113709 mostra um caminho de worktree em `.claude/worktrees/` sendo recusado também, então confira na sua versão antes de contar com isso.
+
+**Não conte com o `agent-memory/` como saída ainda.** Na CLI ele é isento e vimos funcionar nos cinco modos. O comentário sobre o desktop só fala em "plan and memory markdown files", e não conseguimos checar se isso inclui `.claude/agent-memory/`.
+
+**Notas do time podem passar por uma chamada de ferramenta.** Uma nota salva por uma ferramenta MCP é uma chamada de ferramenta, não uma escrita de arquivo em `.claude/`. No ValorBrain, a sessão de trabalho registra o handoff com `memory_store` ou um fato com chave e data, e a coordenadora lê com `memory_prepare`. Isso também chega a sessões em outras máquinas e na CI, o que um arquivo num checkout só não faz. Não rodamos isso dentro de uma sessão do desktop aberta por outra, então não dizemos que passa por aquela trava. Só dizemos que não grava em `.claude/`. [Handoff entre agentes de código](/docs/guides/handoff-between-coding-agents-what-to-carry) mostra o que um handoff deve levar.
+
+## O que rodamos e o que não rodamos
+
+- **Rodamos:** 30 execuções da CLI (6 caminhos, 5 modos) mais 5 de controle (duas variações de `dontAsk`, uma escrita em `.claude/` com `--allowedTools Write`, e um redirecionamento do shell para `.claude/` e para `agent-notes/`) no Claude Code 2.1.329, Linux, `claude -p` contra uma Messages API falsa, em 6 de dezembro de 2026. Depois o script num repositório de exemplo, com e sem pasta `.claude/`.
+- **Não rodamos:** o app Claude desktop. A trava, a mensagem, as versões em que aparece e os caminhos isentos vêm da #113663, da #113564, da #113709 e da #112825 e da leitura de código publicada lá.
+- **Não testamos:** o modo auto na CLI (ele precisa do classificador, que chama um modelo), uma sessão do desktop aberta por outra gravando `agent-notes/` ou `.claude/agent-memory/`, nem uma chamada de ferramenta MCP feita de uma sessão dessas.
+
+## Perguntas frequentes
+
+### Por que uma sessão do Claude desktop não consegue mais gravar na pasta .claude?
+
+Desde o Claude desktop 18.19841.1 (1º de dezembro de 2026), uma sessão aberta por outra sessão na mesma pasta, sem worktree própria, tem recusada toda escrita dentro do .claude/ daquela pasta, CLAUDE.md inclusive, em qualquer modo de permissão. A recusa vem de uma trava do app desktop, então o modo bypass e as regras de allow não mudam nada.
+
+### Uma regra de allow como `Edit(.claude/**)` deixa o Claude Code gravar em .claude?
+
+Não. No nosso teste da CLI 2.1.329, um Write em .claude/seats/ ou .claude/skills/ continuou pedindo permissão nos modos default e acceptEdits com `Write(.claude/**)` e `Edit(.claude/**)` na lista de allow, e o dontAsk recusou mesmo com --allowedTools Write. Só o bypassPermissions gravou.
+
+### Quais caminhos dentro de .claude um agente ainda consegue gravar?
+
+A documentação de permissões da Anthropic isenta .claude/worktrees/ e os Markdown em .claude/agent-memory/, além dos arquivos de plano e da auto memory fora do repositório. No nosso teste da CLI, .claude/agent-memory/coord/notes.md foi gravado nos cinco modos. Não está confirmado se a trava do desktop isenta os mesmos caminhos.
+
+### Como consertar um fluxo que grava handoffs em .claude?
+
+Tire de .claude/ todo arquivo que um agente escreve enquanto trabalha (handoffs, registros, marcadores de status, notas), para uma pasta como agent-notes/ ou para uma chamada de ferramenta, e deixe .claude/ para a configuração que uma pessoa muda a partir de uma sessão que ela mesma abriu. O script deste guia lista o que mover.
+
+### O bypassPermissions passa por cima da proteção do .claude?
+
+Na CLI, sim: no nosso teste o bypassPermissions gravou todos os caminhos que tentamos, .claude/settings.local.json inclusive. No app desktop, não: a trava recusa escrita em .claude/ nos modos bypass e auto para sessões abertas por outra sessão.
+
+## Checklist
+
+- O `dotclaude-audit.py` sai com 0 em todo repositório onde uma sessão abre outras.
+- Handoffs, registros e arquivos de status ficam fora de `.claude/`, e as instruções da coordenadora apontam para o caminho novo.
+- As sessões de trabalho propõem mudança de config como patch fora de `.claude/`, e uma pessoa aplica a partir de uma sessão que abriu.
+- Nenhuma execução sem ninguém olhando depende do `bypassPermissions` para gravar uma nota.
+- Execuções em `dontAsk` têm um allow explícito para a pasta que gravam.
+- O que outra máquina ou a CI precisa ler passa por uma chamada de ferramenta, não por um arquivo num checkout só.
+
+Fontes, lidas em 6 de dezembro de 2026: GitHub, issues de anthropics/claude-code [#113663](https://github.com/anthropics/claude-code/issues/113663), [#113564](https://github.com/anthropics/claude-code/issues/113564), [#113709](https://github.com/anthropics/claude-code/issues/113709) e [#112825](https://github.com/anthropics/claude-code/issues/112825); Claude Code, [Permission modes: protected paths](https://code.claude.com/docs/en/permission-modes), [Permissions](https://code.claude.com/docs/en/permissions) e [Desktop](https://code.claude.com/docs/en/desktop).
+
+Próximos: [Subagentes e worktrees](/docs/guides/subagents-and-worktrees-what-parallel-agents-share) para o que agentes em paralelo dividem, [Agentes no cron ou na CI](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para o que uma execução sem ninguém olhando recebe ao começar, e [A senha que o seu agente de código anotou](/docs/guides/secrets-coding-agents-write-into-repo-files) para o que mais acaba no `.claude/settings.local.json`.
