@@ -1,0 +1,143 @@
+---
+title: "Seu servidor MCP entrega uma skill. Quais sessões carregam?"
+description: "Skills over MCP está em beta no Claude Code. No plano Team vem desligado, e claude -p, CI, o Agent SDK e gateways de LLM nunca carregam. Um script de checagem."
+---
+
+A pessoa que cuida da plataforma adiciona uma skill `release-checklist` ao servidor MCP interno do time, para todo agente fechar release do mesmo jeito. No plano Max dela, `/internal:release-checklist` aparece na mesma tarde. Na manhã seguinte, três coisas acontecem. Dois devs no plano Team da empresa veem as ferramentas do servidor, mas nenhuma skill. O job noturno que marca releases com `claude -p` fecha um sem o checklist. E o dev cujo tráfego passa pelo gateway de LLM da empresa nunca vê a skill. Ninguém recebe erro.
+
+Nada disso é bug. A Anthropic lançou Skills over MCP em 24 de novembro de 2026, em beta, e a documentação diz quem recebe e quem não recebe. Este guia junta essa lista numa tabela, explica as duas chaves de admin nos planos Team e Enterprise, mostra o que o modo auto faz quando o servidor muda uma skill, traz um script que diz se uma sessão vai carregar skills e termina com o que não deve morar só numa skill quando todo run precisa seguir.
+
+## O que saiu
+
+Um servidor MCP agora pode entregar [skills](https://code.claude.com/docs/en/skills) junto com as ferramentas. O servidor implementa a [extensão Skills](https://modelcontextprotocol.io/extensions/skills/overview) do MCP (`io.modelcontextprotocol/skills`): declara a extensão, responde `skills/list` e `skills/get` e serve os arquivos por `resources/read`. No Claude Code, uma skill de um servidor chamado `docs` se chama `docs:pdf`. Connectors e servidores de plugin ganham prefixo, como `claude_ai_Docs:pdf`.
+
+Três fatos do changelog e da documentação dão o contorno do resto:
+
+- Precisa do Claude Code **v2.1.331 ou mais novo**. Essa versão saiu no npm em 23 de novembro. A máquina onde escrevemos isto ainda estava na 2.1.329 quando conferimos.
+- Em **Pro, Max e Ultra** vem ligado. Em **Team e Enterprise**, para quem entra com `/login`, fica desligado até um admin ligar.
+- O servidor precisa falar a revisão **2026-07-28** do MCP ou mais nova. A própria linha de troubleshooting da documentação: sem linha **Protocol** na página do servidor em `/mcp`, o servidor não fala.
+
+A página da extensão Skills diz que o suporte em SDKs e hosts "is still being implemented". Então uma skill servida pelo seu servidor chega às sessões do Claude Code que cumprem as condições abaixo. Não chega ao Codex, ao Cursor nem a outro cliente, a não ser que ele implemente a extensão.
+
+## Onde uma skill do seu servidor carrega
+
+| Sessão ou configuração | Carrega skills MCP? | O que a documentação diz |
+| --- | --- | --- |
+| Terminal (inclusive JetBrains) ou sessão local na aba Code do app Desktop, v2.1.331+ | Sim, quando o resto da tabela permite | "You can use MCP skills in a terminal, including in JetBrains IDEs, and in local sessions you start in the Desktop app" |
+| Extensão do VS Code | Em liberação | "they're rolling out and turn on without a setting" |
+| `/login` em Pro, Max ou Ultra | Sim | "MCP skills are on" |
+| `/login` em Team ou Enterprise | Não, até um admin ligar | "they're off until your organization turns them on" |
+| Token de longa duração de qualquer plano | Sim, mas sem connectors do claude.ai | Com token, "claude.ai connectors don't load, so you can use skills only from other MCP servers" |
+| API key ou login do Console | Ainda não | "rolling out: off now, and on by default when the rollout reaches you" |
+| `claude -p`, GitHub Actions, Agent SDK, sessões na nuvem, `claude remote-control` em modo servidor | Não | Listados entre as sessões em que skills MCP "aren't supported" |
+| Bedrock, Google Cloud, Foundry, `ANTHROPIC_BASE_URL` próprio, `apiKeyHelper`, `ANTHROPIC_AUTH_TOKEN` | Não | Listados entre as conexões em que skills MCP "aren't supported" |
+| Busca de feature flags desligada (`DISABLE_TELEMETRY`, `DO_NOT_TRACK`, `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`) | Não | Skills de servidores MCP estão na lista do que "you can't" usar sem a busca |
+| Modelo anterior a Opus 4.8, Sonnet 5 ou Haiku 5.5 | Não | Precisa de "a Fable model, or Claude Opus 4.8, Sonnet 5, Haiku 5.5, or later" |
+| Organizações com HIPAA, retenção zero de dados ou FERPA | Não | Listadas em configurações de compliance; o changelog acrescenta chaves gerenciadas pelo cliente para skills de connectors |
+| Connectors, extensões do Desktop e servidores do `claude_desktop_config.json` no app Desktop | Não | Listados entre os servidores do app Desktop |
+
+Leia as linhas contra a história do começo e cada surpresa tem a sua. Os devs do plano Team estão na quarta linha. O job noturno, na sétima. O dev atrás do gateway, na oitava. Uma linha passa fácil: `DISABLE_TELEMETRY` desliga a busca de flags com qualquer valor, e a página de variáveis de ambiente diz que "setting it to `0` or `false` still opts out". Um dev container que define `DISABLE_TELEMETRY=0` querendo manter a telemetria ligada também perde as skills MCP.
+
+Um container de CI limpo é primeira sessão em todo run, então começa sem as flags que uma sessão anterior salvou. Num runner, porém, o `claude -p` já tira as skills do jogo.
+
+## Duas chaves no Team e no Enterprise
+
+A documentação divide os servidores em dois, e cada metade tem a sua chave:
+
+- **Connectors do claude.ai.** Um Owner liga **Skills over MCP** em Organization settings > Connectors. A configuração **Skills** da organização também precisa estar ligada (no layout novo de admin ela se chama **Plugins**, em Organization settings > Policy).
+- **Todos os outros servidores**: os que as pessoas adicionam com `claude mcp add`, os de um `.mcp.json` versionado, os de plugin. Aqui a chave é a configuração gerenciada `disableDirectMcpSkills`, com `false` na fonte de admin de maior prioridade que você usa:
+
+```json
+{
+  "disableDirectMcpSkills": false
+}
+```
+
+No Linux e no WSL a fonte em arquivo é `/etc/claude-code/managed-settings.json`. No macOS é `/Library/Application Support/ClaudeCode/managed-settings.json`, e no Windows `C:\Program Files\ClaudeCode\managed-settings.json`. Duas regras da referência de configurações pesam quando há várias fontes de admin. Um `true` em qualquer uma vence: "If any admin source sets `true`, the skills stay off". E o Claude Code ignora um `false` no registro HKCU do Windows.
+
+Então o time da história do começo precisa da configuração gerenciada, não da chave de connectors, porque o servidor interno entrou pelo `.mcp.json`. Ligar a chave de connectors não mudaria nada para ele.
+
+## O que o modo auto faz com uma skill que mudou
+
+Um servidor pode mudar as skills a qualquer hora. O que acontece depois depende do modo de permissão:
+
+- **Modo auto, o padrão.** Sem pergunta. "The classifier decides whether the skill loads, without reading it."
+- **Manual ou `acceptEdits`.** Com pergunta. **Allow this version** pula a pergunta "until the server changes the skill's files", e aí ela volta.
+- **Uma regra `ask`, ou um connector em Restrict to Ask.** Pergunta toda vez, mesmo nos modos auto e `bypassPermissions`.
+
+As regras usam o nome do servidor. Com um servidor chamado `internal`:
+
+| Para | Em | Regra |
+| --- | --- | --- |
+| Bloquear todas as skills dele, inclusive digitadas como comando | `deny` | `Skill(mcp__internal__*)` |
+| Bloquear uma skill | `deny` | `Skill(internal:release-checklist)` |
+| Ser perguntado toda vez que uma carregar | `ask` | `Skill(mcp__internal__*)` |
+| Aprovar toda versão | `allow` | `Skill(mcp__internal__*)` |
+
+A regra `allow` tem um porém para times. Ela vale em configurações de usuário ou gerenciadas, para servidores adicionados em escopo de usuário ou local e para servidores gerenciados, "but not for connectors, `.mcp.json` servers, or plugin servers". Um servidor que o time compartilha pelo `.mcp.json` não pode ser pré-aprovado assim. No modo Manual todo mundo recebe pergunta a cada versão nova, e no modo auto ninguém recebe.
+
+A Anthropic analisa skills de alguns connectors antes de uma versão carregar. Ela "doesn't scan skills from other connectors or servers, including Directory servers added with `claude mcp add`". O changelog diz a consequência sem rodeio: "a skill can direct Claude to run code, so use servers you trust".
+
+## Confira uma sessão antes de contar com ela
+
+[`mcp-skills-preflight.py`](/guides/mcp-skills-preflight.py) confere as condições da tabela que dá para ler de fora do Claude Code: a versão da CLI, as quatro variáveis da busca de flags, as variáveis de provedor de nuvem, `ANTHROPIC_BASE_URL` e `ANTHROPIC_AUTH_TOKEN`, `apiKeyHelper` nos arquivos de configuração, `disableDirectMcpSkills` nos arquivos gerenciados da máquina, ambiente de CI e a configuração de modelo. Ele imprime nomes de variáveis e caminhos de arquivo, nunca um valor, e usa só a biblioteca padrão. Rode onde a sessão roda: no seu shell, no dev container, no passo do CI.
+
+```bash
+curl -sO https://docs.valorbrain.com.br/guides/mcp-skills-preflight.py
+python3 mcp-skills-preflight.py; echo "exit=$?"
+```
+
+Na máquina onde este guia foi escrito, em 6 de dezembro de 2026:
+
+```text
+BLOCK claude 2.1.329 < 2.1.331: MCP skills need 2.1.331 or later
+CHECK disableDirectMcpSkills not set in /etc/claude-code: on Team/Enterprise with /login, skills from servers you add stay off unless an admin source sets false
+
+1 blocker(s). Inside Claude Code, /status (Features row) and /mcp (Protocol row) confirm the rest.
+exit=1
+```
+
+A mesma máquina, com o ambiente que um job de CI atrás de um gateway pode ter (`CI=true`, `DISABLE_TELEMETRY=0`, `ANTHROPIC_BASE_URL` apontando para um gateway):
+
+```text
+BLOCK claude 2.1.329 < 2.1.331: MCP skills need 2.1.331 or later
+BLOCK feature-flag fetching is off because of: DISABLE_TELEMETRY
+BLOCK ANTHROPIC_BASE_URL is set (custom endpoint or token: not supported for MCP skills)
+CHECK disableDirectMcpSkills not set in /etc/claude-code: on Team/Enterprise with /login, skills from servers you add stay off unless an admin source sets false
+BLOCK CI environment: claude -p, GitHub Actions and the Agent SDK don't load MCP skills
+
+4 blocker(s). Inside Claude Code, /status (Features row) and /mcp (Protocol row) confirm the rest.
+exit=1
+```
+
+O script não enxerga o seu plano, como você entrou, perfis MDM nem configurações gerenciadas pelo servidor. Dentro do Claude Code, o `/status` mostra uma linha **Features** quando alguma variável desligou a busca de flags, e o `/skills` lista o que carregou de fato. O `claude --debug=mcp` registra o resto.
+
+## Para que serve uma skill, e o que ela não carrega
+
+Uma skill cabe num procedimento que uma pessoa ou uma sessão interativa vai buscar: como fechar release, como rodar o checklist de migração, como escrever o resumo de incidente. Se uma sessão não carrega, alguém nota que falta no `/skills` e pergunta.
+
+Uma regra que todo run precisa seguir é outra coisa. "Os testes de pagamentos estão em quarentena até o dia 12" ou "nunca marcar release na sexta" tem que chegar ao job noturno com `claude -p`, ao agente no SDK, à sessão no Codex e à sessão no Cursor, e a tabela diz que nenhum deles carrega skills MCP. Coloque isso onde todo run lê:
+
+- **Regra permanente vai no arquivo de instruções versionado no repositório** (`CLAUDE.md`, `AGENTS.md`). Todo harness carrega do checkout, no terminal e no CI. [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repo](/docs/guides/claude-md-agents-md-cursor-rules-one-source) mostra como manter uma fonte só para os três.
+- **Fato que muda** (uma data, um responsável, um congelamento, uma decisão com o motivo) vai onde o run lê por uma chamada de ferramenta. Resultado de ferramenta chega a todo cliente que chama as ferramentas do servidor, `claude -p` incluído. No ValorBrain isso é um fato com chave, com data e fonte. O run pega pelo `memory_prepare` no começo da sessão, uma chamada de ferramenta MCP comum, então funciona no `claude -p`, no Agent SDK, no Codex e no Cursor. [Agente em cron ou CI](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) mostra como fazer o job falhar quando o servidor não carregou.
+
+Uma skill ainda pode dizer ao agente qual ferramenta chamar. Um resultado de ferramenta nunca é a única cópia de um procedimento que uma pessoa pode querer ler.
+
+## O que rodamos e o que não rodamos
+
+- **Rodamos:** o script de checagem na nossa máquina, duas vezes, como mostrado. A checagem de versão bate com o que o npm informa: 2.1.331 publicada em 23 de novembro de 2026, e 2.1.337 a mais recente em 6 de dezembro.
+- **Não rodamos:** uma sessão carregando skill de um servidor. Nossa máquina está abaixo da 2.1.331, então não vimos uma skill carregar, a pergunta para uma versão alterada, nem o `claude -p` pular uma. Tudo na tabela e na seção das chaves é o que a documentação da Anthropic dizia na data abaixo.
+- **Não testamos uma skill do ValorBrain por esse caminho.** Este guia é sobre onde uma regra precisa morar para toda sessão receber. Não afirmamos aqui nada sobre o ValorBrain servir skills por MCP.
+
+## Checklist
+
+- Todo dev está no Claude Code 2.1.331 ou mais novo, e a imagem do dev container também.
+- No Team ou Enterprise: a chave que corresponde ao servidor está ligada. É a chave de connectors para connectors do claude.ai e `"disableDirectMcpSkills": false` na fonte de admin de maior prioridade para o resto, e nenhuma fonte de admin define `true`.
+- Nenhuma sessão que deveria carregar skills define `DISABLE_TELEMETRY` (qualquer valor), `DO_NOT_TRACK=1`, `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` ou `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, nem passa por gateway, provedor de nuvem ou `apiKeyHelper`.
+- Você decidiu por servidor como as skills carregam: regra `ask` ou `deny` para servidores que você não controla, sabendo que `allow` não cobre servidores do `.mcp.json`.
+- Nada que um job de CI, um agente no SDK, o Codex ou o Cursor precisa seguir mora só numa skill.
+- O script de checagem roda no dev container e no passo do CI, e o `/skills` mostra a skill numa máquina de cada tipo.
+
+Fontes, lidas em 6 de dezembro de 2026: Claude, [MCP servers now deliver skills](https://claude.com/changelog/mcp-servers-now-deliver-skills) (changelog, 24 de novembro de 2026); Claude Code, [MCP: Use skills from MCP servers](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers), [Environment variables: features that need feature-flag fetching](https://code.claude.com/docs/en/env-vars#features-that-need-feature-flag-fetching), [Settings reference: disableDirectMcpSkills](https://code.claude.com/docs/en/settings-reference#disabledirectmcpskills) e [Managed settings](https://code.claude.com/docs/en/managed-settings); Model Context Protocol, [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview); npm, horários de publicação de `@anthropic-ai/claude-code`.
+
+Próximo: [Agente em cron ou CI](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para o que um run sem terminal tem no começo, [Config de MCP no repositório, sem token no git](/docs/guides/share-mcp-server-config-without-committing-the-token) para o `.mcp.json` que o time divide, e [Envenenamento de memória numa memória compartilhada de agentes](/docs/guides/memory-poisoning-shared-agent-memory) para o que um servidor que você não controla pode injetar.

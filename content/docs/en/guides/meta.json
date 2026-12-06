@@ -33,6 +33,7 @@
     "claude-code-projects-what-your-team-can-share",
     "agent-remembers-old-tool-call-mcp-schema-change",
     "secrets-coding-agents-write-into-repo-files",
-    "claude-dispatch-retirement-what-to-save"
+    "claude-dispatch-retirement-what-to-save",
+    "mcp-skills-which-team-sessions-load-them"
   ]
 }
