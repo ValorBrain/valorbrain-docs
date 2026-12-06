@@ -94,6 +94,8 @@ NOT_FOUND = {
 FAQ_REQUIRED = {
     "/docs/guides/claude-dispatch-retirement-what-to-save": 6,
     "/en/docs/guides/claude-dispatch-retirement-what-to-save": 6,
+    "/docs/guides/mcp-skills-which-team-sessions-load-them": 6,
+    "/en/docs/guides/mcp-skills-which-team-sessions-load-them": 6,
 }
 
 
