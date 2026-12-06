@@ -1,0 +1,157 @@
+---
+title: "Side sessions can't write .claude/. What to move"
+description: "Since Claude desktop 18.19841, a session started by another session can't write .claude/. We measured 6 paths in 5 CLI modes. An audit script and what to move."
+faq:
+  - question: "Why can't a Claude desktop session write to the .claude folder anymore?"
+    answer: "Since Claude desktop 18.19841.1 (December 1, 2026), a session started by another session in the same folder, without a worktree of its own, can't write under that folder's .claude/ or CLAUDE.md: auto and bypass mode refuse, the other modes ask, and an unattended session is refused. The check is a guard in the desktop app that runs before the CLI's permissions, so allow rules don't change it."
+  - question: "Does an allow rule like Edit(.claude/**) let Claude Code write to .claude?"
+    answer: "No. In our CLI test on 2.1.329, a Write to .claude/seats/ or .claude/skills/ still asked in default and acceptEdits mode with Write(.claude/**) and Edit(.claude/**) in the allow list, and dontAsk denied it even with --allowedTools Write. Only bypassPermissions wrote it."
+  - question: "Which paths under .claude can an agent still write?"
+    answer: "Anthropic's permission docs exempt .claude/worktrees/ and Markdown under .claude/agent-memory/, plus plan files and auto memory outside the repo. In our CLI test, .claude/agent-memory/coord/notes.md was written in all five modes. Whether the desktop guard exempts the same paths is not confirmed."
+  - question: "How do I fix a workflow that writes handoffs into .claude?"
+    answer: "Move every file an agent writes while it works (handoffs, ledgers, status markers, notes) out of .claude/, to a folder like agent-notes/ or to a tool call, and keep .claude/ for config that a person changes from a session they opened. The audit script in this guide lists which files to move."
+  - question: "Does bypassPermissions skip the .claude protection?"
+    answer: "In the CLI, yes: in our test, bypassPermissions wrote every path we tried, .claude/settings.local.json included. In the desktop app, no: the guard refuses .claude/ writes in bypass and auto mode for sessions started by another session."
+---
+
+You run a coordinator session in the Claude desktop app. It starts two worker sessions in the same folder, one for the API and one for the tests, and each worker is supposed to leave a short note in `.claude/seats/<name>/handoff.md` when it finishes. That worked last week. Since the app updated on December 1, the workers stop at the note with "this session only shares the folder, so it can't edit them". The code they wrote is fine. The handoff the coordinator was waiting for never gets written, and the worker can't fix it from inside.
+
+This is a deliberate guard, not a broken install. This guide explains what changed in the desktop app, what the CLI already did with `.claude/` before that, what we measured in 35 runs of the CLI, a script that sorts your `.claude/` folder into what stays and what moves, and where the moved files can go.
+
+## What changed in the desktop app
+
+Claude desktop **18.19841.1**, released on December 1, 2026, added a check before every file tool call. It applies to a session that another session started (from a session, a handoff card or a `/btw` fork) in the same plain folder, without a worktree of its own. That session can't write anything under the folder's `.claude/`. The refusal reads:
+
+> "...is in this folder's .claude folder, which can hold settings, instructions, or hooks for the session whose folder this is. This session only shares the folder, so it can't edit them. Tell the user what you wanted to change instead."
+
+What the reports say, as of December 6:
+
+- [#113663](https://github.com/anthropics/claude-code/issues/113663), "Claude can no longer write to the .claude folder", opened December 3, still open. The reports name build 18.19841.1 on Windows, and none says yet whether the later 18.35363 builds changed it.
+- [#113564](https://github.com/anthropics/claude-code/issues/113564) says the same sessions can't edit `CLAUDE.md` either.
+- [#113709](https://github.com/anthropics/claude-code/issues/113709): an isolated agent's `EnterWorktree` into `.claude/worktrees/...` is refused, although the worktrees docs describe that path.
+- [#112825](https://github.com/anthropics/claude-code/issues/112825), from November 28, is an earlier false positive of the same family of guard.
+
+One commenter on #113663 read the app's code and reported what decides it. Auto and bypass mode always refuse `.claude/`. Default, Accept Edits and Plan would ask. Unattended sessions refuse. Detaching the session doesn't clear it, and allow rules don't apply because the check runs before the CLI's own permissions. Only "a narrow set of plan and memory markdown files" is exempt. The workaround in that comment: make the change "from the session you opened in that folder yourself".
+
+We didn't reproduce the desktop guard: there's no desktop app on the Linux machine we test on. Everything in this section comes from those reports.
+
+## What the CLI already did with .claude/
+
+The desktop guard is new, but the CLI has protected `.claude/` for a while. Anthropic's [permission modes](https://code.claude.com/docs/en/permission-modes) page lists protected paths: the repo's `.claude/`, `.mcp.json`, `.claude.json`, and others such as `.git`, `.vscode` and the shell rc files. A write there asks in default and `acceptEdits` mode, goes to the classifier in auto mode, is denied in `dontAsk` mode and goes through in `bypassPermissions`. The page adds that an allow rule such as `Edit(.claude/**)` doesn't pre-approve these writes, and the [Permissions](https://code.claude.com/docs/en/permissions) page says shell redirects and `tee` targets go through the same protected-path check.
+
+The exceptions the docs name: `.claude/worktrees/`, plan files, Markdown auto memory under `~/.claude/projects/<project>/memory/`, and subagent memory Markdown in `.claude/agent-memory/` (or `.claude/agent-memory-local/` for a subagent with local memory). The two memory exemptions don't apply in a session started with `--restricted`.
+
+So a workflow that writes notes into `.claude/` already broke in `claude -p` with `dontAsk`, in CI, and every time someone ran it in default mode and walked away. The desktop update made it break in the place people were used to it working.
+
+## What we measured
+
+We ran Claude Code **2.1.329** on Linux with `claude -p` against a local fake Messages API. The fake server makes the model's turn a fixed tool call, so no model is called and the result depends only on the permission check. Each run is a fresh git repo and a fresh config folder, with one `Write` of a two-line note.
+
+| Path written | default | acceptEdits | acceptEdits + allow rules | dontAsk + allow | bypassPermissions |
+| --- | --- | --- | --- | --- | --- |
+| `.claude/seats/coord/handoff.md` | asks | asks | asks | denied | written |
+| `.claude/skills/release/SKILL.md` | asks | asks | asks | denied | written |
+| `.claude/settings.local.json` | asks | asks | asks | denied | written |
+| `.claude/agent-memory/coord/notes.md` | written | written | written | written | written |
+| `CLAUDE.md` | asks | written | written | denied | written |
+| `agent-notes/handoff.md` | asks | written | written | denied | written |
+
+"Asks" means the run stopped with a permission request nobody could answer: in `claude -p`, that is a failed write. For `.claude/seats/` the message says "which is a sensitive file". The allow rules were `Write(.claude/**)`, `Edit(.claude/**)`, `Write` and `Edit` in the project's `.claude/settings.json`, and they changed nothing for any `.claude/` path.
+
+The `dontAsk` column needs a note: in our runs, the allow rules in the project's settings file didn't open even `agent-notes/` (a bare `Edit` rule didn't either). So we repeated it with `--allowedTools Write` on the command line. Then `agent-notes/handoff.md` was written and `.claude/seats/coord/handoff.md` was still denied. In `dontAsk`, the outside folder needs an allow that the run actually picks up, and `.claude/` stays closed even with one.
+
+The shell doesn't get around it. In `acceptEdits` with `Bash(mkdir *)` and `Bash(printf *)` allowed, `mkdir -p .claude/seats/coord && printf "next: ship\n" > .claude/seats/coord/handoff.md` stopped for approval of both parts. The same command aimed at `agent-notes/` ran.
+
+Two rows to read twice. `.claude/agent-memory/*.md` is the one `.claude/` path an agent could write in every mode, as the docs say. And `bypassPermissions` wrote everything, `settings.local.json` included, which is the opposite of what you want from an agent that only meant to leave a note.
+
+## Sort your .claude/ folder
+
+[`dotclaude-audit.py`](/guides/dotclaude-audit.py) walks a repo's `.claude/` and puts every file in one of three groups:
+
+- **config**: what Claude Code loads. That's `settings.json`, `settings.local.json`, `CLAUDE.md`, `AGENTS.md`, the desktop's `launch.json`, and the `rules/`, `skills/`, `agents/`, `commands/`, `workflows/`, `hooks/` and `output-styles/` folders, plus `.mcp.json` and `.claude.json` at the root.
+- **exempt**: `.claude/worktrees/` and Markdown under `.claude/agent-memory/` and `.claude/agent-memory-local/`, the paths the CLI documents as writable.
+- **move**: everything else, which is data an agent writes.
+
+It marks each file as in git or untracked, reads only file names and git's index (never contents), uses only the standard library, and exits 1 when something is in **move**, so it can gate a CI step.
+
+```bash
+curl -sO https://docs.valorbrain.com.br/guides/dotclaude-audit.py
+python3 dotclaude-audit.py /path/to/repo; echo "exit=$?"
+```
+
+On a sample repo set up like the opening story, on December 6, 2026:
+
+```text
+config  (loaded by Claude Code: edit from a session you opened)
+  .claude/settings.json  [in git]
+  .claude/settings.local.json  [untracked]
+  .claude/hooks/pre.sh  [untracked]
+  .claude/skills/release/SKILL.md  [in git]
+  .mcp.json
+exempt  (CLI allows agent writes; not confirmed in Desktop side sessions)
+  .claude/agent-memory/coord/notes.md  [untracked]
+  .claude/worktrees/
+move    (agent-written data: move out of .claude/)
+  .claude/agent-memory/coord/state.json  [untracked]
+  .claude/ledger/decisions.jsonl  [in git]
+  .claude/seats/coord/handoff.md  [untracked]
+
+3 file(s) an agent may need to write live under .claude/.
+A side session or an unattended run can't write them there.
+exit=1
+```
+
+Note `state.json`: it's under `agent-memory/`, but the exemption covers Markdown only. `--json` prints the same list for a script.
+
+## Where the moved files go
+
+**Config stays, and a person changes it.** Settings, hooks, skills, rules, agents, commands and `CLAUDE.md` change what every later session does, which is exactly what the guard protects. When a worker thinks one of them should change, it writes the proposed change as a patch outside `.claude/`, for example `agent-notes/proposed/settings.patch`, and says so in its final message. You apply it from a session you opened in that folder, the workaround the #113663 comment gives.
+
+**Working data leaves `.claude/`.** Handoffs, seat files, ledgers, status markers and run logs go to a folder of their own at the repo root, such as `agent-notes/`, listed in `.gitignore` if it shouldn't be committed. Point the coordinator's instructions at the new path. In the CLI, that folder writes in `acceptEdits` and `bypassPermissions` without an allow rule, and in `dontAsk` with `--allowedTools Write`. We didn't test whether the desktop guard lets a side session write a root-level folder. The reports only describe `.claude/` and `CLAUDE.md`.
+
+**Use a worktree for each worker if your setup allows it.** The guard targets sessions that share a plain folder without a worktree of their own. A worker in its own worktree writes its own copy of the files, and in #113709 that write worked. What #113709 shows refused is an agent switching into another agent's worktree under `.claude/worktrees/`, so give each worker its own and check this on your build before you count on it.
+
+**Don't rely on `agent-memory/` as the way out yet.** It's exempt in the CLI and we watched it work in all five modes. The desktop comment only mentions "plan and memory markdown files", and we couldn't check whether that covers `.claude/agent-memory/`.
+
+**Team notes can go through a tool call.** A note saved through an MCP tool is a tool call, not a file write under `.claude/`. In ValorBrain, a worker records its handoff with `memory_store` or a dated keyed fact, and the coordinator reads it with `memory_prepare`. That also reaches sessions on other machines and in CI, which a file in one checkout doesn't. We haven't run this inside a desktop side session, so we don't claim it gets past that guard. All we say is that it doesn't write `.claude/`. [Handing off between coding agents](/en/docs/guides/handoff-between-coding-agents-what-to-carry) covers what a handoff should carry.
+
+## What we ran and what we didn't
+
+- **Ran:** 30 CLI runs (6 paths, 5 modes) plus 5 control runs (two `dontAsk` variants, a `.claude/` write with `--allowedTools Write`, and a shell redirect into `.claude/` and into `agent-notes/`) on Claude Code 2.1.329, Linux, `claude -p` against a fake Messages API, on December 6, 2026. Then the audit script on a sample repo, with and without a `.claude/` folder.
+- **Didn't run:** the Claude desktop app. The guard, its message, the builds it's in and the exempt paths come from #113663, #113564, #113709 and #112825 and the code reading posted there.
+- **Didn't test:** auto mode in the CLI (it needs the classifier, which calls a model), a desktop side session writing `agent-notes/` or `.claude/agent-memory/`, or an MCP tool call from a desktop side session.
+
+## Frequently asked questions
+
+### Why can't a Claude desktop session write to the .claude folder anymore?
+
+Since Claude desktop 18.19841.1 (December 1, 2026), a session started by another session in the same folder, without a worktree of its own, can't write under that folder's .claude/ or CLAUDE.md: auto and bypass mode refuse, the other modes ask, and an unattended session is refused. The check is a guard in the desktop app that runs before the CLI's permissions, so allow rules don't change it.
+
+### Does an allow rule like `Edit(.claude/**)` let Claude Code write to .claude?
+
+No. In our CLI test on 2.1.329, a Write to .claude/seats/ or .claude/skills/ still asked in default and acceptEdits mode with `Write(.claude/**)` and `Edit(.claude/**)` in the allow list, and dontAsk denied it even with --allowedTools Write. Only bypassPermissions wrote it.
+
+### Which paths under .claude can an agent still write?
+
+Anthropic's permission docs exempt .claude/worktrees/ and Markdown under .claude/agent-memory/, plus plan files and auto memory outside the repo. In our CLI test, .claude/agent-memory/coord/notes.md was written in all five modes. Whether the desktop guard exempts the same paths is not confirmed.
+
+### How do I fix a workflow that writes handoffs into .claude?
+
+Move every file an agent writes while it works (handoffs, ledgers, status markers, notes) out of .claude/, to a folder like agent-notes/ or to a tool call, and keep .claude/ for config that a person changes from a session they opened. The audit script in this guide lists which files to move.
+
+### Does bypassPermissions skip the .claude protection?
+
+In the CLI, yes: in our test, bypassPermissions wrote every path we tried, .claude/settings.local.json included. In the desktop app, no: the guard refuses .claude/ writes in bypass and auto mode for sessions started by another session.
+
+## Checklist
+
+- `dotclaude-audit.py` exits 0 on every repo where sessions start other sessions.
+- Handoffs, ledgers and status files live outside `.claude/`, and the coordinator's instructions point at the new path.
+- Workers propose config changes as a patch outside `.claude/`, and a person applies them from a session they opened.
+- No unattended run depends on `bypassPermissions` to write a note.
+- `dontAsk` runs have an explicit allow for the folder they write.
+- Anything another machine or CI needs to read goes through a tool call, not a file in one checkout.
+
+Sources, read on December 6, 2026: GitHub, anthropics/claude-code issues [#113663](https://github.com/anthropics/claude-code/issues/113663), [#113564](https://github.com/anthropics/claude-code/issues/113564), [#113709](https://github.com/anthropics/claude-code/issues/113709) and [#112825](https://github.com/anthropics/claude-code/issues/112825); Claude Code, [Permission modes: protected paths](https://code.claude.com/docs/en/permission-modes), [Permissions](https://code.claude.com/docs/en/permissions) and [Desktop](https://code.claude.com/docs/en/desktop).
+
+Next: [Subagents and worktrees](/en/docs/guides/subagents-and-worktrees-what-parallel-agents-share) for what parallel agents share, [Agents in cron or CI](/en/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) for what an unattended run starts with, and [The password your coding agent wrote down](/en/docs/guides/secrets-coding-agents-write-into-repo-files) for what else ends up in `.claude/settings.local.json`.
