@@ -9,6 +9,10 @@ Two different problems hide in that story. The first is file drift: the same rul
 
 Everything said here about the tools was read in their documentation on 26 November 2026, and the Grok Build parts were read again on 1 December 2026: the documentation that used to be at cursor.com/docs now redirects to docs.grok.com and calls the product Grok Build. Those pages change often, so open the links before you rely on a detail.
 
+<a href="/guides/claude-md-agents-md-cursor-rules-one-source-en.png">
+  <img src="/guides/claude-md-agents-md-cursor-rules-one-source-en.png" alt="Card: Frozen on Tuesday. Shipped on Wednesday. Beside it, Tuesday’s line, production deploys are frozen until 1 December, and in red: three files (CLAUDE.md, .cursor/rules/ and AGENTS.md), and only one was edited. On the left, what each tool reads, per their docs on 2026-11-26: Claude Code reads AGENTS.md only if there is no CLAUDE.md; Grok Build and Codex read AGENTS.md. Their own files: CLAUDE.md and .claude/rules/*.md; .cursor/rules/*.mdc and .grok/rules/*.md; AGENTS.md and AGENTS.override.md. Outside the repo: ~/.claude/CLAUDE.md and CLAUDE.local.md; User Rules, Team Rules and ~/.grok/; ~/.codex/AGENTS.md. On the right, one source for what is decided. Step 1: CLAUDE.md starts with @AGENTS.md and travels with the repo; the root AGENTS.md, which all three read, holds build, test, lint, layout and naming. Green lines link each tool to what it loads; a dashed red one, ending in an X, links Claude Code to AGENTS.md. Step 2: what changes goes in a keyed fact in ValorBrain, over MCP: deploy.production.freeze, authority human, as_of 2026-11-24, frozen until 2026-12-01; keyed_facts_as_of shows why an agent shipped on Wednesday. In the band, why not in the file: it is context, not enforcement; last week’s branch has last week’s file; a stale Team Rule beats the fixed line; the line has no date and no author. Footer: Grok Build checked again on 2026-12-01; these pages change often." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## What each tool reads today
 
 | | Claude Code | Grok Build | Codex |
