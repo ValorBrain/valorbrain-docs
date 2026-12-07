@@ -424,6 +424,7 @@ z.object({
               as_of: z.string().optional().describe("Date filter (YYYY-MM-DD) — only facts valid at this date"),
               direction: z.enum(["outgoing", "incoming", "both"]).optional().default("both").describe("Relationship direction"),
               max_hops: z.number().int().min(1).max(4).optional().describe("Graph traversal depth (1=star only, 2-3=multihop). Default from VALORBRAIN_KG_MAX_HOPS (2)."),
+              limit: z.number().int().min(1).max(KG_QUERY_MAX_LIMIT).optional().describe(`Max facts returned, closest hops first (default ${KG_QUERY_DEFAULT_LIMIT}, max ${KG_QUERY_MAX_LIMIT}). A hub entity has tens of thousands of 2-hop facts; when the answer says it was truncated, raise this or narrow with direction / max_hops=1.`),
               vault: z.string().optional().describe("Named vault (omit for default vault)"),
             }),
     }
