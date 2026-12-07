@@ -1,0 +1,147 @@
+---
+title: "O Claude Code encerrou a sessão antes de salvar. Um hook que pede antes"
+description: "O seu CLAUDE.md manda atualizar o tracker depois de cada veredito, e a sessão termina duas horas de trabalho depois sem fazer isso. Um hook de Stop que pede uma vez, uma nota no SessionEnd para a próxima sessão e o que medimos em 9 execuções do Claude Code 2.1.329."
+faq:
+  - question: "Por que o Claude Code encerra a sessão sem salvar na memória, mesmo com o CLAUDE.md mandando?"
+    answer: "Uma regra no CLAUDE.md ou num arquivo de memória é uma instrução para o modelo, e o modelo decide quando segui-la. Nada no Claude Code confere se um salvamento aconteceu antes de um turno ou de uma sessão terminar. A issue #108351, que relatava isso, foi fechada sem correção, e a #114641 reabriu o assunto em 6 de dezembro de 2026. Para o salvamento virar condição e não pedido, confira num hook."
+  - question: "Um hook do Claude Code consegue impedir a sessão de terminar até salvar a memória?"
+    answer: "Um hook de Stop pode recusar o fim do turno: ele devolve decision block com um motivo, e o Claude continua trabalhando com esse motivo como próxima instrução. Na segunda tentativa a entrada traz stop_hook_active true, e um hook que bloqueia de novo pela mesma condição pode ficar em loop até o limite de 8 continuações seguidas do Claude Code. O script deste guia bloqueia uma vez, depois deixa o turno terminar e deixa uma nota para a próxima sessão."
+  - question: "O hook de Stop roda quando eu aperto Ctrl+C ou a sessão bate o limite de turnos?"
+    answer: "Não. A referência de hooks da Anthropic diz que o Stop não roda depois de uma interrupção do usuário, e erros de API disparam StopFailure no lugar. No nosso teste, um claude -p que bateu o --max-turns 1 terminou com error_max_turns e sem evento Stop. O SessionEnd rodou nesse caso, mas o SessionEnd não bloqueia, então tudo o que ele pode fazer é deixar uma nota."
+  - question: "Como a próxima sessão do Claude Code acha o trabalho que a anterior não salvou?"
+    answer: "A transcrição de cada sessão é um arquivo .jsonl em ~/.claude/projects/. Um hook de SessionEnd pode gravar esse caminho numa nota, e um hook de SessionStart na sessão seguinte pode devolvê-lo como additionalContext, que o Claude lê antes do primeiro prompt. No nosso teste, a primeira requisição ao modelo da sessão seguinte levou o id, a hora e o caminho da transcrição da sessão anterior."
+  - question: "Uma chamada da ferramenta de salvar que falhou conta como salva?"
+    answer: "Não com este script. Uma ferramenta que devolve erro dispara PostToolUseFailure, não PostToolUse, e o script só limpa a marca de não salvo no PostToolUse. No nosso teste, um salvamento por MCP que devolveu isError manteve a marca, a sessão terminou no segundo Stop e a nota para a próxima sessão foi gravada."
+---
+
+O seu `CLAUDE.md` diz que o tracker de trabalho é atualizado depois de cada veredito. A sessão revisa três pull requests, aplica duas correções, roda os testes e termina. O tracker foi gravado pela última vez duas horas antes. A sessão seguinte abre o arquivo, acha o estado de antes do almoço e gasta a primeira hora refazendo vereditos que já tinham saído.
+
+É o relato da [anthropics/claude-code#114641](https://github.com/anthropics/claude-code/issues/114641), aberta em 6 de dezembro de 2026 como reabertura da [#108351](https://github.com/anthropics/claude-code/issues/108351), que foi fechada sem correção. Não é instalação quebrada. Uma regra no `CLAUDE.md` é uma instrução que o modelo pesa contra todo o resto do turno, e nada no Claude Code confere se ela foi seguida antes de a sessão acabar.
+
+Este guia mostra quais hooks o Claude Code dá no fim de um turno e de uma sessão, um script só com a biblioteca padrão que transforma "salve antes de terminar" numa checagem, o que medimos em 9 execuções e o que a checagem ainda não enxerga.
+
+## Onde o Claude Code deixa você conferir
+
+Quatro eventos de hook importam aqui, e cada um se comporta de um jeito. Pela [referência de hooks](https://code.claude.com/docs/en/hooks) da Anthropic, lida em 7 de dezembro de 2026:
+
+| Evento | Quando roda | Consegue segurar o fim? |
+| --- | --- | --- |
+| `PostToolUse` / `PostToolUseFailure` | Depois de cada chamada de ferramenta, o segundo quando a chamada falhou | Não, mas registra qual foi a chamada |
+| `Stop` | Quando o Claude termina de responder. Não depois de uma interrupção do usuário; erro de API dispara `StopFailure` no lugar | Sim: `{"decision": "block", "reason": "..."}` e o Claude continua com o motivo |
+| `SessionEnd` | Quando a sessão termina (saída, `/clear`, `/resume`, logout, outros) | Não. A saída é descartada. Orçamento padrão de 1,5 segundo, que um `timeout` por hook sobe até 60 |
+| `SessionStart` | Quando uma sessão começa ou é retomada, e depois de uma compactação | Não, mas o `additionalContext` chega ao Claude antes do primeiro prompt |
+
+Dois detalhes decidem como a checagem tem de ser escrita. Um hook de `Stop` recebe `stop_hook_active: true` quando o Claude já está continuando por causa de um stop hook, e o Claude Code encerra o turno de qualquer jeito depois de 8 continuações seguidas (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` muda isso). Um hook que bloqueia toda vez por um salvamento que continua falhando queima essas 8 rodadas e termina sem salvar. E numa sessão interativa o `Stop` roda no fim de cada resposta, não só da última, então uma checagem ali pede depois de cada turno que trabalhou sem salvar. É o que "depois de cada veredito" quer dizer, então é o comportamento certo, mas ele só deve disparar quando houver o que salvar.
+
+## O script
+
+O [`save-guard.py`](/guides/save-guard.py) é um arquivo para cinco eventos, Python 3.8 ou mais novo, só biblioteca padrão:
+
+- `PostToolUse` numa ferramenta de trabalho (`Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`) marca a sessão como não salva. Leituras e outras chamadas MCP, como uma busca na memória, não marcam.
+- `PostToolUse` na ferramenta de salvar limpa a marca. Por padrão, a ferramenta de salvar é qualquer ferramenta MCP cujo nome tenha `memory` ou `brain` e `store`, `save`, `write`, `add`, `upsert` ou `fact`. `PostToolUseFailure` na ferramenta de salvar mantém a marca.
+- `Stop` com a marca bloqueia uma vez, com um motivo que diz o que salvar. Se o Claude terminar de novo (`stop_hook_active`), o script deixa terminar, mostra um aviso de que o trabalho não foi salvo e deixa uma nota.
+- `SessionEnd` com a marca deixa a mesma nota: o id da sessão, a hora e o caminho da transcrição.
+- `SessionStart` numa sessão seguinte acha a nota, apaga e entrega ao Claude o caminho da transcrição antiga, uma vez.
+
+Três variáveis mudam o que conta. `SAVE_GUARD_TOOLS` é a regex da ferramenta de salvar, e `SAVE_GUARD_FILE` nomeia um arquivo de tracker cujo `Edit` ou `Write` também conta, para um fluxo como o da #114641. `SAVE_GUARD_WORK` amplia o que conta como trabalho. O script nunca imprime a entrada nem a saída das ferramentas.
+
+```bash
+mkdir -p .claude/hooks
+curl -so .claude/hooks/save-guard.py https://docs.valorbrain.com.br/guides/save-guard.py
+echo ".claude/save-guard/" >> .gitignore
+```
+
+Depois, o `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [{ "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*",
+      "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/save-guard.py\"" }] }],
+    "PostToolUseFailure": [{ "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*",
+      "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/save-guard.py\"" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/save-guard.py\"" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/save-guard.py\"", "timeout": 5 }] }],
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/save-guard.py\"" }] }]
+  }
+}
+```
+
+O `timeout: 5` no `SessionEnd` sobe o orçamento de 1,5 segundo, que um Python frio num disco lento pode gastar inteiro. Se o seu tracker é um arquivo, defina a variável no ambiente em que o Claude Code começa, por exemplo `SAVE_GUARD_FILE=TRACKER.md claude`. O estado fica em `.claude/save-guard/`; quem grava é o processo do hook, não uma chamada de ferramenta do Claude, então as checagens de caminho protegido do `.claude/` não se aplicam.
+
+## O que medimos
+
+Rodamos o Claude Code 2.1.329 no Linux com `claude -p` contra uma Messages API falsa local. O servidor falso toca um roteiro fixo de turnos do modelo (uma chamada `Bash` que imprime o veredito de uma revisão, depois "done", depois o que o caso pede), então nenhum modelo foi chamado e o que muda entre as execuções são só os hooks. A ferramenta de salvar era o `memory_store` de um servidor MCP local por HTTP, que podia responder normal ou com `isError`. Cada execução teve um repositório git novo e uma pasta de config nova, em 7 de dezembro de 2026.
+
+| # | Caso | O que aconteceu |
+| --- | --- | --- |
+| 1 | Sem hooks | O veredito foi impresso e a sessão terminou. 0 chamadas ao `memory_store`. Nada avisa que o trabalho se perdeu |
+| 2 | Com hook, o modelo salva quando pedem | O `Stop` bloqueou uma vez, o motivo chegou ao modelo como próxima mensagem, o `memory_store` foi chamado uma vez, o segundo `Stop` deixou terminar. Nenhuma nota |
+| 3 | Com hook, o modelo termina de novo sem salvar | Bloqueou uma vez, depois terminou com exit 0, o aviso "this session's work was NOT saved to the team memory" e uma nota com o caminho da transcrição |
+| 4 | Sessão seguinte no mesmo repositório | A primeira requisição ao modelo levou o id, a hora e o caminho da transcrição da sessão anterior. A nota foi apagada |
+| 5 | O salvamento falha (`isError`) | O `PostToolUseFailure` manteve a marca, o segundo `Stop` deixou terminar, a nota foi gravada. Sem loop |
+| 6 | `--max-turns 1` | Terminou com `error_max_turns`, exit 1. O `Stop` não rodou. O `SessionEnd` rodou e gravou a nota |
+| 7 | Só um `Read` | Sem marca, sem bloqueio |
+| 8 | Arquivo de tracker (`SAVE_GUARD_FILE=TRACKER.md`) | O motivo do bloqueio citou o `TRACKER.md`, o `Write` nele limpou a marca, o arquivo ficou com o veredito |
+| 9 | Só uma busca na memória por MCP | Sem marca, sem bloqueio |
+
+O caso 1 é a issue: uma execução pode terminar limpa, com exit 0, sem deixar rastro de que chegou a uma decisão que ninguém guardou. O caso 6 é o motivo de o script ouvir também o `SessionEnd`: o fim de uma execução que bate o limite de turnos, que é como muita execução agendada e de CI para, nunca chega ao `Stop`.
+
+No terminal, um bloqueio de hook de `Stop` aparece como "stop hook problem", e no `claude -p` o motivo chega ao modelo como "Stop hook blocking error from command: ...". Nenhum dos dois é erro no seu hook; é o rótulo que o Claude Code dá a um bloqueio.
+
+## Onde salvar, para a próxima sessão achar
+
+O hook confere que um salvamento aconteceu. Para onde o salvamento vai decide quem consegue ler.
+
+Um arquivo de tracker no repositório é lido pela próxima sessão no mesmo checkout. Um arquivo em `~/.claude/` fica numa máquina só. Duas sessões rodando em paralelo, a sessão de um colega ou uma execução de CI em outra máquina não veem nenhum dos dois até alguém fazer commit e pull.
+
+Um salvamento por ferramenta MCP vai para onde aquele servidor guarda. Com o ValorBrain, a sessão salva um veredito com `memory_store` ou um fato com chave e data, e a próxima sessão, em qualquer máquina, recebe isso do `memory_prepare` no começo. É isso que o padrão de `SAVE_GUARD_TOOLS` reconhece. O hook não depende disso: aponte `SAVE_GUARD_TOOLS` para a ferramenta de escrita do seu servidor, ou use `SAVE_GUARD_FILE` e nenhum servidor.
+
+Seja qual for, salve uma entrada por decisão, com a data. "PR 42 aprovado depois da correção do retry, 2026-12-07" é algo que a próxima sessão consegue usar. "Revisei uns PRs" não é, e o hook não sabe a diferença. [Handoff entre agentes de código](/docs/guides/handoff-between-coding-agents-what-to-carry) mostra o que uma entrada deve levar.
+
+## O que o hook não faz
+
+- Ele prova que uma chamada de salvar rodou e deu certo, não que o que foi salvo está certo ou completo. Um modelo que salva "feito" passa.
+- O `Stop` não roda depois de uma interrupção do usuário, e um erro de API dispara `StopFailure`, cuja saída é ignorada. Essas sessões só são pegas pelo `SessionEnd`, e um terminal morto na marra pode não rodar nem o `SessionEnd`. Aí a próxima sessão não recebe nota, e a transcrição em `~/.claude/projects/` continua sendo o lugar onde procurar.
+- Ele conta chamadas de ferramenta, não decisões. Uma sessão que chegou a uma conclusão só na conversa, sem ferramenta de trabalho, nunca é marcada. Inclua em `SAVE_GUARD_WORK` as ferramentas que você usa para isso.
+- Um modelo falso sempre faz o que o roteiro manda. Medimos o que os hooks fazem; com que frequência um modelo real salva depois de um bloqueio não está neste teste.
+
+## O que rodamos e o que não rodamos
+
+- **Rodamos:** os 9 casos acima, Claude Code 2.1.329, Linux, `claude -p` com `--strict-mcp-config` contra uma Messages API falsa e um servidor MCP local por HTTP, em 7 de dezembro de 2026.
+- **Não rodamos:** uma sessão interativa em que uma pessoa aperta `Esc` ou `Ctrl+C`, um terminal morto, o app Claude desktop ou as extensões de IDE, um modelo real, e compactação no meio da sessão (o `SessionStart` com `source: compact` é ignorado de propósito, para uma compactação não consumir a nota).
+
+## Perguntas frequentes
+
+### Por que o Claude Code encerra a sessão sem salvar na memória, mesmo com o CLAUDE.md mandando?
+
+Uma regra no CLAUDE.md ou num arquivo de memória é uma instrução para o modelo, e o modelo decide quando segui-la. Nada no Claude Code confere se um salvamento aconteceu antes de um turno ou de uma sessão terminar. A issue #108351, que relatava isso, foi fechada sem correção, e a #114641 reabriu o assunto em 6 de dezembro de 2026. Para o salvamento virar condição e não pedido, confira num hook.
+
+### Um hook do Claude Code consegue impedir a sessão de terminar até salvar a memória?
+
+Um hook de Stop pode recusar o fim do turno: ele devolve decision block com um motivo, e o Claude continua trabalhando com esse motivo como próxima instrução. Na segunda tentativa a entrada traz `stop_hook_active` true, e um hook que bloqueia de novo pela mesma condição pode ficar em loop até o limite de 8 continuações seguidas do Claude Code. O script deste guia bloqueia uma vez, depois deixa o turno terminar e deixa uma nota para a próxima sessão.
+
+### O hook de Stop roda quando eu aperto Ctrl+C ou a sessão bate o limite de turnos?
+
+Não. A referência de hooks da Anthropic diz que o Stop não roda depois de uma interrupção do usuário, e erros de API disparam StopFailure no lugar. No nosso teste, um claude -p que bateu o `--max-turns 1` terminou com error_max_turns e sem evento Stop. O SessionEnd rodou nesse caso, mas o SessionEnd não bloqueia, então tudo o que ele pode fazer é deixar uma nota.
+
+### Como a próxima sessão do Claude Code acha o trabalho que a anterior não salvou?
+
+A transcrição de cada sessão é um arquivo .jsonl em ~/.claude/projects/. Um hook de SessionEnd pode gravar esse caminho numa nota, e um hook de SessionStart na sessão seguinte pode devolvê-lo como `additionalContext`, que o Claude lê antes do primeiro prompt. No nosso teste, a primeira requisição ao modelo da sessão seguinte levou o id, a hora e o caminho da transcrição da sessão anterior.
+
+### Uma chamada da ferramenta de salvar que falhou conta como salva?
+
+Não com este script. Uma ferramenta que devolve erro dispara PostToolUseFailure, não PostToolUse, e o script só limpa a marca de não salvo no PostToolUse. No nosso teste, um salvamento por MCP que devolveu isError manteve a marca, a sessão terminou no segundo Stop e a nota para a próxima sessão foi gravada.
+
+## Checklist
+
+- O `save-guard.py` está em `.claude/hooks/` e os cinco eventos estão no `.claude/settings.json`.
+- `.claude/save-guard/` está no `.gitignore`.
+- `SAVE_GUARD_TOOLS` reconhece a sua ferramenta de salvar, ou `SAVE_GUARD_FILE` aponta o seu tracker.
+- O `SessionEnd` tem `timeout` próprio.
+- Execuções agendadas e de CI com `--max-turns` ficam cobertas pela nota do `SessionEnd`, e alguém lê essa nota.
+- Cada salvamento é uma decisão, com a data.
+
+Fontes, lidas em 7 de dezembro de 2026: GitHub, issues de anthropics/claude-code [#114641](https://github.com/anthropics/claude-code/issues/114641) e [#108351](https://github.com/anthropics/claude-code/issues/108351); Claude Code, [Hooks reference](https://code.claude.com/docs/en/hooks).
+
+Próximos: [O que sobrevive à compactação de contexto](/docs/guides/what-survives-context-compaction-agent-sessions) para o estado que um resumo perde dentro de uma sessão, [Agentes no cron ou na CI](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para o que uma execução sem ninguém olhando recebe ao começar, e [Auto memory do Claude Code](/docs/guides/claude-code-auto-memory-what-the-team-does-not-get) para o que fica numa máquina só.
