@@ -9,6 +9,10 @@ Há dois problemas diferentes nessa história. O primeiro é a divergência entr
 
 Tudo o que está dito aqui sobre as ferramentas foi lido na documentação de cada uma em 26 de novembro de 2026, e a parte do Grok Build foi relida em 1º de dezembro de 2026: a documentação que ficava em cursor.com/docs agora redireciona para docs.grok.com e chama o produto de Grok Build. Essas páginas mudam com frequência, então abra os links antes de confiar num detalhe.
 
+<a href="/guides/claude-md-agents-md-cursor-rules-one-source-pt.png">
+  <img src="/guides/claude-md-agents-md-cursor-rules-one-source-pt.png" alt="Card: Congelado na terça. Deploy na quarta. Ao lado, a linha de terça, deploys de produção congelados até 1º de dezembro, e em vermelho: três arquivos (CLAUDE.md, .cursor/rules/ e AGENTS.md), e só um foi editado. À esquerda, o que cada ferramenta lê, pelas documentações de 26/11/2026: o Claude Code só lê o AGENTS.md quando não há CLAUDE.md; o Grok Build e o Codex leem o AGENTS.md. Os arquivos de cada um: CLAUDE.md e .claude/rules/*.md; .cursor/rules/*.mdc e .grok/rules/*.md; AGENTS.md e AGENTS.override.md. Fora do repositório: ~/.claude/CLAUDE.md e CLAUDE.local.md; User Rules, Team Rules e ~/.grok/; ~/.codex/AGENTS.md. À direita, uma fonte só para o que foi decidido. Passo 1: o CLAUDE.md começa com @AGENTS.md e viaja com o repositório; o AGENTS.md da raiz, que os três leem, guarda compilar, testar, lint, pastas e nomes. Linhas verdes ligam cada ferramenta ao que ela carrega; uma vermelha tracejada, com um X, liga o Claude Code ao AGENTS.md. Passo 2: o que muda vai para um fato com chave no ValorBrain, via MCP: deploy.production.freeze, authority human, as_of 2026-11-24, frozen until 2026-12-01; keyed_facts_as_of mostra por que um agente fez o deploy na quarta. Na faixa, por que não no arquivo: é contexto, não trava; o branch antigo tem o arquivo antigo; uma Team Rule velha vence a linha corrigida; a linha não tem data nem autor." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que cada ferramenta lê hoje
 
 | | Claude Code | Grok Build | Codex |
