@@ -1,11 +1,11 @@
 ---
-title: "Claude Code ended the session before it saved. A hook that asks first"
-description: "Your CLAUDE.md says to update the tracker after every verdict, and the session ends two hours of work later without doing it. A Stop hook that asks once, a SessionEnd note for the next session, and what we measured in 9 runs of Claude Code 2.1.329."
+title: "Claude Code ends before it saves: a hook that asks first"
+description: "CLAUDE.md says save after every verdict and the session ends without it. A Stop hook that asks once, a note for the next session, 9 runs of Claude Code 2.1.329."
 faq:
   - question: "Why does Claude Code end a session without saving to memory, even when CLAUDE.md tells it to?"
-    answer: "A rule in CLAUDE.md or in a memory file is an instruction to the model, and the model decides when to follow it. Nothing in Claude Code checks that a save happened before a turn or a session ends. Issue #108351 reporting this was closed without a fix, and #114641 re-raised it on December 6, 2026. To make the save a condition rather than a request, check it in a hook."
+    answer: "A rule in CLAUDE.md or in a memory file is an instruction to the model, and the model decides when to follow it. Nothing in Claude Code checks that a save happened before a turn or a session ends. Issue #108351 reporting this was closed as a duplicate of #108349, which is still open, and #114641 re-raised it on December 6, 2026. To make the save a condition rather than a request, check it in a hook."
   - question: "Can a Claude Code hook stop a session from ending until memory is saved?"
-    answer: "A Stop hook can refuse to end the turn: it returns decision block with a reason, and Claude keeps working with that reason as its next instruction. On the second try the input has stop_hook_active true, and a hook that blocks again on the same condition can loop until Claude Code's cap of 8 consecutive continuations. The script in this guide blocks once, then lets the turn end and leaves a note for the next session."
+    answer: "A Stop hook can refuse to end the turn: it returns decision block with a reason, and Claude keeps working with that reason as its next instruction. On the second try the input has stop_hook_active true. Claude Code ends the turn after 8 consecutive continuations, but the count resets each time Claude calls a tool, so a hook that keeps blocking while a save keeps failing can loop with no cap. The script in this guide blocks once, then lets the turn end and leaves a note for the next session."
   - question: "Does the Stop hook run when I press Ctrl+C or the session hits max turns?"
     answer: "No. Anthropic's hooks reference says Stop does not run after a user interrupt, and API errors fire StopFailure instead. In our test, a claude -p run that hit --max-turns 1 ended with error_max_turns and no Stop event. SessionEnd did run in that case, but SessionEnd cannot block, so all it can do is leave a note."
   - question: "How does the next Claude Code session find the work the last one did not save?"
@@ -16,7 +16,7 @@ faq:
 
 Your `CLAUDE.md` says the work tracker is updated after every verdict. The session reviews three pull requests, applies two fixes, runs the tests, and ends. The tracker was last written two hours before that. The next session opens it, finds the state from before lunch, and spends its first hour rebuilding verdicts that were already reached.
 
-That is the report in [anthropics/claude-code#114641](https://github.com/anthropics/claude-code/issues/114641), opened on December 6, 2026 as a re-raise of [#108351](https://github.com/anthropics/claude-code/issues/108351), which was closed without a fix. It is not a broken install. A rule in `CLAUDE.md` is an instruction the model weighs against everything else in the turn, and nothing in Claude Code checks that it was followed before the session ends.
+That is the report in [anthropics/claude-code#114641](https://github.com/anthropics/claude-code/issues/114641), opened on December 6, 2026 as a re-raise of [#108351](https://github.com/anthropics/claude-code/issues/108351), which was closed as a duplicate of [#108349](https://github.com/anthropics/claude-code/issues/108349), still open with no fix. It is not a broken install. A rule in `CLAUDE.md` is an instruction the model weighs against everything else in the turn, and nothing in Claude Code checks that it was followed before the session ends.
 
 This guide shows which hooks Claude Code gives you at the end of a turn and of a session, one stdlib script that turns "save before you finish" into a check, what we measured in 9 runs, and what the check still can't see.
 
@@ -31,17 +31,17 @@ Four hook events matter here, and they behave differently. From Anthropic's [hoo
 | `SessionEnd` | When the session ends (exit, `/clear`, `/resume`, logout, other) | No. Output is discarded. Default budget 1.5 seconds, raised by a per-hook `timeout` up to 60 |
 | `SessionStart` | When a session starts or resumes, and after compaction | No, but `additionalContext` reaches Claude before the first prompt |
 
-Two details decide how the check has to be written. A `Stop` hook gets `stop_hook_active: true` when Claude is already continuing because of a stop hook, and Claude Code ends the turn anyway after 8 consecutive continuations (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` changes it). A hook that blocks every time on a save that keeps failing burns those 8 rounds and then ends without saving. And in an interactive session `Stop` runs at the end of every reply, not only the last one, so a check there asks after each turn that did work without saving. That is what "after every verdict" means, so it is the behavior you want, but it should only fire when there is something to save.
+Two details decide how the check has to be written. A `Stop` hook gets `stop_hook_active: true` when Claude is already continuing because of a stop hook, Claude Code ends the turn anyway after 8 consecutive continuations (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` changes it), but the count resets each time Claude calls a tool. A hook that blocks every time on a save that keeps failing never reaches that cap: each retry is a tool call, so the turn can go on until someone interrupts it. That is why the script blocks once and reads `stop_hook_active`. And in an interactive session `Stop` runs at the end of every reply, not only the last one, so a check there asks after each turn that did work without saving. That is what "after every verdict" means, so it is the behavior you want, but it should only fire when there is something to save.
 
 ## The script
 
 [`save-guard.py`](/guides/save-guard.py) is one file for five events, Python 3.8 or later, standard library only:
 
 - `PostToolUse` on a work tool (`Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`) marks the session as unsaved. Reads and other MCP calls, a memory search for example, don't.
-- `PostToolUse` on the save tool clears the mark. By default the save tool is any MCP tool whose name has `memory` or `brain` and `store`, `save`, `write`, `add`, `upsert` or `fact`. `PostToolUseFailure` on the save tool keeps it.
+- `PostToolUse` on the save tool clears the mark. By default the save tool is an MCP tool with `memory` or `brain` in the server or tool name and `store`, `save`, `write`, `add`, `upsert`, `create` or `remember` as a whole word in the tool name: `memory_store`, `upsert_keyed_fact` and `add_observations` count, `keyed_facts_as_of` and `lifecycle_restore` don't. `PostToolUseFailure` on the save tool keeps it.
 - `Stop` with the mark set blocks once, with a reason that says what to save. If Claude ends again (`stop_hook_active`), the script lets it end, prints a notice that the work was not saved, and leaves a note.
 - `SessionEnd` with the mark set leaves the same note: the session id, the time and the transcript path.
-- `SessionStart` in a later session finds the note, deletes it, and hands Claude the old transcript path once.
+- `SessionStart` in a later session finds the notes other sessions left, deletes them, and hands Claude their transcript paths once. Each session writes its own note, so two sessions in parallel don't overwrite each other, and a successful save later in the same session deletes its note.
 
 Two settings change what counts. `SAVE_GUARD_TOOLS` is the regex for the save tool, and `SAVE_GUARD_FILE` names a tracker file whose `Edit` or `Write` also counts, for a setup like the one in #114641. `SAVE_GUARD_WORK` widens what counts as work. The script never prints tool inputs or outputs.
 
@@ -115,11 +115,11 @@ Whatever you use, save one entry per decision with its date. "PR 42 approved aft
 
 ### Why does Claude Code end a session without saving to memory, even when CLAUDE.md tells it to?
 
-A rule in CLAUDE.md or in a memory file is an instruction to the model, and the model decides when to follow it. Nothing in Claude Code checks that a save happened before a turn or a session ends. Issue #108351 reporting this was closed without a fix, and #114641 re-raised it on December 6, 2026. To make the save a condition rather than a request, check it in a hook.
+A rule in CLAUDE.md or in a memory file is an instruction to the model, and the model decides when to follow it. Nothing in Claude Code checks that a save happened before a turn or a session ends. Issue #108351 reporting this was closed as a duplicate of #108349, which is still open, and #114641 re-raised it on December 6, 2026. To make the save a condition rather than a request, check it in a hook.
 
 ### Can a Claude Code hook stop a session from ending until memory is saved?
 
-A Stop hook can refuse to end the turn: it returns decision block with a reason, and Claude keeps working with that reason as its next instruction. On the second try the input has `stop_hook_active` true, and a hook that blocks again on the same condition can loop until Claude Code's cap of 8 consecutive continuations. The script in this guide blocks once, then lets the turn end and leaves a note for the next session.
+A Stop hook can refuse to end the turn: it returns decision block with a reason, and Claude keeps working with that reason as its next instruction. On the second try the input has `stop_hook_active` true. Claude Code ends the turn after 8 consecutive continuations, but the count resets each time Claude calls a tool, so a hook that keeps blocking while a save keeps failing can loop with no cap. The script in this guide blocks once, then lets the turn end and leaves a note for the next session.
 
 ### Does the Stop hook run when I press Ctrl+C or the session hits max turns?
 
@@ -142,6 +142,6 @@ Not with this script. A tool that returns an error fires PostToolUseFailure, not
 - Scheduled and CI runs with `--max-turns` are covered by the `SessionEnd` note, and someone reads it.
 - Each save is one decision with its date.
 
-Sources, read on December 7, 2026: GitHub, anthropics/claude-code issues [#114641](https://github.com/anthropics/claude-code/issues/114641) and [#108351](https://github.com/anthropics/claude-code/issues/108351); Claude Code, [Hooks reference](https://code.claude.com/docs/en/hooks).
+Sources, read on December 7, 2026: GitHub, anthropics/claude-code issues [#114641](https://github.com/anthropics/claude-code/issues/114641), [#108351](https://github.com/anthropics/claude-code/issues/108351) and [#108349](https://github.com/anthropics/claude-code/issues/108349); Claude Code, [Hooks reference](https://code.claude.com/docs/en/hooks).
 
 Next: [What survives context compaction](/en/docs/guides/what-survives-context-compaction-agent-sessions) for the state a summary loses inside one session, [Agents in cron or CI](/en/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) for what an unattended run starts with, and [Claude Code auto memory](/en/docs/guides/claude-code-auto-memory-what-the-team-does-not-get) for what stays on one machine.
