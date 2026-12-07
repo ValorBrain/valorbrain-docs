@@ -20,6 +20,10 @@ That is the report in [anthropics/claude-code#114641](https://github.com/anthrop
 
 This guide shows which hooks Claude Code gives you at the end of a turn and of a session, one stdlib script that turns "save before you finish" into a check, what we measured in 9 runs, and what the check still can't see.
 
+<a href="/guides/save-before-session-ends-stop-hook-en.png">
+  <img src="/guides/save-before-session-ends-stop-hook-en.png" alt="Card: It ended with exit 0. Nothing was saved. Beside it, a CLAUDE.md with the rule: the work tracker is updated after every verdict; below it, in red: nothing in Claude Code checks it. On the left, the test session, in claude -p: a Bash call prints the review verdict and marks the session as unsaved. Then one of two endings: the model says “done” and the turn ends, or the run hits --max-turns 1 and stops at error_max_turns. On the right, what save-guard.py does on each path. On the first, Stop blocks once with the reason “Before you finish: save what this session decided or learned”; memory_store saves and the session ends, or it ends again unsaved, with a notice and a note. On the second, in a red zone, Stop doesn’t run and SessionEnd only leaves a note. Below, SessionStart in the next session hands over the note. Green lines link each ending to the events that run; a dashed red line ending in an X links --max-turns to the Stop that doesn’t run. In the band, where you save and who reads it: a tracker in the repo, the same checkout; a file in ~/.claude/, one machine; ValorBrain over MCP, the next session on any machine. In the footer, the guide’s script, save-guard.py, with 5 events and stdlib only, the 9 runs, and the guide’s address, docs.valorbrain.com.br/en." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## Where Claude Code lets you check
 
 Four hook events matter here, and they behave differently. From Anthropic's [hooks reference](https://code.claude.com/docs/en/hooks), read on December 7, 2026:
