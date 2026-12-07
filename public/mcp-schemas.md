@@ -759,14 +759,17 @@ z.object({
 
 ## keyed_facts_as_of
 
-Time-travel query: latest value per fact_key where as_of <= date (YYYY-MM-DD).
+Latest value per fact_key where as_of <= YYYY-MM-DD (filter: keys, prefix, pattern *).
 
 ```
 z.object({
-              as_of: z.string().describe("Query date YYYY-MM-DD"),
+              as_of: z.string(),
               keys: z.array(z.string()).optional(),
+              prefix: z.string().optional(),
+              pattern: z.string().optional(),
+              limit: z.number().int().min(1).max(AS_OF_MAX_LIMIT).optional(),
               vault: z.string().optional(),
-            }),
+            }).strict(),
     }
 ```
 
@@ -832,22 +835,10 @@ z.object({
               human_order: z.string().optional(),
               confirmed_by_user: z.boolean().optional(),
               evidence: z.string().optional(),
-              losing_values: z
-                .array(z.string())
-                .optional()
-                .describe("Wrong prior values to demote"),
-              losing_values_scope: z
-                .enum(["fact_key", "tenant"])
-                .optional()
-                .describe("fact_key (default: entity docs) or tenant sweep"),
-              dry_run: z
-                .boolean()
-                .optional()
-                .describe("Preview only"),
-              confirm_prose_demotion: z
-                .boolean()
-                .optional()
-                .describe("Confirm >25 docs"),
+              losing_values: z.array(z.string()).optional(),
+              losing_values_scope: z.enum(["fact_key", "tenant"]).optional(),
+              dry_run: z.boolean().optional(),
+              confirm_prose_demotion: z.boolean().optional(),
               exclude_docids: z.array(z.string().max(80)).max(200).optional(),
               vault: z.string().optional(),
             }),
