@@ -17,6 +17,11 @@ const footerCopy = {
   },
 } as const;
 
+// The company's WhatsApp, the business number the team answers (not a person's own phone).
+// Same number as valorbrain.com.br src/content/sales-channels.ts; scripts/check-seo.py checks the link.
+const WHATSAPP_URL = 'https://wa.me/554791787270';
+const WHATSAPP_DISPLAY = '+55 47 9178-7270';
+
 export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const copy = footerCopy[locale === 'en' ? 'en' : 'pt'];
   return (
@@ -36,8 +41,8 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           <a className="hover:text-fd-primary" href="mailto:valorbrain@valor.digital">
             valorbrain@valor.digital
           </a>
-          <a className="hover:text-fd-primary" href="https://wa.me/5547991582170">
-            WhatsApp +55 47 99158-2170
+          <a className="hover:text-fd-primary" href={WHATSAPP_URL}>
+            WhatsApp {WHATSAPP_DISPLAY}
           </a>
         </nav>
       </div>

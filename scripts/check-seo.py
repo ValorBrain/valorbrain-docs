@@ -70,9 +70,9 @@ TRUST_LINKS = {
     "Privacidade": "https://valorbrain.com.br/legal/privacy/",
 }
 CONTACT_MAILTO = "mailto:valorbrain@valor.digital"
-# The public sales WhatsApp (valorbrain.com.br src/content/sales-channels.ts).
-# With the mailto it makes the two contact signals the GEO audit asks for.
-CONTACT_WHATSAPP = "https://wa.me/5547991582170"
+# The public sales WhatsApp (valorbrain.com.br src/content/sales-channels.ts): the company's business
+# number, the one the team answers. With the mailto it makes the two contact signals the GEO audit asks for.
+CONTACT_WHATSAPP = "https://wa.me/554791787270"
 ORGANIZATION_ID = "https://valorbrain.com.br/#organization"
 GUIDE = re.compile(r"^(/en)?/docs/guides/[^/]+$")
 # A guide's card lives in public/guides/; the generated share image under /og/.
