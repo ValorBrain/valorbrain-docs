@@ -7,6 +7,10 @@ Teams switch agent frameworks more often than they admit. A Claude Code setup ge
 
 This guide explains where that memory actually lives, and how to move it without a rewrite. The example uses ValorBrain over MCP, but the rule does not depend on the product: the memory has to sit outside the runtime.
 
+<a href="/guides/switching-agent-frameworks-keeps-team-memory-en.png">
+  <img src="/guides/switching-agent-frameworks-keeps-team-memory-en.png" alt="Card: Looks like a tooling change. It is a memory change. Beside it, the old runtime’s chat history: a price, a retry limit, why a table was dropped, and in red, only in old chat logs nobody will reread. On the left, the old and the new runtime side by side for a few days. The old one writes facts, not logs, and hands work over with team_handoff; chat history stays in the old tool. The new one reads first: memory_prepare at the start of each turn brings facts, decisions and the handoffs addressed to it. The private copy, a memory file in its folder, is the failure this guide is about. Green lines take both runtimes to the same point in the memory; a dashed red one leaves the copy and stops at an X. On the right, the team memory, outside the runtime, over MCP, in three parts: keyed fact (key, as_of and authority, as in deploy.target = fly-gru, as_of 2026-11-18, decided by the owner), decision with its reasoning, and open handoff. A person’s value outranks an agent’s: overwriting the owner’s decision becomes a proposal. In the band, the switch in four steps: export what is still true; connect over MCP, no copy; read first each turn; check the usage counters. Footer: carry over what changes the next action, leave what only describes the past." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## Where the memory really lives
 
 Ask a team where its decisions are and the answer is usually "in the chat", "in the Notion page", "in Ana's head". None of those survive a runtime switch on their own. Chat history stays in the old tool, the page describes what was true in March, and Ana's head does not sync.

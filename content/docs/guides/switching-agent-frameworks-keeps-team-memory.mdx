@@ -7,6 +7,10 @@ Times trocam de framework de agente com mais frequência do que admitem. Um setu
 
 Este guia explica onde essa memória realmente vive e como movê-la sem reescrever tudo. O exemplo usa o ValorBrain pelo MCP, mas a regra não depende do produto: a memória precisa ficar fora do runtime.
 
+<a href="/guides/switching-agent-frameworks-keeps-team-memory-pt.png">
+  <img src="/guides/switching-agent-frameworks-keeps-team-memory-pt.png" alt="Card: Parece mudança de ferramenta. É mudança de memória. Ao lado, o histórico do chat do runtime antigo: um preço, um limite de retry, por que uma tabela foi descartada, e em vermelho, só em logs de chat que ninguém vai reler. À esquerda, o runtime antigo e o novo lado a lado por alguns dias. O antigo grava fatos, não logs, e passa o trabalho com team_handoff; o histórico do chat fica na ferramenta antiga. O novo lê primeiro: memory_prepare no começo de cada turno traz fatos, decisões e os handoffs endereçados a ele. A cópia privada, um arquivo de memória na pasta dele, é a falha que o guia quer evitar. Linhas verdes levam os dois runtimes ao mesmo ponto da memória; uma vermelha tracejada sai da cópia e para num X. À direita, a memória do time, fora do runtime, pelo MCP, em três partes: fato com chave (chave, as_of e autoridade, como deploy.target = fly-gru, as_of 2026-11-18, decided by the owner), decisão com o raciocínio e handoff aberto. Valor de pessoa vence o de agente: sobrescrever a decisão do dono vira proposta. Na faixa, a troca em quatro passos: exporte o que ainda é verdade; conecte pelo MCP, sem cópia; leia primeiro a cada turno; confira os contadores de uso. Rodapé: leve o que muda a próxima ação, deixe o que só descreve o passado." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## Onde a memória realmente vive
 
 Pergunte a um time onde estão as decisões e a resposta costuma ser "no chat", "na página do Notion", "na cabeça da Ana". Nenhuma dessas sobrevive sozinha a uma troca de runtime. O histórico do chat fica na ferramenta antiga, a página descreve o que era verdade em março, e a cabeça da Ana não sincroniza com nada.
