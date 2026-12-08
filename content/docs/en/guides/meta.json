@@ -36,6 +36,7 @@
     "claude-dispatch-retirement-what-to-save",
     "mcp-skills-which-team-sessions-load-them",
     "claude-side-sessions-cant-write-dotclaude",
-    "save-before-session-ends-stop-hook"
+    "save-before-session-ends-stop-hook",
+    "memory-notes-subagent-premises"
   ]
 }
