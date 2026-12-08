@@ -1,0 +1,121 @@
+---
+title: Agent governance checklist
+description: Project isolation, single-token per-collection scopes, approved facts, blind review, validity laws, delegated mandates, and what currently stays in your orchestrator.
+---
+
+When multiple agents share memory inside the same workspace — writing code, reviewing specs, updating metrics, and handling customer operations — the real question is no longer "does the agent remember?", it is "who can read, write, or change what?".
+
+This page summarizes what ValorBrain enforces in production today and what remains on the roadmap or in an external orchestrator.
+
+## Quick matrix (7 core requirements)
+
+| Requirement | Status today | How it works |
+|---|---|---|
+| Tenant and project isolation | Production | PostgreSQL Row-Level Security (RLS) by `tenant_id` + tokens pinned to `project_ids` (ADR-091) |
+| Per-collection read and write scopes on one token | Production | `collection:<name>:read`, `collection:<name>:write`, and `collection:<name>:*` scopes on `vbm_` tokens |
+| Blind review (QA cannot read implementer reasoning) | Production | Single token with `collection:specs:read` + `collection:qa-reviews:write`; all other collections stay invisible |
+| Decision history and overwrite protection | Production | Dated `keyed_facts` (`as_of`), `human > designated > import > agent` authority order, `approval_required`, and opt-in `require_verified_human_order` |
+| Range and monotonicity rules on facts | Production | `keyed_fact_laws` (`range` and `monotonic`) via `GET/POST/DELETE /api/v1/keyed-facts/laws` and **Settings → Governance policies** |
+| Concurrent consistency on the same fact key | Partial | Transactional advisory locks per `(tenant_id, fact_key)` serialize writes; explicit task leases stay in the orchestrator |
+| Export and portability | Production | `export_docs`, `GET /documents/changes`, LGPD read-log (`document_read_log`), and hash-chained audit logs |
+
+---
+
+## 1. Project isolation and per-collection scopes
+
+### Project-pinned tokens
+
+An MCP token (`vbm_`) can be pinned to one or more `project_ids`. Retrieval (`memory_retrieve`, `memory_prepare`, `keyed_facts_as_of`), team context, and secrets stay strictly scoped to those projects.
+
+### Read one collection and write another with a single token
+
+Alongside coarse `read` and `write` scopes, a `vbm_` token supports per-collection scopes:
+
+```json
+{
+  "scopes": [
+    "collection:specs:read",
+    "collection:qa-reviews:write"
+  ]
+}
+```
+
+With this single token:
+
+- The agent can read documents in `specs` and `qa-reviews`.
+- The agent can write, update, or archive (`memory_store`, `memory_draft`, `memory_forget`, `memory_curate`, `import_docs`) **only** in `qa-reviews`. Writing to `specs` returns `collection_write_forbidden`.
+- Any other collection (for example `impl-reasoning`) is invisible to search and direct reads — enabling **blind review** without issuing two separate tokens.
+- Non-collection write tools (`upsert_keyed_fact`, `assert_authority_correction`, `secrets`) remain blocked unless explicitly granted.
+
+---
+
+## 2. Approved facts, verified human orders, and measured metrics
+
+### Authority order
+
+`keyed_facts` follow `human > designated > import > agent`. An agent cannot silently overwrite a `human` winner: the write creates a pending entry in `correction_proposals` and returns `approval_required`.
+
+### `require_verified_human_order` (opt-in per workspace)
+
+By default, when an agent writes `authority: "human"` with `human_order`, the engine grades the order as `verified` (words match a recorded human turn in the current session) or `declared` (relayed without a recorded turn).
+
+Under **Settings → Governance policies** (or `POST /api/v1/features`), a workspace admin can enable **`require_verified_human_order`**. Once enabled, any `authority: "human"` write, proposal approval/decline, or own-ticket feedback response graded as `declared` is rejected before any write with error code `human_order_unverified`.
+
+### Measured facts without approval noise (`objective_keyspaces` and `release_lock`)
+
+Business decisions warrant human approval; recurring metrics and observed runtime versions should not clog an approval queue:
+
+- **`objective_keyspaces`** (opt-in under **Settings → Governance policies**): workspace admins declare explicit non-wildcard key prefixes (such as `metrics.`, `infra.runtime.`). Strictly newer (`as_of > winner`, `<= today`), evidence-backed readings (`evidence` or `source_doc_ids`) that were never explicitly declined by a human supersede the winner in series without queueing a proposal.
+- **`release_lock: true` on approval**: when approving a proposal via `upsert_keyed_fact(action="approve", release_lock=true)` or `POST /api/v1/keyed-facts/proposals/:id/approve`, the admin authorizes the update and writes the resulting row at the source's non-human authority (`agent`/`import`) so future readings stay unlocked.
+
+---
+
+## 3. Validity laws (`keyed_fact_laws`)
+
+Workspaces can declare `range` (`min`/`max`) and `monotonic` (`non_decreasing` or `non_increasing`) laws per `(tenant, fact_key)`. Out-of-bounds or regressive writes are rejected before persistence with `law_violation`.
+
+REST (admin credential) or **Settings → Governance policies**:
+
+```bash
+curl -X POST https://valorbrain-api.valor.digital/api/v1/keyed-facts/laws \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "X-Tenant-ID: $TENANT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"fact_key":"metrics.margin_pct","law":"range","config":{"min":0,"max":100},"evidence":"Margin percentage"}'
+```
+
+Use `GET /api/v1/keyed-facts/laws` to list active laws and `DELETE /api/v1/keyed-facts/laws?fact_key=...&law=range` to remove one.
+
+---
+
+## 4. Delegated mandates (time- and scope-bounded authority)
+
+Mandates delegate `designated` write authority to a specific credential or integration within explicit keyspace prefixes (`scope`), operations (`ops`), and expiry (`expires_at`), without granting blanket `human` authority:
+
+- `POST /api/v1/authority/mandates` — grant a scoped, expiring mandate.
+- `GET /api/v1/authority/mandates` — list active workspace mandates.
+- `DELETE /api/v1/authority/mandates/:id` — revoke immediately.
+
+For external systems of record (CRM, ERP, spreadsheets), an integration mandate lets strictly newer readings from the source update the fact automatically while same-day divergences open a `source_divergence` proposal for human review.
+
+---
+
+## 5. Cross-collection deduplication and access rules
+
+Document storage deduplicates identical content by hash within the same tenant and project. When an agent calls `memory_store` with content identical to a document already stored in another collection:
+
+- If the caller can read the existing document, the response returns `action: "deduplicated"` along with the existing collection, path, and `docid`.
+- If the caller **cannot** read the existing document (due to source ACL, collection scopes, or privacy), the response omits collection, path, and `docid` so deduplication never leaks existence or restricted content.
+
+If the same text must live under independent access rules in two different collections, include collection-specific context or headers in each document.
+
+---
+
+## 6. What is not native yet (transparent roadmap)
+
+To keep architectural planning honest, four items remain on the roadmap:
+
+1. **Explicit task/key leases**: concurrent writes to the same `fact_key` are already serialized by transactional advisory locks, but multi-minute task leases ("only agent X works on task Y for 15 minutes") remain in your orchestrator.
+2. **`enum` validity laws**: `keyed_fact_laws` currently supports `range` and `monotonic`; closed string allowlists require a schema migration.
+3. **Write-blocking `HOLD`/`STOP` state**: `blocked_on_human` marks handoffs and ledgers today, but does not yet reject writes to related fact keys.
+4. **Dedicated cross-tenant transfer channel (e.g., dev to QA)**: currently handled by combining `export_docs` with a keyspace-scoped integration credential in the destination tenant.

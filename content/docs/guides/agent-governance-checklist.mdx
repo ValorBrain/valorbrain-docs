@@ -1,0 +1,121 @@
+---
+title: Checklist de governança para times de agentes
+description: Isolamento entre projetos, permissões por coleção num único token, fatos aprovados, revisão cega, leis de validade, mandates e o que hoje fica no orquestrador.
+---
+
+Quando vários agentes compartilham memória no mesmo workspace — escrevendo código, revisando especificações, atualizando métricas e respondendo clientes — a pergunta central deixa de ser "o agente lembra?" e passa a ser "quem pode ver, escrever ou mudar o quê?".
+
+Esta página reúne, em um único lugar, o que o ValorBrain entrega hoje em produção e o que permanece no roadmap ou no orquestrador externo.
+
+## Resumo rápido (7 requisitos)
+
+| Requisito | Status hoje | Como funciona |
+|---|---|---|
+| Isolamento por empresa e projeto | Em produção | Row-Level Security (RLS) no PostgreSQL por `tenant_id` + tokens presos a `project_ids` (ADR-091) |
+| Leitura e escrita por coleção em um único token | Em produção | Scopes `collection:<nome>:read`, `collection:<nome>:write` e `collection:<nome>:*` no token `vbm_` |
+| Revisão cega (QA sem ver raciocínio do implementador) | Em produção | Token único com `collection:specs:read` + `collection:qa-reviews:write`; coleções fora do escopo não aparecem em buscas nem leituras diretas |
+| Histórico de decisões e proteção contra sobrescrita | Em produção | `keyed_facts` datados (`as_of`), hierarquia `human > designated > import > agent`, `approval_required` e política opt-in `require_verified_human_order` |
+| Regras de faixa e monotonicidade em fatos | Em produção | `keyed_fact_laws` (`range` e `monotonic`) via `GET/POST/DELETE /api/v1/keyed-facts/laws` e **Configurações → Políticas de governança** |
+| Consistência concorrente na escrita da mesma chave | Parcial | Advisory locks por `(tenant_id, fact_key)` serializam escritas simultâneas; lock/lease explícito de tarefa ainda fica no orquestrador |
+| Exportação e portabilidade | Em produção | `export_docs`, `GET /documents/changes`, read-log LGPD (`document_read_log`) e trilha de auditoria encadeada por hash |
+
+---
+
+## 1. Isolamento entre projetos e permissões por coleção
+
+### Projetos (tokens presos a `project_ids`)
+
+Um token MCP (`vbm_`) pode ser vinculado a um ou mais projetos. Leituras (`memory_retrieve`, `memory_prepare`, `keyed_facts_as_of`), buscas de time e segredos ficam restritos aos projetos do token.
+
+### Um único token com leitura numa coleção e escrita em outra
+
+Além dos verbos globais (`read`, `write`), um token `vbm_` aceita escopos por coleção:
+
+```json
+{
+  "scopes": [
+    "collection:specs:read",
+    "collection:qa-reviews:write"
+  ]
+}
+```
+
+Com esse único token:
+
+- O agente lê documentos de `specs` e `qa-reviews`.
+- O agente grava, edita ou arquiva (`memory_store`, `memory_draft`, `memory_forget`, `memory_curate`, `import_docs`) **apenas** em `qa-reviews`. Tentar gravar em `specs` retorna `collection_write_forbidden`.
+- Qualquer outra coleção (por exemplo `impl-reasoning`) fica invisível nas buscas e leituras diretas — padrão nativo de **revisão cega** sem precisar emitir dois tokens.
+- Ferramentas fora da família de coleções (como `upsert_keyed_fact`, `assert_authority_correction`, `secrets`) permanecem bloqueadas, a menos que o token também tenha escopo explícito para elas.
+
+---
+
+## 2. Fatos aprovados, `human_order` verificado e fatos medidos
+
+### Hierarquia de autoridade
+
+`keyed_facts` seguem a ordem `human > designated > import > agent`. Um agente nunca sobrescreve silenciosamente um fato `human`: a tentativa vira uma proposta em `correction_proposals` com código `approval_required`.
+
+### Política `require_verified_human_order` (opt-in por workspace)
+
+Por padrão, quando um agente grava `authority: "human"` com `human_order`, o motor classifica o pedido como `verified` (quando as palavras aparecem em um turno humano gravado na sessão recente) ou `declared` (apenas relatado pelo agente).
+
+Em **Configurações → Políticas de governança** (ou `POST /api/v1/features`), o admin do workspace pode ativar **`require_verified_human_order`**. Com ela ligada, qualquer escrita `authority: "human"`, aprovação de proposta ou resposta de feedback próprio que não seja `verified` é recusada antes de tocar o banco com erro `human_order_unverified`.
+
+### Fatos objetivos/medidos sem ruído na fila (`objective_keyspaces` e `release_lock`)
+
+Decisões de negócio merecem aprovação humana; métricas recorrentes ou versões medidas em runtime não devem travar o time em propostas repetidas:
+
+- **`objective_keyspaces`** (opt-in por workspace em **Configurações → Políticas de governança**): o admin declara prefixos explícitos sem wildcard (por exemplo `metrics.`, `infra.runtime.`). Leituras estritamente mais novas (`as_of > vencedor`, `<= hoje`, com `evidence` ou `source_doc_ids` e nunca recusadas por humano) substituem o vencedor em série sem abrir proposta.
+- **`release_lock: true` na aprovação**: ao aprovar uma proposta via `upsert_keyed_fact(action="approve", release_lock=true)` ou `POST /api/v1/keyed-facts/proposals/:id/approve`, o admin autoriza a troca e grava o novo fato na autoridade não-humana da fonte (`agent`/`import`), liberando futuras leituras daquela chave.
+
+---
+
+## 3. Leis de validade (`keyed_fact_laws`)
+
+O workspace pode declarar leis `range` (faixa numérica `min`/`max`) e `monotonic` (`non_decreasing` ou `non_increasing`) por `(tenant, fact_key)`. Qualquer escrita fora da lei é bloqueada com `law_violation` antes da persistência.
+
+REST (credencial admin) ou **Configurações → Políticas de governança**:
+
+```bash
+curl -X POST https://valorbrain-api.valor.digital/api/v1/keyed-facts/laws \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "X-Tenant-ID: $TENANT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"fact_key":"metrics.margin_pct","law":"range","config":{"min":0,"max":100},"evidence":"Margem percentual"}'
+```
+
+`GET /api/v1/keyed-facts/laws` lista as leis ativas e `DELETE /api/v1/keyed-facts/laws?fact_key=...&law=range` remove uma lei.
+
+---
+
+## 4. Mandates delegados (autoridade limitada no tempo e escopo)
+
+Mandates permitem delegar escrita `designated` a uma integração ou credencial específica dentro de prefixos de chave (`scope`), operações (`ops`) e prazo de validade (`expires_at`), sem entregar autoridade `human` ilimitada:
+
+- `POST /api/v1/authority/mandates` — cria um mandate limitado por escopo e expiração.
+- `GET /api/v1/authority/mandates` — lista mandates ativos do workspace.
+- `DELETE /api/v1/authority/mandates/:id` — revoga imediatamente.
+
+Para fontes externas de registro (CRM, ERP, planilha), um mandate de integração permite que leituras mais novas da fonte atualizem o fato automaticamente, enquanto divergências na mesma data abrem proposta (`source_divergence`) para revisão humana.
+
+---
+
+## 5. Deduplicação entre coleções e controle de acesso
+
+O armazenamento de documentos deduplica conteúdo idêntico por hash dentro do mesmo tenant e projeto. Quando um agente chama `memory_store` com conteúdo idêntico a um documento que já existe em outra coleção:
+
+- Se o chamador tem permissão de leitura sobre o documento existente, o retorno informa `action: "deduplicated"` junto com a coleção, o caminho e o `docid` do documento existente.
+- Se o chamador **não** tem permissão de leitura sobre o documento existente (por exemplo, por ACL de fonte, escopo de coleção ou privacidade), a resposta oculta coleção, caminho e `docid` — não criando oráculo de existência nem expondo o documento restrito.
+
+Quando o mesmo conteúdo precisa existir com políticas de acesso independentes em duas coleções distintas, dê a cada cópia cabeçalho ou metadados próprios da coleção de destino.
+
+---
+
+## 6. O que ainda não é nativo (roadmap transparente)
+
+Para evitar surpresas em arquiteturas de compliance ou multi-agente pesado, estes quatro itens ainda estão no roadmap:
+
+1. **Lock/lease explícito de tarefa ou chave**: escritas simultâneas na mesma `fact_key` já são serializadas via advisory lock transacional, mas reservas de tarefa com TTL ("apenas o agente X trabalha na tarefa Y pelos próximos 15 min") ainda ficam no orquestrador.
+2. **Lei `enum` (lista fechada de valores permitidos)**: hoje `keyed_fact_laws` suporta `range` e `monotonic`; validação por lista fechada de strings requer extensão de schema.
+3. **Estado `HOLD`/`STOP` bloqueando escritas relacionadas**: `blocked_on_human` hoje sinaliza no ledger/handoff, mas ainda não rejeita novas escritas em chaves associadas.
+4. **Canal dedicado de transferência entre tenants (ex.: dev → QA)**: hoje feito combinando `export_docs` com uma credencial de integração restrita a um keyspace no tenant de destino.
