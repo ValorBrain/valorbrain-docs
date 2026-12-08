@@ -75,9 +75,7 @@ Decisões de negócio merecem aprovação humana; métricas recorrentes ou vers�
 
 O workspace pode declarar leis `range` (faixa numérica `min`/`max`), `monotonic` (`non_decreasing` ou `non_increasing`) e `enum` (lista fechada `values: [...]`, com `case_sensitive` opcional) por `(tenant, fact_key)`. Qualquer escrita fora da lei é bloqueada com `law_violation` antes da persistência.
 
-O admin do workspace declara, lista e remove leis em **Configurações → Políticas de governança**. O formulário pede a chave do fato, o tipo de lei, os limites ou a direção e, se quiser, uma evidência.
-
-A rota do motor por trás dessa tela (`GET/POST/DELETE /api/v1/keyed-facts/laws`) hoje só aceita a credencial do operador da plataforma: uma chave `vbm_` do workspace, de admin ou não, recebe `403`. Ainda não existe chamada REST do workspace para leis; use a tela de configurações.
+O admin do workspace declara, lista e remove leis em **Configurações → Políticas de governança**, ou diretamente via REST (`GET/POST/DELETE /api/v1/keyed-facts/laws`) usando um token de admin do workspace sem restrições de coleção/projeto (o tenant vem automaticamente da credencial, sem enviar `X-Tenant-ID`).
 
 ---
 
@@ -89,7 +87,7 @@ Mandates permitem delegar escrita `designated` a uma integração ou credencial 
 - `GET /api/v1/authority/mandates` — lista mandates ativos do workspace.
 - `DELETE /api/v1/authority/mandates/:id` — revoga imediatamente.
 
-Hoje essas três rotas só aceitam a credencial do operador da plataforma, e ainda não há tela de configurações para mandates: uma chave `vbm_` do workspace recebe `403` (`admin_token_required`).
+O admin do workspace concede, lista e revoga mandates diretamente em **Configurações → Políticas de governança** (seção **Mandatos delegados**), ou via REST usando um token de admin do workspace sem restrições (com atestação Classe A em `POST`/`DELETE`).
 
 Para fontes externas de registro (CRM, ERP, planilha), um mandate de integração permite que leituras mais novas da fonte atualizem o fato automaticamente, enquanto divergências na mesma data abrem proposta (`source_divergence`) para revisão humana.
 

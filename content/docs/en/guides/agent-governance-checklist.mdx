@@ -75,9 +75,7 @@ Business decisions warrant human approval; recurring metrics and observed runtim
 
 Workspaces can declare `range` (`min`/`max`), `monotonic` (`non_decreasing` or `non_increasing`), and `enum` (closed `values: [...]` allowlist, optional `case_sensitive`) laws per `(tenant, fact_key)`. Out-of-bounds, regressive, or unlisted writes are rejected before persistence with `law_violation`.
 
-A workspace admin declares, lists and removes laws under **Settings → Governance policies**. The form takes the fact key, the law type, its bounds or direction, and an optional piece of evidence.
-
-The engine route behind that screen (`GET/POST/DELETE /api/v1/keyed-facts/laws`) accepts only the platform operator's credential today: a workspace `vbm_` key, admin or not, gets `403`. There is no workspace REST call for laws yet, so use the settings screen.
+A workspace admin declares, lists, and removes laws under **Settings → Governance policies**, or directly over REST (`GET/POST/DELETE /api/v1/keyed-facts/laws`) with an unrestricted workspace-admin token (the tenant comes automatically from the credential; do not send `X-Tenant-ID`).
 
 ---
 
@@ -89,7 +87,7 @@ Mandates delegate `designated` write authority to a specific credential or integ
 - `GET /api/v1/authority/mandates` — list active workspace mandates.
 - `DELETE /api/v1/authority/mandates/:id` — revoke immediately.
 
-These three routes accept only the platform operator's credential today, and there is no settings screen for mandates yet: a workspace `vbm_` key gets `403` (`admin_token_required`).
+Workspace admins grant, list, and revoke mandates directly under **Settings → Governance policies** (**Delegated mandates**), or over REST using an unrestricted workspace-admin token (Class-A attestation required on `POST`/`DELETE`).
 
 For external systems of record (CRM, ERP, spreadsheets), an integration mandate lets strictly newer readings from the source update the fact automatically while same-day divergences open a `source_divergence` proposal for human review.
 
