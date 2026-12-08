@@ -4,7 +4,8 @@ import { Hanken_Grotesk, JetBrains_Mono } from 'next/font/google';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Attribution } from '@/components/attribution';
-import { SITE_URL } from '@/lib/shared';
+import { identityJsonLd, JsonLd } from '@/lib/jsonld';
+import { SAAS_URL, SITE_URL } from '@/lib/shared';
 
 /* Brand V. v2.0.0: Hanken Grotesk é a única sans (wordmark/display 800,
    rótulos 600, corpo 400/500); JetBrains Mono para código. Geist saiu. */
@@ -27,6 +28,8 @@ export const rootMetadata: Metadata = {
   description:
     'Documentação do ValorBrain, o cérebro da empresa para pessoas e agentes. Memória persistente via MCP, REST e CLI, com fontes citáveis e fatos corrigíveis.',
   applicationName: 'ValorBrain Docs',
+  // <meta name="author">: the same author valorbrain.com.br declares.
+  authors: [{ name: 'ValorBrain', url: 'https://valorbrain.com.br/' }],
   icons: {
     // Brand V. v2.0.0: gerados dos SVGs oficiais do kit
     // (valorbrain-platform/deliverables/brand-kit — ADR 0004).
@@ -44,6 +47,17 @@ export const rootMetadata: Metadata = {
 export type DocumentLang = 'pt-BR' | 'en';
 
 /**
+ * Where an agent finds what it can call, on every page (the docs are where
+ * agents land to learn the API): the MCP server card, this host's A2A agent
+ * card and its OpenAPI document. Same rels valorbrain.com.br links.
+ */
+export const DISCOVERY_LINKS = [
+  { rel: 'mcp', href: `${SAAS_URL}/.well-known/mcp/server-card.json`, type: 'application/json' },
+  { rel: 'agent-card', href: '/.well-known/agent-card.json', type: 'application/json' },
+  { rel: 'service-desc', href: '/openapi.json', type: 'application/vnd.oai.openapi+json;version=3.1' },
+] as const;
+
+/**
  * The <html> and <body> every root layout renders. There is one root layout
  * per language (app/(pt)/layout.tsx and app/en/layout.tsx) because the root
  * layout is the only place that writes <html lang>, and it does not get the
@@ -56,7 +70,13 @@ export function RootDocument({ lang, children }: { lang: DocumentLang; children:
       className={`${hanken.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        {DISCOVERY_LINKS.map((link) => (
+          <link key={link.rel} rel={link.rel} href={link.href} type={link.type} />
+        ))}
+      </head>
       <body className="flex min-h-screen flex-col">
+        <JsonLd data={identityJsonLd(lang)} />
         <RootProvider>{children}</RootProvider>
         <Attribution />
       </body>

@@ -232,5 +232,192 @@ class CheckPageWiringTest(unittest.TestCase):
         self.assertEqual(self.alt_problems("/docs/api/x"), [])
 
 
+def identity_graph(lang: str = "pt-BR") -> dict:
+    """The Organization + founder Person the root layout renders (identityJsonLd)."""
+    return {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "Organization",
+                "@id": seo.ORGANIZATION_ID,
+                "name": "ValorBrain",
+                "url": "https://valorbrain.com.br",
+                "logo": "https://valorbrain.com.br/icon.svg",
+                "email": seo.ORGANIZATION_EMAIL,
+                "sameAs": ["https://github.com/ValorBrain"],
+                "founder": {"@id": seo.FOUNDER_ID},
+                "potentialAction": [
+                    {
+                        "@type": "RegisterAction",
+                        "target": {"@type": "EntryPoint", "urlTemplate": seo.REGISTER_URL + ("?lang=en" if lang == "en" else "")},
+                        "object": {"@type": "Service", "name": "ValorBrain"},
+                    }
+                ],
+            },
+            {
+                "@type": "Person",
+                "@id": seo.FOUNDER_ID,
+                "name": "Gustavo Iucksh Santos",
+                "url": "https://valorbrain.com.br/autor/gustavo-iucksh-santos/",
+                "jobTitle": seo.FOUNDER_TITLE[lang],
+                "sameAs": ["https://x.com/iucksh"],
+                "worksFor": {"@id": seo.ORGANIZATION_ID},
+            },
+        ],
+    }
+
+
+IDENTITY_LINKS = {
+    "mcp": seo.DISCOVERY["mcp"],
+    "agent-card": "/.well-known/agent-card.json",
+    "service-desc": "/openapi.json",
+}
+
+
+def identity_page(*, author: str | None = "ValorBrain", links: dict[str, str] | None = None,
+                  graphs: list[dict] | None = None, lang: str = "pt-BR") -> str:
+    import json
+
+    links = IDENTITY_LINKS if links is None else links
+    graphs = [identity_graph(lang)] if graphs is None else graphs
+    head = "".join(f'<link rel="{rel}" href="{href}"/>' for rel, href in links.items())
+    if author is not None:
+        head += f'<meta name="author" content="{author}"/>'
+    body = "".join(f'<script type="application/ld+json">{json.dumps(g)}</script>' for g in graphs)
+    return f"<html><head>{head}</head><body>{body}<h1>x</h1></body></html>"
+
+
+class IdentityTest(unittest.TestCase):
+    def problems(self, html: str, where: str = "/docs/api/mcp-tools") -> list[str]:
+        out: list[str] = []
+        head = head_of(html)
+        seo.check_identity(head, seo.nodes(head, where, out), where, out)
+        return out
+
+    def assertFlags(self, html: str, needle: str, where: str = "/docs/api/mcp-tools") -> None:
+        found = self.problems(html, where)
+        self.assertTrue(any(needle in p for p in found), found)
+
+    def graph_with(self, org: dict | None = None, person: dict | None = None, lang: str = "pt-BR") -> dict:
+        g = identity_graph(lang)
+        if org is not None:
+            g["@graph"][0] = {**g["@graph"][0], **org}
+        if person is not None:
+            g["@graph"][1] = {**g["@graph"][1], **person}
+        return g
+
+    def test_good_page_passes_in_both_languages(self) -> None:
+        self.assertEqual(self.problems(identity_page()), [])
+        self.assertEqual(self.problems(identity_page(lang="en"), "/en/docs/api/mcp-tools"), [])
+
+    def test_home_and_404_paths_use_the_portuguese_title(self) -> None:
+        self.assertEqual(self.problems(identity_page(), "/"), [])
+        en_404 = "/en/docs/check-seo-missing-page (X-Forwarded-Proto: https)"
+        self.assertEqual(self.problems(identity_page(lang="en"), en_404), [])
+
+    def test_missing_or_blank_author(self) -> None:
+        self.assertFlags(identity_page(author=None), 'sem <meta name="author">')
+        self.assertFlags(identity_page(author="  "), 'sem <meta name="author">')
+
+    def test_each_discovery_link_is_required(self) -> None:
+        for rel in IDENTITY_LINKS:
+            links = {r: h for r, h in IDENTITY_LINKS.items() if r != rel}
+            self.assertFlags(identity_page(links=links), f'<link rel="{rel}"')
+
+    def test_discovery_link_to_the_wrong_place(self) -> None:
+        links = {**IDENTITY_LINKS, "service-desc": "https://valorbrain.valor.digital/openapi.json"}
+        self.assertFlags(identity_page(links=links), '<link rel="service-desc"')
+
+    def test_rel_list_with_several_values_counts(self) -> None:
+        html = identity_page(links={}).replace(
+            "<head>",
+            '<head><link rel="mcp alternate" href="%s"/><link rel="agent-card" href="%s"/>'
+            '<link rel="service-desc" href="%s"/>' % (seo.DISCOVERY["mcp"], seo.DISCOVERY["agent-card"], "/openapi.json"),
+        )
+        self.assertEqual(self.problems(html), [])
+
+    def test_no_organization_or_two_of_them(self) -> None:
+        only_person = {"@context": "https://schema.org", "@graph": [identity_graph()["@graph"][1]]}
+        self.assertFlags(identity_page(graphs=[only_person]), "0 Organization")
+        home_org = {"@context": "https://schema.org", **identity_graph()["@graph"][0]}
+        self.assertFlags(identity_page(graphs=[identity_graph(), home_org]), "2 Organization")
+
+    def test_organization_without_logo_email_or_sameas(self) -> None:
+        self.assertFlags(identity_page(graphs=[self.graph_with(org={"logo": ""})]), "sem name, url ou logo")
+        self.assertFlags(identity_page(graphs=[self.graph_with(org={"email": "x@y.z"})]), "Organization email")
+        self.assertFlags(identity_page(graphs=[self.graph_with(org={"sameAs": []})]), "Organization sem sameAs")
+        self.assertFlags(identity_page(graphs=[self.graph_with(org={"sameAs": ["github.com/x"]})]), "Organization sem sameAs")
+
+    def test_organization_founder_must_be_the_person(self) -> None:
+        self.assertFlags(identity_page(graphs=[self.graph_with(org={"founder": None})]), "Organization founder")
+        other = {"founder": {"@id": "https://valorbrain.com.br/#someone"}}
+        self.assertFlags(identity_page(graphs=[self.graph_with(org=other)]), "Organization founder")
+
+    def test_register_action(self) -> None:
+        self.assertFlags(identity_page(graphs=[self.graph_with(org={"potentialAction": []})]), "sem potentialAction RegisterAction")
+        search = [{"@type": "SearchAction", "target": {"urlTemplate": "https://x/?q={q}"}}]
+        self.assertFlags(identity_page(graphs=[self.graph_with(org={"potentialAction": search})]), "RegisterAction")
+        elsewhere = [{"@type": "RegisterAction", "target": {"urlTemplate": "https://example.com/register"}, "object": {}}]
+        self.assertFlags(identity_page(graphs=[self.graph_with(org={"potentialAction": elsewhere})]), "target.urlTemplate")
+        no_object = [{"@type": "RegisterAction", "target": {"urlTemplate": seo.REGISTER_URL}}]
+        self.assertFlags(identity_page(graphs=[self.graph_with(org={"potentialAction": no_object})]), "RegisterAction sem object")
+        single = {"@type": "RegisterAction", "target": {"urlTemplate": seo.REGISTER_URL}, "object": {"@type": "Service"}}
+        self.assertEqual(self.problems(identity_page(graphs=[self.graph_with(org={"potentialAction": single})])), [])
+
+    def test_person_missing_or_twice(self) -> None:
+        only_org = {"@context": "https://schema.org", "@graph": [identity_graph()["@graph"][0]]}
+        self.assertFlags(identity_page(graphs=[only_org]), "0 Person")
+        person = {"@context": "https://schema.org", **identity_graph()["@graph"][1]}
+        self.assertFlags(identity_page(graphs=[identity_graph(), person]), "2 Person")
+
+    def test_person_of_someone_else_is_not_the_founder(self) -> None:
+        other = {"@id": "https://valorbrain.com.br/autor/outra-pessoa/#person"}
+        self.assertFlags(identity_page(graphs=[self.graph_with(person=other)]), "0 Person")
+
+    def test_person_fields(self) -> None:
+        self.assertFlags(identity_page(graphs=[self.graph_with(person={"name": ""})]), "sem name")
+        self.assertFlags(identity_page(graphs=[self.graph_with(person={"url": None})]), "sem url")
+        self.assertFlags(identity_page(graphs=[self.graph_with(person={"sameAs": "https://x.com/iucksh"})]), "Person do fundador sem sameAs")
+        self.assertFlags(identity_page(graphs=[self.graph_with(person={"worksFor": {"@id": "https://valor.digital/#organization"}})]), "worksFor")
+
+    def test_job_title_of_the_other_language(self) -> None:
+        self.assertFlags(identity_page(lang="en"), "jobTitle", "/docs/api/mcp-tools")
+        self.assertFlags(identity_page(), "jobTitle", "/en/docs/api/mcp-tools")
+
+
+class DiscoveryTargetsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.responses: dict[str, tuple[int, str, bytes]] = {}
+        self._fetch = seo.fetch
+        seo.fetch = lambda url, headers=None, follow=True: self.responses.get(url, (404, "text/html", b""))
+
+    def tearDown(self) -> None:
+        seo.fetch = self._fetch
+
+    def run_check(self) -> list[str]:
+        out: list[str] = []
+        seo.check_discovery_targets(out)
+        return out
+
+    def test_both_served_as_json(self) -> None:
+        for rel in seo.LOCAL_DISCOVERY:
+            self.responses[seo.to_base(seo.DISCOVERY[rel])] = (200, "application/json; charset=utf-8", b"{}")
+        self.assertEqual(self.run_check(), [])
+
+    def test_missing_target_and_broken_json(self) -> None:
+        card, spec = (seo.to_base(seo.DISCOVERY[rel]) for rel in seo.LOCAL_DISCOVERY)
+        self.responses[card] = (200, "application/json", b"{")
+        found = self.run_check()
+        self.assertTrue(any("agent-card.json: JSON inválido" in p for p in found), found)
+        self.assertTrue(any("openapi.json: 404" in p for p in found), found)
+
+    def test_error_answered_as_json_is_not_served(self) -> None:
+        card, spec = (seo.to_base(seo.DISCOVERY[rel]) for rel in seo.LOCAL_DISCOVERY)
+        self.responses[card] = (404, "application/json", b'{"error": "not_found"}')
+        self.responses[spec] = (200, "application/json", b"{}")
+        found = self.run_check()
+        self.assertTrue(any("agent-card.json: 404" in p for p in found), found)
+
+
 if __name__ == "__main__":
     unittest.main()
