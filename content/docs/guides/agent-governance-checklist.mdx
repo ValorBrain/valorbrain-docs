@@ -15,7 +15,7 @@ Esta página reúne, em um único lugar, o que o ValorBrain entrega hoje em prod
 | Leitura e escrita por coleção em um único token | Em produção | Scopes `collection:<nome>:read`, `collection:<nome>:write` e `collection:<nome>:*` no token `vbm_` |
 | Revisão cega (QA sem ver raciocínio do implementador) | Em produção | Token único com `collection:specs:read` + `collection:qa-reviews:write`; coleções fora do escopo não aparecem em buscas nem leituras diretas |
 | Histórico de decisões e proteção contra sobrescrita | Em produção | `keyed_facts` datados (`as_of`), hierarquia `human > designated > import > agent`, `approval_required` e política opt-in `require_verified_human_order` |
-| Regras de faixa e monotonicidade em fatos | Em produção | `keyed_fact_laws` (`range` e `monotonic`) via `GET/POST/DELETE /api/v1/keyed-facts/laws` e **Configurações → Políticas de governança** |
+| Regras de faixa e monotonicidade em fatos | Em produção | `keyed_fact_laws` (`range` e `monotonic`) declaradas pelo admin do workspace em **Configurações → Políticas de governança** |
 | Consistência concorrente na escrita da mesma chave | Parcial | Advisory locks por `(tenant_id, fact_key)` serializam escritas simultâneas; lock/lease explícito de tarefa ainda fica no orquestrador |
 | Exportação e portabilidade | Em produção | `export_docs`, `GET /documents/changes`, read-log LGPD (`document_read_log`) e trilha de auditoria encadeada por hash |
 
@@ -74,16 +74,9 @@ Decisões de negócio merecem aprovação humana; métricas recorrentes ou vers�
 
 O workspace pode declarar leis `range` (faixa numérica `min`/`max`) e `monotonic` (`non_decreasing` ou `non_increasing`) por `(tenant, fact_key)`. Qualquer escrita fora da lei é bloqueada com `law_violation` antes da persistência.
 
-REST (chave `vbm_` de um admin do workspace; o tenant vem da chave, sem `X-Tenant-ID`) ou **Configurações → Políticas de governança**:
+O admin do workspace declara, lista e remove leis em **Configurações → Políticas de governança**. O formulário pede a chave do fato, o tipo de lei, os limites ou a direção e, se quiser, uma evidência.
 
-```bash
-curl -X POST https://valorbrain-api.valor.digital/api/v1/keyed-facts/laws \
-  -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"fact_key":"metrics.margin_pct","law":"range","config":{"min":0,"max":100},"evidence":"Margem percentual"}'
-```
-
-`GET /api/v1/keyed-facts/laws` lista as leis ativas e `DELETE /api/v1/keyed-facts/laws?fact_key=...&law=range` remove uma lei.
+A rota do motor por trás dessa tela (`GET/POST/DELETE /api/v1/keyed-facts/laws`) hoje só aceita a credencial do operador da plataforma: uma chave `vbm_` do workspace, de admin ou não, recebe `403`. Ainda não existe chamada REST do workspace para leis; use a tela de configurações.
 
 ---
 
@@ -94,6 +87,8 @@ Mandates permitem delegar escrita `designated` a uma integração ou credencial 
 - `POST /api/v1/authority/mandates` — cria um mandate limitado por escopo e expiração.
 - `GET /api/v1/authority/mandates` — lista mandates ativos do workspace.
 - `DELETE /api/v1/authority/mandates/:id` — revoga imediatamente.
+
+Hoje essas três rotas só aceitam a credencial do operador da plataforma, e ainda não há tela de configurações para mandates: uma chave `vbm_` do workspace recebe `403` (`admin_token_required`).
 
 Para fontes externas de registro (CRM, ERP, planilha), um mandate de integração permite que leituras mais novas da fonte atualizem o fato automaticamente, enquanto divergências na mesma data abrem proposta (`source_divergence`) para revisão humana.
 
