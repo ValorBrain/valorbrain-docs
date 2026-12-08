@@ -244,6 +244,7 @@ def identity_graph(lang: str = "pt-BR") -> dict:
                 "url": "https://valorbrain.com.br",
                 "logo": "https://valorbrain.com.br/icon.svg",
                 "email": seo.ORGANIZATION_EMAIL,
+                "telephone": "+55 47 9178-7270",
                 "sameAs": ["https://github.com/ValorBrain"],
                 "founder": {"@id": seo.FOUNDER_ID},
                 "potentialAction": [
@@ -348,6 +349,14 @@ class IdentityTest(unittest.TestCase):
         self.assertFlags(identity_page(graphs=[self.graph_with(org={"sameAs": []})]), "Organization sem sameAs")
         self.assertFlags(identity_page(graphs=[self.graph_with(org={"sameAs": ["github.com/x"]})]), "Organization sem sameAs")
 
+    def test_organization_telephone_is_the_business_whatsapp(self) -> None:
+        graph = self.graph_with()
+        del graph["@graph"][0]["telephone"]
+        self.assertFlags(identity_page(graphs=[graph]), "Organization telephone None")
+        for other in ("", "+55 47 9178-7271", "+55-47-9178-7270", "(47) 9178-7270", "+554791787270"):
+            with self.subTest(telephone=other):
+                self.assertFlags(identity_page(graphs=[self.graph_with(org={"telephone": other})]), "Organization telephone")
+
     def test_organization_founder_must_be_the_person(self) -> None:
         self.assertFlags(identity_page(graphs=[self.graph_with(org={"founder": None})]), "Organization founder")
         other = {"founder": {"@id": "https://valorbrain.com.br/#someone"}}
@@ -383,6 +392,42 @@ class IdentityTest(unittest.TestCase):
     def test_job_title_of_the_other_language(self) -> None:
         self.assertFlags(identity_page(lang="en"), "jobTitle", "/docs/api/mcp-tools")
         self.assertFlags(identity_page(), "jobTitle", "/en/docs/api/mcp-tools")
+
+
+def footer_page(phone: str | None = "+55 47 9178-7270", *, outside: str = "") -> str:
+    """A page whose <footer> has the trust links, the mailto and the WhatsApp link (as the docs footer)."""
+    links = "".join(f'<a href="{href}">{label}</a>' for label, href in seo.TRUST_LINKS.items())
+    links += f'<a href="{seo.CONTACT_MAILTO}">valorbrain@valor.digital</a>'
+    label = "WhatsApp" if phone is None else f"WhatsApp {phone}"
+    links += f'<a href="{seo.CONTACT_WHATSAPP}">{label}</a>'
+    return f"<html><body><main>{outside}</main><footer><nav>{links}</nav></footer></body></html>"
+
+
+class FooterTest(unittest.TestCase):
+    def problems(self, html: str) -> list[str]:
+        out: list[str] = []
+        seo.check_footer_links(head_of(html), "/docs", out)
+        return out
+
+    def test_footer_with_the_telephone_passes(self) -> None:
+        self.assertEqual(self.problems(footer_page()), [])
+        # Spaces as React may write them (a line break, two spaces) still read as the same text.
+        self.assertEqual(self.problems(footer_page("+55\n47  9178-7270")), [])
+
+    def test_footer_must_show_the_organization_telephone(self) -> None:
+        for phone in (None, "+55 47 9178-7271", "(47) 9178-7270", "+554791787270"):
+            with self.subTest(phone=phone):
+                found = self.problems(footer_page(phone))
+                self.assertTrue(any("rodapé não mostra o telefone" in p for p in found), found)
+
+    def test_telephone_outside_the_footer_does_not_count(self) -> None:
+        found = self.problems(footer_page(None, outside="+55 47 9178-7270"))
+        self.assertTrue(any("rodapé não mostra o telefone" in p for p in found), found)
+
+    def test_telephone_inside_a_script_does_not_count(self) -> None:
+        html = footer_page(None).replace("</nav>", "<script>var t='+55 47 9178-7270'</script></nav>")
+        found = self.problems(html)
+        self.assertTrue(any("rodapé não mostra o telefone" in p for p in found), found)
 
 
 class DiscoveryTargetsTest(unittest.TestCase):

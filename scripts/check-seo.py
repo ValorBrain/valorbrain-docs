@@ -36,14 +36,16 @@ language, its <h1> and its meta description, whole or cut like a card's alt;
 twitter:image:alt is equal.
 
 Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
-and has the mailto and the WhatsApp link (two contact signals for the audit).
+and has the mailto and the WhatsApp link (two contact signals for the audit),
+and its text shows the Organization telephone as the JSON-LD writes it (the
+Agent Readiness audit counts a schema telephone only when the page shows it).
 
 Home, every docs page and both 404s (authorship and agent discovery, the
 E-E-A-T and agent-skill-exposure signals of the Agent Readiness audit): a
 non-empty <meta name="author">; <link rel="mcp">, <link rel="agent-card"> and
 <link rel="service-desc"> to the MCP server card, this host's agent card and
 its OpenAPI document; exactly one Organization with the shared @id, name, url,
-logo, the contact email, sameAs profiles, founder pointing at the founder's
+logo, the contact email and telephone, sameAs profiles, founder pointing at the founder's
 Person and a RegisterAction whose target has a urlTemplate on the sign-up
 page; exactly one Person with the founder's @id, name, url, sameAs, worksFor
 the Organization and the jobTitle of the page's language. The agent card and
@@ -86,6 +88,8 @@ CONTACT_MAILTO = "mailto:valorbrain@valor.digital"
 CONTACT_WHATSAPP = "https://wa.me/554791787270"
 ORGANIZATION_ID = "https://valorbrain.com.br/#organization"
 ORGANIZATION_EMAIL = "valorbrain@valor.digital"
+# The business WhatsApp (CONTACT_WHATSAPP) as the footer shows it; ORGANIZATION_TELEPHONE in lib/jsonld.tsx.
+ORGANIZATION_TELEPHONE = "+55 47 9178-7270"
 # Same @id as the Person valorbrain-site publishes (identityJsonLd in lib/jsonld.tsx).
 FOUNDER_ID = "https://valorbrain.com.br/autor/gustavo-iucksh-santos/#person"
 FOUNDER_TITLE = {"pt-BR": "Fundador do ValorBrain", "en": "Founder of ValorBrain"}
@@ -141,6 +145,7 @@ class Head(HTMLParser):
         self.meta: dict[str, str] = {}
         self.jsonld: list[str] = []
         self.footer_hrefs: list[str] = []
+        self.footer_text: list[str] = []
         self.times: list[str] = []
         self.imgs: list[tuple[str, str]] = []  # (src, alt) of every <img>
         self.text_parts: list[str] = []
@@ -188,6 +193,8 @@ class Head(HTMLParser):
             self._buf.append(data)
         if self._hidden_text_depth == 0:
             self.text_parts.append(data)
+            if self._footer_depth:
+                self.footer_text.append(data)
         if self._in_h1:
             self.h1[-1] += data
 
@@ -277,6 +284,9 @@ def check_footer_links(head: Head, where: str, problems: list[str]) -> None:
         problems.append(f"{where}: rodapé sem mailto para valorbrain@valor.digital")
     if normalized_href(CONTACT_WHATSAPP) not in hrefs:
         problems.append(f"{where}: rodapé sem link de WhatsApp ({CONTACT_WHATSAPP})")
+    # Spaces collapsed, not removed: the audit compares the telephone with the page text as written.
+    if ORGANIZATION_TELEPHONE not in " ".join("".join(head.footer_text).split()):
+        problems.append(f"{where}: rodapé não mostra o telefone {ORGANIZATION_TELEPHONE!r} da Organization")
 
 
 def nodes(head: Head, where: str, problems: list[str]) -> list[dict]:
@@ -465,6 +475,10 @@ def check_identity(head: Head, found: list[dict], where: str, problems: list[str
             problems.append(f"{where}: Organization sem name, url ou logo")
         if org.get("email") != ORGANIZATION_EMAIL:
             problems.append(f"{where}: Organization email {org.get('email')!r} (esperado {ORGANIZATION_EMAIL!r})")
+        if org.get("telephone") != ORGANIZATION_TELEPHONE:
+            problems.append(
+                f"{where}: Organization telephone {org.get('telephone')!r} (esperado {ORGANIZATION_TELEPHONE!r})"
+            )
         if not is_https_list(org.get("sameAs")):
             problems.append(f"{where}: Organization sem sameAs (lista de perfis https)")
         if (org.get("founder") or {}).get("@id") != FOUNDER_ID:
@@ -716,7 +730,7 @@ def main() -> int:
         f"({len(_card_guides)} com o card e o começo do alt dele na prévia; "
         f"{len(_faq_pages)} com FAQPage e texto visível); "
         f"404 de /docs e /en/docs no layout e no idioma; em todas, meta author, links mcp/agent-card/service-desc "
-        f"e Organization (sameAs, founder, RegisterAction) com a Person do fundador"
+        f"e Organization (telephone, sameAs, founder, RegisterAction) com a Person do fundador"
     )
     return 0
 

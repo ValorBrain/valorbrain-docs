@@ -4,7 +4,7 @@ import { SAAS_URL, SITE_URL } from './shared';
  * schema.org JSON-LD for the docs host.
  *
  * The Organization is the same entity valorbrain.com.br publishes (same @id,
- * name, url, logo and email as valorbrain-site `src/lib/jsonld.ts`), so the
+ * name, url, logo, email and telephone as valorbrain-site `src/lib/jsonld.ts`), so the
  * product site and its docs describe one company instead of two.
  */
 export const ORGANIZATION_ID = 'https://valorbrain.com.br/#organization';
@@ -34,6 +34,13 @@ const ORGANIZATION = {
 /** The founder, same @id as the Person valorbrain-site publishes on every page. */
 export const FOUNDER_ID = 'https://valorbrain.com.br/autor/gustavo-iucksh-santos/#person';
 export const ORGANIZATION_EMAIL = 'valorbrain@valor.digital';
+/**
+ * The company's WhatsApp, the business number the team answers, written as the
+ * docs footer shows it (WHATSAPP_DISPLAY in components/site-footer.tsx): an
+ * Agent Readiness audit counts a schema telephone only when the same text is
+ * visible on the page. Same value as valorbrain-site `src/lib/jsonld.ts`.
+ */
+export const ORGANIZATION_TELEPHONE = '+55 47 9178-7270';
 const ORGANIZATION_SAME_AS = ['https://github.com/ValorBrain', 'https://www.instagram.com/valorbra.in/'];
 const FOUNDER_SAME_AS = ['https://www.linkedin.com/in/gustavoiucksh/', 'https://x.com/iucksh'];
 
@@ -71,6 +78,7 @@ export function identityJsonLd(lang: IdentityLang): JsonLdNode {
       {
         ...ORGANIZATION,
         email: ORGANIZATION_EMAIL,
+        telephone: ORGANIZATION_TELEPHONE,
         sameAs: ORGANIZATION_SAME_AS,
         founder: { '@id': FOUNDER_ID },
         potentialAction: [
