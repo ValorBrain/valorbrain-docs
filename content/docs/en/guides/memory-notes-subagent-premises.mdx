@@ -9,7 +9,7 @@ faq:
   - question: "Can a hook check what Claude Code tells a subagent before it starts?"
     answer: "Yes. A PreToolUse hook with the matcher Agent receives the delegation in tool_input, including prompt and subagent_type, and can return permissionDecision deny with a reason. The parent model gets the reason as the tool result and can delegate again. The script in this guide denies a delegation whose prompt has no Premises block with every line labelled checked or memory."
   - question: "How do I make Explore and Plan follow a rule from CLAUDE.md?"
-    answer: "The built-in Explore and Plan agents start without your CLAUDE.md files. A SubagentStart hook can return additionalContext, and that reaches every subagent type before its first prompt. In our run the text from a SubagentStart hook reached both Explore and general-purpose."
+    answer: "The built-in Explore and Plan agents start without your CLAUDE.md files. A SubagentStart hook can return additionalContext, and that reaches the subagent before its first prompt, Explore and Plan included. The one exception in the hooks reference is the built-in web-fetch agent, which runs SubagentStart hooks only from managed settings. In our run the text from a SubagentStart hook reached both Explore and general-purpose."
   - question: "Does labelling a premise make the subagent verify it?"
     answer: "No. The label makes the source visible and the SubagentStart text asks the subagent to report each memory premise as confirmed, contradicted or not checked. Whether a model does that check is not something this test measured: the model in our runs was a fixed script."
 ---
@@ -56,8 +56,8 @@ Two things in the first two rows. Explore received the claim with nothing that s
 
 [`premise-guard.py`](/guides/premise-guard.py) is one file for two events, Python 3.8 or later, standard library only.
 
-- `PreToolUse` on `Agent` reads `tool_input.prompt`. It passes when the prompt has `Premises: none`, or a `Premises:` block where every line starts with `[checked: <how>]` or `[memory: <where, date>]`. Otherwise it denies with a reason that says what is missing and shows the format. Markdown around the word (`**Premises:**`) is fine.
-- `SubagentStart` returns `additionalContext` that tells every subagent what the labels mean, to check a `[memory]` premise against the code before relying on it, and to end its summary with one line per `[memory]` premise: confirmed, contradicted with the evidence, or not checked. It has no matcher, so it reaches Explore and Plan, which start without your `CLAUDE.md`.
+- `PreToolUse` on `Agent` reads `tool_input.prompt`. It passes when the prompt has `Premises: none`, or a `Premises:` block where every item starts with `[checked: <how>]` or `[memory: <where, date>]`, with something inside the brackets and the claim after them. Otherwise it denies with a reason that says what is missing and shows the format. Markdown around the word (`**Premises:**`), `-` or `1.` list markers and an indented line that wraps the item above are fine.
+- `SubagentStart` returns `additionalContext` that tells every subagent what the labels mean, to check a `[memory]` premise against the code before relying on it, and to end its summary with one line per `[memory]` premise: confirmed, contradicted with the evidence, or not checked. It has no matcher, so it reaches Explore and Plan, which start without your `CLAUDE.md`. The built-in `web-fetch` agent runs `SubagentStart` hooks only from managed settings, so a project file doesn't reach it.
 
 ```bash
 mkdir -p .claude/hooks
@@ -70,14 +70,17 @@ Then `.claude/settings.json`:
 {
   "hooks": {
     "PreToolUse": [{ "matcher": "Agent|Task",
-      "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/premise-guard.py\"" }] }],
+      "hooks": [{ "type": "command", "onFailure": "block",
+        "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/premise-guard.py\"" }] }],
     "SubagentStart": [{
       "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/premise-guard.py\"" }] }]
   }
 }
 ```
 
-`Task` is the name older Claude Code versions used for the same tool; we ran the lab with `Agent` only. Set `PREMISE_GUARD_LOG` to a file path to get one JSON line per decision.
+`Task` is the name older Claude Code versions used for the same tool; we ran the lab with `Agent` only. Set `PREMISE_GUARD_LOG` to a file path to get one JSON line per decision; a path the script can't write is reported on stderr and doesn't change the decision.
+
+`"onFailure": "block"` matters more than it looks. By default a hook that crashes, prints invalid JSON or points at a missing file is a non-blocking error, and the delegation goes ahead without any check. With `onFailure` set to `block`, Claude Code 2.1.295 or later treats that failure as a denial. We ran the lab without it, so test it on your version: rename the script and delegate once.
 
 A brief that passes looks like this:
 
@@ -99,6 +102,8 @@ When you delegate, end the prompt with a "Premises:" block. Label each line
 
 A denial costs one round trip. The hook does not rewrite the brief for the model, because only the model knows which sentence it checked.
 
+The hook checks the shape of the block, not the rest of the prompt. A brief that says "Fact: all our services return 400" in its body and ends with `Premises: none` passes. The `CLAUDE.md` line and the denial reason teach the model to move those sentences into the block; nothing in the script can tell a premise from an instruction.
+
 ## What a label changes, and what it doesn't
 
 A label carries the date and the scope of the note. "noted 2026-10-02 in orders-api" tells the subagent the rule was seen in one service, two months ago, and the claim says "all our services". That gap is the bug in #114523, and in prose it is invisible.
@@ -109,7 +114,9 @@ The fix also has to go back into the note. If the subagent finds the 404, a note
 
 ## The same with ValorBrain
 
-ValorBrain stores a value under a key with a date, evidence and who stated it. When `memory_prepare` or `memory_retrieve` hands a keyed fact back, the line carries a mark for who stated it: `[verified: <person> <date>]` for a value a person stated, `[inferred]` for one an agent or an import wrote. A line with no mark is unknown, never confirmed. The block header tells the model that a verified value overrides older material and that an inferred one was written by a machine. The mark comes in Portuguese or English, depending on the language of the query. This is the delivery of engine `ae865ad8` (December 7, 2026), read from its source, not a response we captured for this page.
+ValorBrain stores a value under a key with a date, evidence and who stated it. When `memory_prepare` or `memory_retrieve` hands a keyed fact back, the line carries a mark for who stated it: `[verified: <person> <date>]` for a value a person stated, `[inferred]` for one an agent or an import wrote. The person is the name on the tenant user's e-mail, or `human` when there is none. A value recorded for a designated person ends in `, designated`, and one an agent recorded as a person's decision ends in `, declared by agent`. A line with no mark is unknown, never confirmed. The mark follows the language of the query, `[conferido: ...]` and `[inferido]` in Portuguese, which is also the default.
+
+When at least one line is verified, `memory_retrieve` adds a header that tells the model a `[verified]` value overrides older material and that an `[inferred]` one was written by a machine. `memory_prepare` lists the same lines under `Keyed facts:` without that sentence. We checked the format against production on December 8, 2026, engine `ae865ad8`: an English query returned `[inferred]` and `[verified: human 2026-11-27, declared by agent]` lines under that header, and a Portuguese one returned `[conferido: ...]` and `[inferido]`.
 
 That mark is what the brief is missing. A parent that read the value from ValorBrain can carry it into the premise line:
 
@@ -121,9 +128,9 @@ Premises:
 Two habits keep the note from becoming the generalisation in #114523:
 
 - Key the fact by the thing it was observed on. `orders-api.http.not_found_status` can only be read as a fact about one service. A key like `http.not_found_status` invites "all our services".
-- When a subagent contradicts a premise, write the correction with `upsert_keyed_fact`, the same key and the evidence (`billing-svc errors.py:41, botocore model 404`). The newer `as_of` supersedes the old value, so the next `memory_prepare` returns the corrected one, with its own mark. Written by an agent it comes back `[inferred]`; it becomes `[verified]` when a person states it, with `authority: "human"` and their words in `human_order`, as in [Correct a fact](/en/docs/guides/correct-a-fact).
+- When a subagent contradicts a premise, write the correction with `upsert_keyed_fact`, the same key and the evidence (`billing-svc errors.py:41, botocore model 404`). Over an `[inferred]` value, the newer `as_of` supersedes the old one, so the next `memory_prepare` returns the corrected value, with its own mark. Written by an agent it comes back `[inferred]`; it becomes `[verified]` when a person states it, with `authority: "human"` and their words in `human_order`, as in [Correct a fact](/en/docs/guides/correct-a-fact). Over a `[verified]` value, an agent's write doesn't replace it: the call returns `approval_required` and the correction waits as a proposal until a person decides.
 
-A subagent inherits the parent's MCP servers in Claude Code, so it can look the key up itself instead of trusting the line in its brief.
+A subagent in Claude Code inherits the parent's MCP tools, Explore and Plan included, so it can look the key up itself instead of trusting the line in its brief.
 
 ## What ValorBrain does not do
 
@@ -134,8 +141,8 @@ A subagent inherits the parent's MCP servers in Claude Code, so it can look the 
 
 ## What we ran and what we didn't
 
-- **Ran:** Claude Code 2.1.329 on Linux, `claude -p` against a fake Messages API, two runs (no hooks, and `premise-guard.py` on `PreToolUse` and `SubagentStart`), each delegating to Explore and general-purpose, on December 8, 2026. The script by itself on eight inputs: no block, `Premises: none`, `**Premises:** none.`, a labelled block, an unlabelled line, an empty block, the tool named `Task`, a non-agent tool.
-- **Didn't run:** a real model, so not how often a model writes good labels or how often a subagent checks a `[memory]` premise; Plan, `web-fetch` or a custom subagent; a fork; the matcher `Task` inside Claude Code; Codex. The ValorBrain mark is described from the engine source, not from a captured response.
+- **Ran:** Claude Code 2.1.329 on Linux, `claude -p` against a fake Messages API, two runs (no hooks, and `premise-guard.py` on `PreToolUse` and `SubagentStart`), each delegating to Explore and general-purpose, on December 8, 2026. The script by itself on 16 inputs, among them no block, `Premises: none`, a labelled block, an unlabelled line, an empty label, a label with no claim after it, a wrapped item, a numbered list and the tool named `Task`, plus a log path it can't write. One `memory_retrieve` in English and one in Portuguese against production ValorBrain, to read the marks.
+- **Didn't run:** a real model, so not how often a model writes good labels or how often a subagent checks a `[memory]` premise; Plan, `web-fetch` or a custom subagent; a fork; the matcher `Task` inside Claude Code; `onFailure: block`; Codex. A subagent calling ValorBrain on its own.
 
 ## FAQ
 
@@ -153,7 +160,7 @@ Yes. A `PreToolUse` hook with the matcher `Agent` receives the delegation in `to
 
 ### How do I make Explore and Plan follow a rule from CLAUDE.md?
 
-The built-in Explore and Plan agents start without your `CLAUDE.md` files. A `SubagentStart` hook can return `additionalContext`, and that reaches every subagent type before its first prompt. In our run the text from a `SubagentStart` hook reached both Explore and general-purpose.
+The built-in Explore and Plan agents start without your `CLAUDE.md` files. A `SubagentStart` hook can return `additionalContext`, and that reaches the subagent before its first prompt, Explore and Plan included. The one exception in the hooks reference is the built-in `web-fetch` agent, which runs `SubagentStart` hooks only from managed settings. In our run the text from a `SubagentStart` hook reached both Explore and general-purpose.
 
 ### Does labelling a premise make the subagent verify it?
 
@@ -161,7 +168,7 @@ No. The label makes the source visible and the `SubagentStart` text asks the sub
 
 ## Checklist
 
-- `premise-guard.py` is in `.claude/hooks/`, with `PreToolUse` on `Agent|Task` and `SubagentStart` in `.claude/settings.json`.
+- `premise-guard.py` is in `.claude/hooks/`, with `PreToolUse` on `Agent|Task` (with `onFailure: block`) and `SubagentStart` in `.claude/settings.json`.
 - `CLAUDE.md` tells the model the `Premises:` format.
 - You read one real brief from your version and know whether your subagents get `CLAUDE.md` and `MEMORY.md`.
 - Memory notes name what they were observed on and when, not "all our services".

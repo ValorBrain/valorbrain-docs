@@ -9,7 +9,7 @@ faq:
   - question: "Um hook consegue conferir o que o Claude Code diz ao subagente antes de ele começar?"
     answer: "Sim. Um hook de PreToolUse com matcher Agent recebe a delegação em tool_input, com prompt e subagent_type, e pode devolver permissionDecision deny com um motivo. O modelo pai recebe o motivo como resultado da ferramenta e pode delegar de novo. O script deste guia nega a delegação cujo prompt não tem um bloco Premises com toda linha rotulada como checked ou memory."
   - question: "Como faço o Explore e o Plan seguirem uma regra do CLAUDE.md?"
-    answer: "Os agentes embutidos Explore e Plan começam sem os seus arquivos CLAUDE.md. Um hook de SubagentStart pode devolver additionalContext, e isso chega a todo tipo de subagente antes do primeiro prompt. No nosso teste, o texto de um hook de SubagentStart chegou tanto ao Explore quanto ao general-purpose."
+    answer: "Os agentes embutidos Explore e Plan começam sem os seus arquivos CLAUDE.md. Um hook de SubagentStart pode devolver additionalContext, e isso chega ao subagente antes do primeiro prompt, Explore e Plan incluídos. A única exceção na referência de hooks é o agente embutido web-fetch, que só roda hooks de SubagentStart vindos das configurações gerenciadas. No nosso teste, o texto de um hook de SubagentStart chegou tanto ao Explore quanto ao general-purpose."
   - question: "Rotular uma premissa faz o subagente conferi-la?"
     answer: "Não. O rótulo deixa a origem visível e o texto do SubagentStart pede ao subagente que diga, para cada premissa de memória, se confirmou, se contradisse ou se não conferiu. Se um modelo faz essa conferência não é algo que este teste mediu: o modelo dos nossos testes era um roteiro fixo."
 ---
@@ -56,8 +56,8 @@ Duas coisas nas duas primeiras linhas. O Explore recebeu a afirmação sem nada 
 
 [`premise-guard.py`](/guides/premise-guard.py) é um arquivo para dois eventos, Python 3.8 ou mais novo, só biblioteca padrão.
 
-- `PreToolUse` em `Agent` lê `tool_input.prompt`. Passa quando o prompt tem `Premises: none`, ou um bloco `Premises:` em que toda linha começa com `[checked: <como>]` ou `[memory: <onde, data>]`. Fora disso nega, com um motivo que diz o que falta e mostra o formato. Markdown em volta da palavra (`**Premises:**`) funciona.
-- `SubagentStart` devolve `additionalContext` que diz a todo subagente o que os rótulos significam, para conferir uma premissa `[memory]` no código antes de contar com ela, e para terminar o resumo com uma linha por premissa `[memory]`: confirmada, contradita com a evidência, ou não conferida. Não tem matcher, então chega ao Explore e ao Plan, que começam sem o seu `CLAUDE.md`.
+- `PreToolUse` em `Agent` lê `tool_input.prompt`. Passa quando o prompt tem `Premises: none`, ou um bloco `Premises:` em que todo item começa com `[checked: <como>]` ou `[memory: <onde, data>]`, com algo dentro dos colchetes e a afirmação depois deles. Fora disso nega, com um motivo que diz o que falta e mostra o formato. Markdown em volta da palavra (`**Premises:**`), marcadores de lista `-` ou `1.` e uma linha recuada que continua o item de cima funcionam.
+- `SubagentStart` devolve `additionalContext` que diz a todo subagente o que os rótulos significam, para conferir uma premissa `[memory]` no código antes de contar com ela, e para terminar o resumo com uma linha por premissa `[memory]`: confirmada, contradita com a evidência, ou não conferida. Não tem matcher, então chega ao Explore e ao Plan, que começam sem o seu `CLAUDE.md`. O agente embutido `web-fetch` só roda hooks de `SubagentStart` vindos das configurações gerenciadas, então um arquivo do projeto não chega a ele.
 
 ```bash
 mkdir -p .claude/hooks
@@ -70,14 +70,17 @@ Depois, o `.claude/settings.json`:
 {
   "hooks": {
     "PreToolUse": [{ "matcher": "Agent|Task",
-      "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/premise-guard.py\"" }] }],
+      "hooks": [{ "type": "command", "onFailure": "block",
+        "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/premise-guard.py\"" }] }],
     "SubagentStart": [{
       "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/premise-guard.py\"" }] }]
   }
 }
 ```
 
-`Task` é o nome que versões antigas do Claude Code usavam para a mesma ferramenta; o teste rodou só com `Agent`. Defina `PREMISE_GUARD_LOG` com um caminho de arquivo para ter uma linha JSON por decisão.
+`Task` é o nome que versões antigas do Claude Code usavam para a mesma ferramenta; o teste rodou só com `Agent`. Defina `PREMISE_GUARD_LOG` com um caminho de arquivo para ter uma linha JSON por decisão; um caminho que o script não consegue gravar vira aviso no stderr e não muda a decisão.
+
+O `"onFailure": "block"` importa mais do que parece. Por padrão, um hook que quebra, imprime JSON inválido ou aponta para um arquivo que não existe é um erro que não bloqueia, e a delegação segue sem conferência nenhuma. Com `onFailure` em `block`, o Claude Code 2.1.295 ou mais novo trata essa falha como negação. O teste rodou sem ele, então confira na sua versão: renomeie o script e delegue uma vez.
 
 Um briefing que passa fica assim (o formato é em inglês porque é o que o script lê):
 
@@ -99,6 +102,8 @@ Ao delegar, termine o prompt com um bloco "Premises:". Rotule cada linha
 
 Uma negação custa uma ida e volta. O hook não reescreve o briefing pelo modelo, porque só o modelo sabe qual frase ele conferiu.
 
+O hook confere o formato do bloco, não o resto do prompt. Um briefing que diz "Fact: all our services return 400" no corpo e termina com `Premises: none` passa. A linha no `CLAUDE.md` e o motivo da negação ensinam o modelo a levar essas frases para o bloco; nada no script distingue uma premissa de uma instrução.
+
 ## O que o rótulo muda e o que não muda
 
 O rótulo carrega a data e o escopo da nota. "noted 2026-10-02 in orders-api" diz ao subagente que a regra foi vista em um serviço, dois meses atrás, e a afirmação diz "todos os nossos serviços". Essa diferença é o bug da #114523, e em prosa ela fica invisível.
@@ -109,7 +114,9 @@ A correção também precisa voltar para a nota. Se o subagente acha o 404, uma 
 
 ## O mesmo com o ValorBrain
 
-O ValorBrain guarda um valor numa chave com data, evidência e quem afirmou. Quando o `memory_prepare` ou o `memory_retrieve` devolve um fato com chave, a linha traz uma marca de quem afirmou: `[conferido: <pessoa> <data>]` para um valor que uma pessoa afirmou, `[inferido]` para um que um agente ou uma importação gravou. Linha sem marca é desconhecida, nunca confirmada. O cabeçalho do bloco diz ao modelo que um valor conferido vale mais do que material mais antigo e que um inferido foi escrito por uma máquina. A marca vem em português ou em inglês (`[verified: ...]`, `[inferred]`), conforme a língua da consulta. Essa é a entrega do engine `ae865ad8` (7 de dezembro de 2026), lida no código-fonte, não uma resposta capturada para esta página.
+O ValorBrain guarda um valor numa chave com data, evidência e quem afirmou. Quando o `memory_prepare` ou o `memory_retrieve` devolve um fato com chave, a linha traz uma marca de quem afirmou: `[conferido: <pessoa> <data>]` para um valor que uma pessoa afirmou, `[inferido]` para um que um agente ou uma importação gravou. A pessoa é o nome do e-mail do usuário do tenant, ou `humano` quando não há. Um valor gravado para uma pessoa designada termina em `, designado`, e um que um agente gravou como decisão de uma pessoa termina em `, declarado pelo agente`. Linha sem marca é desconhecida, nunca confirmada. A marca segue a língua da consulta, `[verified: ...]` e `[inferred]` em inglês; o português é o padrão.
+
+Quando pelo menos uma linha é conferida, o `memory_retrieve` acrescenta um cabeçalho que diz ao modelo que um valor `[conferido]` vale mais do que material mais antigo e que um `[inferido]` foi escrito por uma máquina. O `memory_prepare` lista as mesmas linhas sob `Keyed facts:`, sem essa frase. Conferimos o formato em produção em 8 de dezembro de 2026, engine `ae865ad8`: uma consulta em português devolveu linhas `[conferido: ...]` e `[inferido]` sob esse cabeçalho, e uma em inglês devolveu `[inferred]` e `[verified: human 2026-11-27, declared by agent]`.
 
 Essa marca é o que falta no briefing. Um pai que leu o valor no ValorBrain pode levá-la para a linha da premissa:
 
@@ -121,9 +128,9 @@ Premises:
 Dois hábitos impedem a nota de virar a generalização da #114523:
 
 - Dê ao fato a chave da coisa em que ele foi observado. `orders-api.http.not_found_status` só pode ser lido como fato sobre um serviço. Uma chave como `http.not_found_status` convida a "todos os nossos serviços".
-- Quando um subagente contradiz uma premissa, grave a correção com `upsert_keyed_fact`, na mesma chave e com a evidência (`billing-svc errors.py:41, modelo do botocore 404`). O `as_of` mais novo substitui o valor antigo, então o próximo `memory_prepare` devolve o corrigido, com a marca dele. Gravado por um agente, ele volta `[inferido]`; vira `[conferido]` quando uma pessoa afirma, com `authority: "human"` e as palavras dela em `human_order`, como em [Corrigir um fato](/docs/guides/correct-a-fact).
+- Quando um subagente contradiz uma premissa, grave a correção com `upsert_keyed_fact`, na mesma chave e com a evidência (`billing-svc errors.py:41, modelo do botocore 404`). Sobre um valor `[inferido]`, o `as_of` mais novo substitui o antigo, então o próximo `memory_prepare` devolve o corrigido, com a marca dele. Gravado por um agente, ele volta `[inferido]`; vira `[conferido]` quando uma pessoa afirma, com `authority: "human"` e as palavras dela em `human_order`, como em [Corrigir um fato](/docs/guides/correct-a-fact). Sobre um valor `[conferido]`, a gravação de um agente não substitui: a chamada devolve `approval_required` e a correção espera como proposta até uma pessoa decidir.
 
-No Claude Code o subagente herda os servidores MCP do pai, então ele pode consultar a chave por conta própria em vez de confiar na linha do briefing.
+No Claude Code o subagente herda as ferramentas MCP do pai, Explore e Plan incluídos, então ele pode consultar a chave por conta própria em vez de confiar na linha do briefing.
 
 ## O que o ValorBrain não faz
 
@@ -134,8 +141,8 @@ No Claude Code o subagente herda os servidores MCP do pai, então ele pode consu
 
 ## O que rodamos e o que não rodamos
 
-- **Rodamos:** Claude Code 2.1.329 no Linux, `claude -p` contra uma Messages API falsa, duas execuções (sem hooks, e com o `premise-guard.py` em `PreToolUse` e `SubagentStart`), cada uma delegando ao Explore e ao general-purpose, em 8 de dezembro de 2026. O script sozinho em oito entradas: sem bloco, `Premises: none`, `**Premises:** none.`, bloco rotulado, linha sem rótulo, bloco vazio, a ferramenta com o nome `Task`, uma ferramenta que não é de agente.
-- **Não rodamos:** um modelo de verdade, então nem com que frequência um modelo escreve bons rótulos nem com que frequência um subagente confere uma premissa `[memory]`; Plan, `web-fetch` ou subagente customizado; fork; o matcher `Task` dentro do Claude Code; o Codex. A marca do ValorBrain está descrita pelo código-fonte do engine, não por uma resposta capturada.
+- **Rodamos:** Claude Code 2.1.329 no Linux, `claude -p` contra uma Messages API falsa, duas execuções (sem hooks, e com o `premise-guard.py` em `PreToolUse` e `SubagentStart`), cada uma delegando ao Explore e ao general-purpose, em 8 de dezembro de 2026. O script sozinho em 16 entradas, entre elas sem bloco, `Premises: none`, bloco rotulado, linha sem rótulo, rótulo vazio, rótulo sem afirmação depois, item quebrado em duas linhas, lista numerada e a ferramenta com o nome `Task`, mais um caminho de log que ele não consegue gravar. Um `memory_retrieve` em português e um em inglês contra o ValorBrain de produção, para ler as marcas.
+- **Não rodamos:** um modelo de verdade, então nem com que frequência um modelo escreve bons rótulos nem com que frequência um subagente confere uma premissa `[memory]`; Plan, `web-fetch` ou subagente customizado; fork; o matcher `Task` dentro do Claude Code; o `onFailure: block`; o Codex. Um subagente chamando o ValorBrain por conta própria.
 
 ## Perguntas frequentes
 
@@ -153,7 +160,7 @@ Sim. Um hook de `PreToolUse` com matcher `Agent` recebe a delegação em `tool_i
 
 ### Como faço o Explore e o Plan seguirem uma regra do CLAUDE.md?
 
-Os agentes embutidos Explore e Plan começam sem os seus arquivos `CLAUDE.md`. Um hook de `SubagentStart` pode devolver `additionalContext`, e isso chega a todo tipo de subagente antes do primeiro prompt. No nosso teste, o texto de um hook de `SubagentStart` chegou tanto ao Explore quanto ao general-purpose.
+Os agentes embutidos Explore e Plan começam sem os seus arquivos `CLAUDE.md`. Um hook de `SubagentStart` pode devolver `additionalContext`, e isso chega ao subagente antes do primeiro prompt, Explore e Plan incluídos. A única exceção na referência de hooks é o agente embutido `web-fetch`, que só roda hooks de `SubagentStart` vindos das configurações gerenciadas. No nosso teste, o texto de um hook de `SubagentStart` chegou tanto ao Explore quanto ao general-purpose.
 
 ### Rotular uma premissa faz o subagente conferi-la?
 
@@ -161,7 +168,7 @@ Não. O rótulo deixa a origem visível e o texto do `SubagentStart` pede ao sub
 
 ## Checklist
 
-- O `premise-guard.py` está em `.claude/hooks/`, com `PreToolUse` em `Agent|Task` e `SubagentStart` no `.claude/settings.json`.
+- O `premise-guard.py` está em `.claude/hooks/`, com `PreToolUse` em `Agent|Task` (com `onFailure: block`) e `SubagentStart` no `.claude/settings.json`.
 - O `CLAUDE.md` diz ao modelo o formato do `Premises:`.
 - Você leu um briefing real da sua versão e sabe se os seus subagentes recebem `CLAUDE.md` e `MEMORY.md`.
 - As notas de memória dizem em que foram observadas e quando, não "todos os nossos serviços".
