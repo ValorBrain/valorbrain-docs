@@ -74,12 +74,11 @@ Decisões de negócio merecem aprovação humana; métricas recorrentes ou vers�
 
 O workspace pode declarar leis `range` (faixa numérica `min`/`max`) e `monotonic` (`non_decreasing` ou `non_increasing`) por `(tenant, fact_key)`. Qualquer escrita fora da lei é bloqueada com `law_violation` antes da persistência.
 
-REST (credencial admin) ou **Configurações → Políticas de governança**:
+REST (chave `vbm_` de um admin do workspace; o tenant vem da chave, sem `X-Tenant-ID`) ou **Configurações → Políticas de governança**:
 
 ```bash
 curl -X POST https://valorbrain-api.valor.digital/api/v1/keyed-facts/laws \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "X-Tenant-ID: $TENANT_ID" \
   -H "Content-Type: application/json" \
   -d '{"fact_key":"metrics.margin_pct","law":"range","config":{"min":0,"max":100},"evidence":"Margem percentual"}'
 ```

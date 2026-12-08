@@ -74,12 +74,11 @@ Business decisions warrant human approval; recurring metrics and observed runtim
 
 Workspaces can declare `range` (`min`/`max`) and `monotonic` (`non_decreasing` or `non_increasing`) laws per `(tenant, fact_key)`. Out-of-bounds or regressive writes are rejected before persistence with `law_violation`.
 
-REST (admin credential) or **Settings → Governance policies**:
+REST (a workspace admin's `vbm_` key; the tenant comes from the key, no `X-Tenant-ID`) or **Settings → Governance policies**:
 
 ```bash
 curl -X POST https://valorbrain-api.valor.digital/api/v1/keyed-facts/laws \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "X-Tenant-ID: $TENANT_ID" \
   -H "Content-Type: application/json" \
   -d '{"fact_key":"metrics.margin_pct","law":"range","config":{"min":0,"max":100},"evidence":"Margin percentage"}'
 ```
