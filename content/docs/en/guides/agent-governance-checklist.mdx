@@ -15,7 +15,7 @@ This page summarizes what ValorBrain enforces in production today and what remai
 | Per-collection read and write scopes on one token | Production | `collection:<name>:read`, `collection:<name>:write`, and `collection:<name>:*` scopes on `vbm_` tokens |
 | Blind review (QA cannot read implementer reasoning) | Production | Single token with `collection:specs:read` + `collection:qa-reviews:write`; all other collections stay invisible |
 | Decision history and overwrite protection | Production | Dated `keyed_facts` (`as_of`), `human > designated > import > agent` authority order, `approval_required`, and opt-in `require_verified_human_order` |
-| Range and monotonicity rules on facts | Production | `keyed_fact_laws` (`range` and `monotonic`) via `GET/POST/DELETE /api/v1/keyed-facts/laws` and **Settings → Governance policies** |
+| Range and monotonicity rules on facts | Production | `keyed_fact_laws` (`range` and `monotonic`) declared by a workspace admin under **Settings → Governance policies** |
 | Concurrent consistency on the same fact key | Partial | Transactional advisory locks per `(tenant_id, fact_key)` serialize writes; explicit task leases stay in the orchestrator |
 | Export and portability | Production | `export_docs`, `GET /documents/changes`, LGPD read-log (`document_read_log`), and hash-chained audit logs |
 
@@ -74,16 +74,9 @@ Business decisions warrant human approval; recurring metrics and observed runtim
 
 Workspaces can declare `range` (`min`/`max`) and `monotonic` (`non_decreasing` or `non_increasing`) laws per `(tenant, fact_key)`. Out-of-bounds or regressive writes are rejected before persistence with `law_violation`.
 
-REST (a workspace admin's `vbm_` key; the tenant comes from the key, no `X-Tenant-ID`) or **Settings → Governance policies**:
+A workspace admin declares, lists and removes laws under **Settings → Governance policies**. The form takes the fact key, the law type, its bounds or direction, and an optional piece of evidence.
 
-```bash
-curl -X POST https://valorbrain-api.valor.digital/api/v1/keyed-facts/laws \
-  -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"fact_key":"metrics.margin_pct","law":"range","config":{"min":0,"max":100},"evidence":"Margin percentage"}'
-```
-
-Use `GET /api/v1/keyed-facts/laws` to list active laws and `DELETE /api/v1/keyed-facts/laws?fact_key=...&law=range` to remove one.
+The engine route behind that screen (`GET/POST/DELETE /api/v1/keyed-facts/laws`) accepts only the platform operator's credential today: a workspace `vbm_` key, admin or not, gets `403`. There is no workspace REST call for laws yet, so use the settings screen.
 
 ---
 
@@ -94,6 +87,8 @@ Mandates delegate `designated` write authority to a specific credential or integ
 - `POST /api/v1/authority/mandates` — grant a scoped, expiring mandate.
 - `GET /api/v1/authority/mandates` — list active workspace mandates.
 - `DELETE /api/v1/authority/mandates/:id` — revoke immediately.
+
+These three routes accept only the platform operator's credential today, and there is no settings screen for mandates yet: a workspace `vbm_` key gets `403` (`admin_token_required`).
 
 For external systems of record (CRM, ERP, spreadsheets), an integration mandate lets strictly newer readings from the source update the fact automatically while same-day divergences open a `source_divergence` proposal for human review.
 
