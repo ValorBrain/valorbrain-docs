@@ -15,9 +15,10 @@ This page summarizes what ValorBrain enforces in production today and what remai
 | Per-collection read and write scopes on one token | Production | `collection:<name>:read`, `collection:<name>:write`, and `collection:<name>:*` scopes on `vbm_` tokens |
 | Blind review (QA cannot read implementer reasoning) | Production | Single token with `collection:specs:read` + `collection:qa-reviews:write`; all other collections stay invisible |
 | Decision history and overwrite protection | Production | Dated `keyed_facts` (`as_of`), `human > designated > import > agent` authority order, `approval_required`, and opt-in `require_verified_human_order` |
-| Range and monotonicity rules on facts | Production | `keyed_fact_laws` (`range` and `monotonic`) declared by a workspace admin under **Settings → Governance policies** |
-| Concurrent consistency on the same fact key | Partial | Transactional advisory locks per `(tenant_id, fact_key)` serialize writes; explicit task leases stay in the orchestrator |
-| Export and portability | Production | `export_docs`, `GET /documents/changes`, LGPD read-log (`document_read_log`), and hash-chained audit logs |
+| Range, monotonicity, and enum rules on facts | Production | `keyed_fact_laws` (`range`, `monotonic`, and `enum`) declared by a workspace admin under **Settings → Governance policies** |
+| Concurrent consistency on the same fact key | Production | Transactional advisory locks per `(tenant_id, fact_key)` + TTL `resource_leases` (`POST /api/v1/leases/{acquire,renew,release}`, error `resource_lease_conflict`) |
+| Write-blocking `HOLD` / `STOP` & authoritative doc precedence | Production | `GET/POST/DELETE /api/v1/governance/holds` (`governance_hold_active`) + opt-in `authoritative_doc_precedence` (`annotate` or `suspend`) |
+| Export, portability, and cross-tenant transfer | Production | `export_docs`, `GET /documents/changes`, LGPD read-log (`document_read_log`), hash-chained audit logs, and `POST /api/v1/governance/transfer/{export,import}` (blocks `secret://`) |
 
 ---
 
@@ -72,7 +73,7 @@ Business decisions warrant human approval; recurring metrics and observed runtim
 
 ## 3. Validity laws (`keyed_fact_laws`)
 
-Workspaces can declare `range` (`min`/`max`) and `monotonic` (`non_decreasing` or `non_increasing`) laws per `(tenant, fact_key)`. Out-of-bounds or regressive writes are rejected before persistence with `law_violation`.
+Workspaces can declare `range` (`min`/`max`), `monotonic` (`non_decreasing` or `non_increasing`), and `enum` (closed `values: [...]` allowlist, optional `case_sensitive`) laws per `(tenant, fact_key)`. Out-of-bounds, regressive, or unlisted writes are rejected before persistence with `law_violation`.
 
 A workspace admin declares, lists and removes laws under **Settings → Governance policies**. The form takes the fact key, the law type, its bounds or direction, and an optional piece of evidence.
 
@@ -105,11 +106,9 @@ If the same text must live under independent access rules in two different colle
 
 ---
 
-## 6. What is not native yet (transparent roadmap)
+## 6. TTL leases, `HOLD`/`STOP` gates, doc precedence, and cross-tenant transfer
 
-To keep architectural planning honest, four items remain on the roadmap:
-
-1. **Explicit task/key leases**: concurrent writes to the same `fact_key` are already serialized by transactional advisory locks, but multi-minute task leases ("only agent X works on task Y for 15 minutes") remain in your orchestrator.
-2. **`enum` validity laws**: `keyed_fact_laws` currently supports `range` and `monotonic`; closed string allowlists require a schema migration.
-3. **Write-blocking `HOLD`/`STOP` state**: `blocked_on_human` marks handoffs and ledgers today, but does not yet reject writes to related fact keys.
-4. **Dedicated cross-tenant transfer channel (e.g., dev to QA)**: currently handled by combining `export_docs` with a keyspace-scoped integration credential in the destination tenant.
+- **TTL leases (`resource_leases`)**: `POST /api/v1/leases/acquire`, `/renew`, `/release`, and `GET /api/v1/leases` reserve a `task` or `fact_key` for `ttl_seconds` (10s to 24h). While an active `fact_key` lease is held, writes from other agents fail with `resource_lease_conflict` (HTTP 409).
+- **Write-blocking `HOLD` / `STOP` (`governance_holds`)**: `GET/POST/DELETE /api/v1/governance/holds` (and **Settings → Governance policies**) freeze a key prefix or `*` (emergency stop). `STOP` blocks every write until lifted; `HOLD` requires a verified human order (`verification: "verified"`), rejecting other writes with `governance_hold_active` (HTTP 423).
+- **Authoritative document precedence (`authoritative_doc_precedence`)**: opt-in workspace policy (`annotate` or `suspend`) flagging or suspending facts whose cited `source_doc_ids` document was updated after `as_of`.
+- **Controlled cross-tenant transfer**: `POST /api/v1/governance/transfer/export` and `/import` (admin-only, explicit non-wildcard prefix) transfer facts stamped with `authority: "import"` and automatically block `secret://` references so credentials never cross tenant boundaries.
