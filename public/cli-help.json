@@ -1,6 +1,6 @@
 {
   "name": "@valorbrain/cli",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "config": "~/.valorbrain/config.json",
   "default_rest_base_url": "https://valorbrain-api.valor.digital",
   "default_mcp_url": "https://mcpbrain.valor.digital/mcp",
@@ -189,6 +189,11 @@
             "company_confidential"
           ],
           "description": "sensitivity (default: the server's)"
+        },
+        {
+          "flag": "--dry-run",
+          "type": "bool",
+          "description": "validate arguments and preview the request payload without writing"
         }
       ]
     },
@@ -225,10 +230,64 @@
     },
     {
       "name": "forget",
-      "usage": "forget <docid>",
+      "usage": "forget <docid> [--dry-run]",
       "description": "forget a memory (soft delete; it stops appearing in search)",
       "positionals": "one",
-      "flags": []
+      "flags": [
+        {
+          "flag": "--dry-run",
+          "type": "bool",
+          "description": "validate docid and preview the forget request without modifying memory"
+        }
+      ]
+    },
+    {
+      "name": "schema",
+      "usage": "schema <tool|command|feature|error-code> [--kind all|cli|tool|feature|error]",
+      "description": "print the compact Shape and contract for one CLI command, MCP tool, governance policy, or error code",
+      "positionals": "one",
+      "flags": [
+        {
+          "flag": "--kind",
+          "type": "enum",
+          "values": [
+            "all",
+            "cli",
+            "tool",
+            "feature",
+            "error"
+          ],
+          "description": "restrict lookup to one surface kind"
+        }
+      ]
+    },
+    {
+      "name": "discover",
+      "usage": "discover [query] [--kind all|cli|tool|feature|error|rest] [--limit <n>]",
+      "description": "search commands, MCP tools, governance policies, error codes, and public REST paths by keyword",
+      "positionals": "rest",
+      "flags": [
+        {
+          "flag": "--kind",
+          "type": "enum",
+          "values": [
+            "all",
+            "cli",
+            "tool",
+            "feature",
+            "error",
+            "rest"
+          ],
+          "description": "filter by surface kind"
+        },
+        {
+          "flag": "--limit",
+          "type": "int",
+          "min": 1,
+          "max": 100,
+          "description": "maximum matches (default: 15)"
+        }
+      ]
     },
     {
       "name": "list",
