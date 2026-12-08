@@ -5,7 +5,7 @@
   "scripts": {
     "generate": "python3 scripts/generate-reference.py",
     "prebuild": "python3 scripts/generate-reference.py",
-    "build": "bun run types:check && next build",
+    "build": "bun run types:check && next build && python3 scripts/check-contact.py",
     "dev": "next dev --port 3012 --hostname 127.0.0.1",
     "start": "next start --port 3012 --hostname 127.0.0.1",
     "types:check": "next typegen && tsc --noEmit",

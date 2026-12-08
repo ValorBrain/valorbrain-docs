@@ -3,8 +3,9 @@
 
     python3 -m unittest discover -s scripts -p 'test_*.py'
 
-The footer and check-seo.py carry the business number the team answers. A personal number that comes
-back anywhere in the repo's text files fails here, before the build.
+The footer, the Organization telephone of the JSON-LD and check-seo.py carry the business number the
+team answers. A personal number that comes back anywhere in the repo's text files fails here, before the
+build; the build itself fails on one in what it publishes (check-contact.py, same pattern).
 """
 from __future__ import annotations
 
@@ -17,9 +18,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUSINESS_URL = "https://wa.me/554791787270"
 BUSINESS_DISPLAY = "+55 47 9178-7270"
-# The personal number in any spelling (with or without 55, spaces, dashes, parentheses),
-# written in pieces so this file never matches itself.
-PERSONAL = re.compile(r"9\D{0,3}9158\D{0,3}2170")
+
+
+def load_script(name: str, module: str):
+    spec = importlib.util.spec_from_file_location(module, ROOT / "scripts" / name)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# The personal number in any spelling (with or without 55, spaces, dashes, parentheses, entities),
+# the build guard's own pattern, so the source scan and the build fail on the same spellings.
+PERSONAL = load_script("check-contact.py", "check_contact").PERSONAL
 TEXT = {".ts", ".tsx", ".js", ".mjs", ".py", ".md", ".mdx", ".json", ".yml", ".yaml", ".html", ".txt", ".css"}
 SKIP_DIRS = {"node_modules", "__pycache__", "out", "build"}
 
@@ -34,10 +44,7 @@ def repo_files():
 
 
 def load_check_seo():
-    spec = importlib.util.spec_from_file_location("check_seo", ROOT / "scripts" / "check-seo.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return load_script("check-seo.py", "check_seo")
 
 
 class ContactWhatsapp(unittest.TestCase):
@@ -52,7 +59,8 @@ class ContactWhatsapp(unittest.TestCase):
         self.assertEqual(hits, [])
 
     def test_the_guard_catches_the_personal_number_however_it_is_written(self):
-        parts = ("47", "9", "9158", "2170")
+        # Pieces split again inside: the guard reads up to six non-digits between them as separators.
+        parts = ("47", "9", "91" + "58", "21" + "70")
         for spelling in ("55" + "".join(parts), "+55 {} {}{}-{}".format(*parts), "({}) {} {}-{}".format(*parts)):
             self.assertRegex(spelling, PERSONAL)
         self.assertNotRegex(BUSINESS_URL, PERSONAL)
@@ -64,6 +72,15 @@ class ContactWhatsapp(unittest.TestCase):
         self.assertIn(f"const WHATSAPP_DISPLAY = '{BUSINESS_DISPLAY}';", footer)
         self.assertEqual(re.sub(r"\D", "", BUSINESS_DISPLAY), BUSINESS_URL.rsplit("/", 1)[1])
         self.assertEqual(load_check_seo().CONTACT_WHATSAPP, BUSINESS_URL)
+
+    def test_organization_telephone_is_the_footer_number_word_for_word(self):
+        # The audit counts the schema telephone only when the page shows the same text (the footer).
+        jsonld = (ROOT / "lib" / "jsonld.tsx").read_text(encoding="utf-8")
+        self.assertIn(f"export const ORGANIZATION_TELEPHONE = '{BUSINESS_DISPLAY}';", jsonld)
+        identity = jsonld[jsonld.index("export function identityJsonLd"):]
+        organization = identity[:identity.index("'@type': 'Person'")]
+        self.assertRegex(organization, r"\n\s+telephone: ORGANIZATION_TELEPHONE,\n")
+        self.assertEqual(load_check_seo().ORGANIZATION_TELEPHONE, BUSINESS_DISPLAY)
 
 
 if __name__ == "__main__":
