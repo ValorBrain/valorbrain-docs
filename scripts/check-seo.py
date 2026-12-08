@@ -98,7 +98,7 @@ DISCOVERY = {
 }
 # Served by this build (the MCP server card is the SaaS's, outside the build under test).
 LOCAL_DISCOVERY = ("agent-card", "service-desc")
-GUIDE =re.compile(r"^(/en)?/docs/guides/[^/]+$")
+GUIDE = re.compile(r"^(/en)?/docs/guides/[^/]+$")
 # A guide's card lives in public/guides/; the generated share image under /og/.
 CARD_DIR = "/guides/"
 # X takes at most 420 characters in twitter:image:alt (SHARE_ALT_MAX in lib/guide-card.ts).

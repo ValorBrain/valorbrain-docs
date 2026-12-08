@@ -370,6 +370,10 @@ class IdentityTest(unittest.TestCase):
         person = {"@context": "https://schema.org", **identity_graph()["@graph"][1]}
         self.assertFlags(identity_page(graphs=[identity_graph(), person]), "2 Person")
 
+    def test_person_of_someone_else_is_not_the_founder(self) -> None:
+        other = {"@id": "https://valorbrain.com.br/autor/outra-pessoa/#person"}
+        self.assertFlags(identity_page(graphs=[self.graph_with(person=other)]), "0 Person")
+
     def test_person_fields(self) -> None:
         self.assertFlags(identity_page(graphs=[self.graph_with(person={"name": ""})]), "sem name")
         self.assertFlags(identity_page(graphs=[self.graph_with(person={"url": None})]), "sem url")
@@ -406,6 +410,13 @@ class DiscoveryTargetsTest(unittest.TestCase):
         found = self.run_check()
         self.assertTrue(any("agent-card.json: JSON inválido" in p for p in found), found)
         self.assertTrue(any("openapi.json: 404" in p for p in found), found)
+
+    def test_error_answered_as_json_is_not_served(self) -> None:
+        card, spec = (seo.to_base(seo.DISCOVERY[rel]) for rel in seo.LOCAL_DISCOVERY)
+        self.responses[card] = (404, "application/json", b'{"error": "not_found"}')
+        self.responses[spec] = (200, "application/json", b"{}")
+        found = self.run_check()
+        self.assertTrue(any("agent-card.json: 404" in p for p in found), found)
 
 
 if __name__ == "__main__":
