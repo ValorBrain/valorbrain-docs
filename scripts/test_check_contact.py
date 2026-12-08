@@ -53,6 +53,11 @@ class PatternTest(unittest.TestCase):
             "(47) " + personal(sep9="&#xA0;"),
             '{"t":"(47) ' + personal(sep9="\\u00a0") + '"}',
             json.dumps("(47) " + personal(sep9=" ")),
+            # The eight-digit form, before the ninth digit: no leading 9.
+            "(47) " + B + "-" + C,
+            "+55 47 " + B + "-" + C,
+            "https://wa.me/5547" + B + C,
+            B + " " + C,
         ]
         for text in spellings:
             with self.subTest(text=text):
@@ -67,6 +72,8 @@ class PatternTest(unittest.TestCase):
             "id 1" + "5547" + personal(sep="") + "1",   # a longer number that only contains it
             "x" + personal(sep="") + "123",
             "1" + personal(sep=""),
+            "1" + B + C,                                # eight-digit form inside a longer number
+            B + C + "9",
             personal(sep="\n"),                         # a line break is not a separator
         ):
             with self.subTest(text=text):

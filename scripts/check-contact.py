@@ -11,7 +11,8 @@ prerendered page to read: a guard that read nothing proves nothing.
 The pattern is the one valor.digital's build uses (vd-redesign site/scripts/contact.py, #423), widened
 where that one let a spelling through: the 55 and the area code may come with separators of their own
 ("+55 (47) 9…", or 47 glued to the number with a dash before the last four), and a separator may be an
-HTML entity or a JSON escape ("&#160;", "\\u00a0"). It stays anchored on digits, so a longer number that
+HTML entity or a JSON escape ("&#160;", "\\u00a0"), and the eight-digit form without the leading 9
+still counts. It stays anchored on digits, so a longer number that
 only contains the sequence is not a hit. The number is never written whole here (nor in the tests), so
 the repo scan of test_contact_whatsapp.py never matches this file.
 
@@ -30,7 +31,11 @@ DEFAULT_DIRS = (".next", "public")
 # One separator: any non-digit but a newline, an HTML character reference or a \\uXXXX escape.
 _SEP = r"(?:[^\d\n]|&#[xX]?[0-9a-fA-F]+;|\\u[0-9a-fA-F]{4})"
 _AREA = r"(?:\+?55" + _SEP + r"{0,3})?(?:\(?47\)?" + _SEP + r"{0,3})?"
-PERSONAL = re.compile(r"(?<!\d)" + _AREA + "9" + _SEP + "{0,6}" + "91" + "58" + _SEP + "{0,6}" + "21" + "70" + r"(?!\d)")
+# The leading 9 is optional: before the ninth digit (2015 in area 47) the number had eight digits,
+# and old copy may still carry it that way.
+PERSONAL = re.compile(
+    r"(?<!\d)" + _AREA + "(?:9" + _SEP + "{0,6})?" + "91" + "58" + _SEP + "{0,6}" + "21" + "70" + r"(?!\d)"
+)
 
 # Text the server sends: pages, RSC payloads and route bodies, JSON-LD and cards, JS, feeds, markdown.
 TEXT_SUFFIXES = frozenset({
