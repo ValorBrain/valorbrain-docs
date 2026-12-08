@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BrandSymbol } from '@/lib/layout.shared';
 import { REST_URL, MCP_URL, SAAS_URL } from '@/lib/shared';
-import { DOCS_SITE_NAME, JsonLd, organizationJsonLd, websiteJsonLd } from '@/lib/jsonld';
+import { DOCS_SITE_NAME, JsonLd, websiteJsonLd } from '@/lib/jsonld';
 
 /** Rendered by app/og/home.png/route.tsx. */
 const HOME_OG_IMAGE = '/og/home.png';
@@ -56,7 +56,7 @@ const cards = [
 export default function HomePage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-16 sm:px-6">
-      <JsonLd data={organizationJsonLd()} />
+      {/* The Organization comes from the root layout, on every page. */}
       <JsonLd data={websiteJsonLd()} />
       <div className="mx-auto max-w-3xl text-center">
       <div className="mb-5 flex justify-center">

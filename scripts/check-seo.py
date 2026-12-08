@@ -38,6 +38,17 @@ twitter:image:alt is equal.
 Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
 and has the mailto and the WhatsApp link (two contact signals for the audit).
 
+Home, every docs page and both 404s (authorship and agent discovery, the
+E-E-A-T and agent-skill-exposure signals of the Agent Readiness audit): a
+non-empty <meta name="author">; <link rel="mcp">, <link rel="agent-card"> and
+<link rel="service-desc"> to the MCP server card, this host's agent card and
+its OpenAPI document; exactly one Organization with the shared @id, name, url,
+logo, the contact email, sameAs profiles, founder pointing at the founder's
+Person and a RegisterAction whose target has a urlTemplate on the sign-up
+page; exactly one Person with the founder's @id, name, url, sameAs, worksFor
+the Organization and the jobTitle of the page's language. The agent card and
+the OpenAPI document answer 200 JSON.
+
 <html lang> of the language of the page: pt-BR on the home and /docs, en on
 /en/docs (screen readers and crawlers read the document's language from it).
 
@@ -74,7 +85,20 @@ CONTACT_MAILTO = "mailto:valorbrain@valor.digital"
 # number, the one the team answers. With the mailto it makes the two contact signals the GEO audit asks for.
 CONTACT_WHATSAPP = "https://wa.me/554791787270"
 ORGANIZATION_ID = "https://valorbrain.com.br/#organization"
-GUIDE = re.compile(r"^(/en)?/docs/guides/[^/]+$")
+ORGANIZATION_EMAIL = "valorbrain@valor.digital"
+# Same @id as the Person valorbrain-site publishes (identityJsonLd in lib/jsonld.tsx).
+FOUNDER_ID = "https://valorbrain.com.br/autor/gustavo-iucksh-santos/#person"
+FOUNDER_TITLE = {"pt-BR": "Fundador do ValorBrain", "en": "Founder of ValorBrain"}
+REGISTER_URL = "https://valorbrain.valor.digital/auth/register"
+# rel -> absolute href (DISCOVERY_LINKS in components/root-document.tsx).
+DISCOVERY = {
+    "mcp": "https://valorbrain.valor.digital/.well-known/mcp/server-card.json",
+    "agent-card": CANONICAL + "/.well-known/agent-card.json",
+    "service-desc": CANONICAL + "/openapi.json",
+}
+# Served by this build (the MCP server card is the SaaS's, outside the build under test).
+LOCAL_DISCOVERY = ("agent-card", "service-desc")
+GUIDE =re.compile(r"^(/en)?/docs/guides/[^/]+$")
 # A guide's card lives in public/guides/; the generated share image under /og/.
 CARD_DIR = "/guides/"
 # X takes at most 420 characters in twitter:image:alt (SHARE_ALT_MAX in lib/guide-card.ts).
@@ -103,6 +127,7 @@ class Head(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.canonicals: list[str] = []
+        self.links: list[tuple[str, str]] = []  # (rel, href) of every <link>
         self.html_lang: str | None = None
         self.html_id = ""
         self.h1: list[str] = []
@@ -145,6 +170,9 @@ class Head(HTMLParser):
             self.times.append(a["datetime"])
         if tag == "img" and a.get("src"):
             self.imgs.append((a["src"], a.get("alt", "")))
+        if tag == "link":
+            for rel in a.get("rel", "").split():
+                self.links.append((rel, a.get("href", "")))
         if tag == "link" and a.get("rel") == "canonical":
             self.canonicals.append(a.get("href", ""))
         elif tag == "meta" and (a.get("property") or a.get("name")):
@@ -346,6 +374,7 @@ def check_home(problems: list[str]) -> None:
     check_html_lang(head, "/", problems)
     check_footer_links(head, "/", problems)
     found = nodes(head, "/", problems)
+    check_identity(head, found, "/", problems)
     orgs = [n for n in of_type(found, "Organization") if all(n.get(k) for k in ("name", "url", "logo"))]
     if not orgs:
         problems.append("/: sem Organization com name, url e logo no JSON-LD")
@@ -380,6 +409,7 @@ def check_one_not_found(
         problems.append(f"{where}: documento de erro do Next (<html id=\"__next_error__\">), fora do layout dos docs")
     check_html_lang(head, where, problems)
     check_footer_links(head, where, problems)
+    check_identity(head, nodes(head, where, problems), where, problems)
     h1 = [" ".join(t.split()) for t in head.h1]
     if title not in h1:
         problems.append(f"{where}: <h1> {h1} (esperado {title!r})")
@@ -407,6 +437,79 @@ def is_organization(node: object) -> bool:
         and node.get("@id") == ORGANIZATION_ID
         and all(node.get(k) for k in ("name", "url", "logo"))
     )
+
+
+def absolute(href: str) -> str:
+    return CANONICAL + href if href.startswith("/") else href
+
+
+def is_https_list(value: object) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(v, str) and v.startswith("https://") for v in value)
+
+
+def check_identity(head: Head, found: list[dict], where: str, problems: list[str]) -> None:
+    """Author meta, agent discovery links, and the Organization + founder Person of every document."""
+    if not head.meta.get("author", "").strip():
+        problems.append(f'{where}: sem <meta name="author">')
+    for rel, want in DISCOVERY.items():
+        hrefs = [absolute(href) for r, href in head.links if r == rel]
+        if want not in hrefs:
+            problems.append(f'{where}: sem <link rel="{rel}" href="{want}"> ({hrefs or "ausente"})')
+
+    orgs = [n for n in of_type(found, "Organization") if n.get("@id") == ORGANIZATION_ID]
+    if len(orgs) != 1:
+        problems.append(f"{where}: {len(orgs)} Organization com @id {ORGANIZATION_ID} (esperado 1)")
+    else:
+        org = orgs[0]
+        if not is_organization(org):
+            problems.append(f"{where}: Organization sem name, url ou logo")
+        if org.get("email") != ORGANIZATION_EMAIL:
+            problems.append(f"{where}: Organization email {org.get('email')!r} (esperado {ORGANIZATION_EMAIL!r})")
+        if not is_https_list(org.get("sameAs")):
+            problems.append(f"{where}: Organization sem sameAs (lista de perfis https)")
+        if (org.get("founder") or {}).get("@id") != FOUNDER_ID:
+            problems.append(f"{where}: Organization founder {org.get('founder')!r} (esperado @id {FOUNDER_ID})")
+        actions = org.get("potentialAction")
+        actions = actions if isinstance(actions, list) else [actions]
+        register = [a for a in actions if isinstance(a, dict) and a.get("@type") == "RegisterAction"]
+        if not register:
+            problems.append(f"{where}: Organization sem potentialAction RegisterAction")
+        else:
+            target = register[0].get("target") or {}
+            template = target.get("urlTemplate") if isinstance(target, dict) else None
+            if not isinstance(template, str) or not template.startswith(REGISTER_URL):
+                problems.append(f"{where}: RegisterAction target.urlTemplate {template!r} (esperado {REGISTER_URL}…)")
+            if not register[0].get("object"):
+                problems.append(f"{where}: RegisterAction sem object")
+
+    people = [n for n in of_type(found, "Person") if n.get("@id") == FOUNDER_ID]
+    if len(people) != 1:
+        problems.append(f"{where}: {len(people)} Person com @id {FOUNDER_ID} (esperado 1)")
+        return
+    person = people[0]
+    for key in ("name", "url"):
+        if not person.get(key):
+            problems.append(f"{where}: Person do fundador sem {key}")
+    title = FOUNDER_TITLE[expected_lang(where)]
+    if person.get("jobTitle") != title:
+        problems.append(f"{where}: Person jobTitle {person.get('jobTitle')!r} (esperado {title!r})")
+    if not is_https_list(person.get("sameAs")):
+        problems.append(f"{where}: Person do fundador sem sameAs (lista de perfis https)")
+    if (person.get("worksFor") or {}).get("@id") != ORGANIZATION_ID:
+        problems.append(f"{where}: Person worksFor {person.get('worksFor')!r} (esperado @id {ORGANIZATION_ID})")
+
+
+def check_discovery_targets(problems: list[str]) -> None:
+    """The agent card and the OpenAPI document this build links answer 200 JSON."""
+    for rel in LOCAL_DISCOVERY:
+        status, ctype, body = fetch(to_base(DISCOVERY[rel]))
+        if status != 200 or "json" not in ctype:
+            problems.append(f"{DISCOVERY[rel]}: {status} {ctype} (esperado 200 JSON, alvo do rel={rel})")
+            continue
+        try:
+            json.loads(body)
+        except ValueError as e:
+            problems.append(f"{DISCOVERY[rel]}: JSON inválido ({e})")
 
 
 _card_guides: set[str] = set()
@@ -551,6 +654,7 @@ def check_page(url: str, known: set[str]) -> list[str]:
     elif GENERATED_IMAGE.match(urlparse(og_image).path):
         check_generated_alt(head, where, problems)
     found = nodes(head, where, problems)
+    check_identity(head, found, where, problems)
     if GUIDE.match(where):
         check_article(head, found, where, problems)
         check_faq(head, found, where, problems)
@@ -584,6 +688,7 @@ def main() -> int:
     problems: list[str] = []
     check_home(problems)
     check_not_found(problems)
+    check_discovery_targets(problems)
     status, _, body = fetch(BASE + "/sitemap.xml")
     if status != 200:
         problems.append(f"/sitemap.xml: {status}")
@@ -610,7 +715,8 @@ def main() -> int:
         f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível "
         f"({len(_card_guides)} com o card e o começo do alt dele na prévia; "
         f"{len(_faq_pages)} com FAQPage e texto visível); "
-        f"404 de /docs e /en/docs no layout e no idioma"
+        f"404 de /docs e /en/docs no layout e no idioma; em todas, meta author, links mcp/agent-card/service-desc "
+        f"e Organization (sameAs, founder, RegisterAction) com a Person do fundador"
     )
     return 0
 

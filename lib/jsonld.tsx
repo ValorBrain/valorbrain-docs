@@ -1,4 +1,4 @@
-import { SITE_URL } from './shared';
+import { SAAS_URL, SITE_URL } from './shared';
 
 /**
  * schema.org JSON-LD for the docs host.
@@ -31,11 +31,72 @@ const ORGANIZATION = {
   logo: 'https://valorbrain.com.br/icon.svg',
 } as const;
 
-export function organizationJsonLd(): JsonLdNode {
+/** The founder, same @id as the Person valorbrain-site publishes on every page. */
+export const FOUNDER_ID = 'https://valorbrain.com.br/autor/gustavo-iucksh-santos/#person';
+export const ORGANIZATION_EMAIL = 'valorbrain@valor.digital';
+const ORGANIZATION_SAME_AS = ['https://github.com/ValorBrain', 'https://www.instagram.com/valorbra.in/'];
+const FOUNDER_SAME_AS = ['https://www.linkedin.com/in/gustavoiucksh/', 'https://x.com/iucksh'];
+
+/** What changes with the page's language: the founder's page and title, the sign-up action. */
+const IDENTITY_BY_LANG = {
+  'pt-BR': {
+    founderUrl: 'https://valorbrain.com.br/autor/gustavo-iucksh-santos/',
+    jobTitle: 'Fundador do ValorBrain',
+    signUp: 'Criar conta',
+    register: `${SAAS_URL}/auth/register`,
+  },
+  en: {
+    founderUrl: 'https://valorbrain.si/author/gustavo-iucksh-santos/',
+    jobTitle: 'Founder of ValorBrain',
+    signUp: 'Sign up',
+    register: `${SAAS_URL}/auth/register?lang=en`,
+  },
+} as const;
+
+export type IdentityLang = keyof typeof IDENTITY_BY_LANG;
+
+/**
+ * Who stands behind every docs page: the Organization (with contact, profiles,
+ * founder and the sign-up as a RegisterAction) and its founder as a Person.
+ * The same two nodes, with the same @ids and values, that valorbrain.com.br
+ * and valorbrain.si publish (valorbrain-site `src/lib/jsonld.ts`), so answer
+ * engines see one company and one founder across the product and its docs.
+ * Rendered once per document by the root layout, home and 404 included.
+ */
+export function identityJsonLd(lang: IdentityLang): JsonLdNode {
+  const t = IDENTITY_BY_LANG[lang];
   return {
     '@context': 'https://schema.org',
-    ...ORGANIZATION,
-    email: 'valorbrain@valor.digital',
+    '@graph': [
+      {
+        ...ORGANIZATION,
+        email: ORGANIZATION_EMAIL,
+        sameAs: ORGANIZATION_SAME_AS,
+        founder: { '@id': FOUNDER_ID },
+        potentialAction: [
+          {
+            '@type': 'RegisterAction',
+            name: t.signUp,
+            target: {
+              '@type': 'EntryPoint',
+              urlTemplate: t.register,
+              actionPlatform: ['https://schema.org/DesktopWebPlatform', 'https://schema.org/MobileWebPlatform'],
+              inLanguage: lang,
+            },
+            object: { '@type': 'Service', name: 'ValorBrain' },
+          },
+        ],
+      },
+      {
+        '@type': 'Person',
+        '@id': FOUNDER_ID,
+        name: 'Gustavo Iucksh Santos',
+        url: t.founderUrl,
+        jobTitle: t.jobTitle,
+        sameAs: FOUNDER_SAME_AS,
+        worksFor: { '@id': ORGANIZATION_ID },
+      },
+    ],
   };
 }
 
