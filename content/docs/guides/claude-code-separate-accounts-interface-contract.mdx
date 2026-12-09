@@ -227,6 +227,28 @@ O token fica na máquina ou no cofre de segredos, não no repositório. [Uma con
 
 Em 9 de dezembro de 2026, lemos as páginas públicas da Anthropic de [mensagem entre sessões](https://code.claude.com/docs/en/cross-session-messaging) e [Projects](https://code.claude.com/docs/en/claude-projects#limitations), e os pedidos públicos de recurso que descrevem mensagem cross-account entre sessões como ainda abertos. Os exemplos usam campos presentes nos schemas MCP do ValorBrain usados por estas docs. Não rodamos uma colaboração real de firmware entre duas empresas; o cenário `power_frame` e seus valores são ilustrativos. A checagem Python é pequena o bastante para rodar localmente contra os dois arquivos mostrados, mas é um portão, não um teste de conformidade do protocolo.
 
+## Perguntas frequentes
+
+### O Claude Code manda mensagem para a sessão de um colega em outra conta?
+
+Até esta data, o Claude Code documenta mensagem entre sessões da mesma pessoa, nesta máquina, em outra máquina ou na nuvem. Não documenta um canal first-class entre contas com aprovação do receptor.
+
+### O ValorBrain entrega mensagem dentro de uma sessão aberta do Claude Code?
+
+Não. O ValorBrain é uma camada de memória e coordenação: fatos, decisões, handoffs e briefings. Ele não injeta mensagem numa sessão já aberta do Claude Code nem aprova trabalho interativamente.
+
+### O que deve virar keyed fact num contrato de interface?
+
+A versão e o estado atuais: versão vigente, janela de migração, dono, próxima revisão e o que um agente precisa saber antes de editar qualquer lado. O motivo fica numa memória de decisão ligada à chave.
+
+### O que continua no issue tracker?
+
+Para trabalho que atravessa uma fronteira de confiança, a issue ou o pull request continua sendo o sistema externo de registro. Espelhe a decisão na memória depois de aceita; não cole cada comentário na memória.
+
+### Memória substitui CI?
+
+Não. A memória diz à próxima sessão o que foi decidido e por quê; a CI ainda precisa rejeitar código que implementa o frame, endpoint ou schema errado.
+
 ## Checklist
 
 - O contrato vigente tem uma chave, um valor, uma data e um dono.

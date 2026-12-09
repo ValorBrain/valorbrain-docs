@@ -227,6 +227,28 @@ The token belongs in the machine or secret store, not in the repository. [One MC
 
 On December 9, 2026 we read Anthropic's public pages for [cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging) and [Projects](https://code.claude.com/docs/en/claude-projects#limitations), and the public feature requests that describe cross-account session messaging as still open. The examples use fields present in the ValorBrain MCP schemas used by these docs. We did not run a real two-company firmware collaboration; the `power_frame` scenario and its measurements are illustrative. The Python check is small enough to run locally against the two files shown, but it is a gate, not a protocol conformance test.
 
+## FAQ
+
+### Can Claude Code message a teammate's session on another account?
+
+As of this date, Claude Code documents messaging between the same person's sessions, on this machine, another machine or in the cloud. It does not document a first-class cross-account channel approved by the recipient.
+
+### Can ValorBrain deliver a message into an open Claude Code session?
+
+No. ValorBrain is a memory and coordination layer: facts, decisions, handoffs and briefings. It does not inject a message into an already open Claude Code session or approve work interactively.
+
+### What should be a keyed fact in an interface contract?
+
+The current version and state: the version in force, migration window, owner, next review date and anything an agent must know before editing either side. The rationale belongs in a linked decision memory.
+
+### What stays in the issue tracker?
+
+For work that crosses a trust boundary, the issue or pull request stays as the external system of record. Mirror the decision into memory after it is accepted; do not paste every comment into memory.
+
+### Does memory replace CI?
+
+No. Memory tells the next session what was decided and why; CI still has to reject code that implements the wrong frame, endpoint or schema.
+
 ## Checklist
 
 - The current contract has one key, one value, one date and one owner.
