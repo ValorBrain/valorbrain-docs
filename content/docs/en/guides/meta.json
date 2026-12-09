@@ -38,6 +38,7 @@
     "mcp-skills-which-team-sessions-load-them",
     "claude-side-sessions-cant-write-dotclaude",
     "save-before-session-ends-stop-hook",
-    "memory-notes-subagent-premises"
+    "memory-notes-subagent-premises",
+    "claude-code-separate-accounts-interface-contract"
   ]
 }
