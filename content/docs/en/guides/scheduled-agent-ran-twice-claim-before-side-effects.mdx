@@ -1,0 +1,187 @@
+---
+title: "The scheduled run replied twice"
+description: "Two Claude Code sessions run the same scheduled task and the customer gets the reply twice. A hook that claims each side effect before it runs, what we measured, and leases across machines."
+faq:
+  - question: "Can a Claude Code scheduled task run twice?"
+    answer: "Yes, and Anthropic fixed one way it happened: the 2.1.341 changelog, released on December 9, 2026, says \"Fixed scheduled tasks sometimes running in several sessions at once\" and \"Fixed background sessions sometimes repeating their first prompt or a tool call after a restart\". 2.1.340 fixed claude respawn --all repeating shell commands that had already run. Updating closes those causes. A job scheduled on two machines, a retry after a timeout or a cron and a background session that overlap still run the same work twice."
+  - question: "How do I stop two Claude Code sessions from sending the same message?"
+    answer: "Make the side effect take a claim first. The hook in this guide runs on PreToolUse for the calls you mark as side effects (sends, comments, pushes, POST requests), creates a claim file with O_CREAT|O_EXCL, and denies the call in any other session that tries the same one. The model reads the reason as the tool result. In our run of two claude -p sessions started at once, one reply went out instead of two."
+  - question: "What happens if the session dies after the side effect and before the hook records it?"
+    answer: "The claim stays in the running state. The hook does not retake it on its own, because the email may already have left. After SIDE_EFFECT_PENDING seconds (900 by default) it denies with a message that names the claim file and asks a person to check the destination before deleting it. Retrying automatically is exactly how the duplicate gets sent."
+  - question: "Does a claim file work when the same job runs on a laptop and in CI?"
+    answer: "No. A file on one disk only stops sessions on that machine. For two machines the claim has to live somewhere both reach. The hook can take a ValorBrain lease (POST /api/v1/leases/acquire) next to the file; in our test against the production API, of five concurrent acquires on the same key one got 201 and four got 409 with the holder."
+  - question: "Is a lease the same as a record that the action was done?"
+    answer: "No. A lease says who holds a key until when, at most 24 hours. If the holder releases it, the next caller acquires it again and nothing says the work already happened. Keep the lease until it expires for actions that must not repeat, and record what was done, with a reference like the Message-ID or the PR URL, where the next run reads it."
+---
+
+A customer asks to move a call to Thursday. The nightly job that answers scheduling emails runs at 06:00 and replies "Yes, Thursday 14:00 works." So does a second session of the same job, started a fraction of a second later. The customer gets the same reply twice, and the one thing they now know about your agent is that it repeats itself.
+
+Claude Code 2.1.341, released on December 9, 2026, has two lines in its [changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) for this: "Fixed scheduled tasks sometimes running in several sessions at once" and "Fixed background sessions sometimes repeating their first prompt or a tool call after a restart". The day before, 2.1.340 "Fixed `claude respawn --all` repeating shell commands that had already run". Update first.
+
+The update fixes those causes. It doesn't stop the job you scheduled on your laptop and in CI, the retry after a timeout that the first attempt survived, or a cron run that overlaps a background session doing the same thing. For those, the side effect itself has to check that nobody did it already. This guide shows a stdlib hook that does that on one machine, what it changed in two runs we measured, and how to carry the same check across machines with a ValorBrain lease.
+
+## Claim the action, not the run
+
+Locking the whole run is the first idea and the wrong unit. A triage run touches twenty threads; two runs should split them, not wait for each other. What must not happen twice is one send to one thread.
+
+So the claim goes on the action, right before it runs:
+
+1. Make a key from the thing being done: the tool and its input, or just the target (thread, issue number, PR).
+2. Take the claim atomically. Of two sessions that try at the same moment, exactly one gets it.
+3. The other session is told the action is taken, and by whom. It does not wait and retry.
+4. When the action succeeds, mark the claim done and keep it for a window, so a late run is also turned away.
+5. When the action fails, drop the claim so the next attempt can run.
+6. When nobody reported back, leave it for a person. The session may have died after the email left.
+
+The sixth step is the one people skip. A claim that is retaken after a timeout turns "maybe sent" into "sent twice".
+
+## The hook
+
+[`side-effect-guard.py`](/guides/side-effect-guard.py) is one file for three events, Python 3.8 or later, standard library only.
+
+- `PreToolUse` checks whether the call is a side effect (the patterns below) and, if so, creates a claim file with `O_CREAT|O_EXCL`. If the file exists it denies with a reason the model reads as the tool result: the call already ran, is still running in another session, or never reported back.
+- `PostToolUse` marks the claim done, only if this session owns it.
+- `PostToolUseFailure` deletes the claim, so the call can be tried again.
+
+```bash
+mkdir -p .claude/hooks
+curl -so .claude/hooks/side-effect-guard.py https://docs.valorbrain.com.br/guides/side-effect-guard.py
+```
+
+Then `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [{ "matcher": "Bash|mcp__.*",
+      "hooks": [{ "type": "command", "onFailure": "block",
+        "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/side-effect-guard.py\"" }] }],
+    "PostToolUse": [{ "matcher": "Bash|mcp__.*",
+      "hooks": [{ "type": "command",
+        "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/side-effect-guard.py\"" }] }],
+    "PostToolUseFailure": [{ "matcher": "Bash|mcp__.*",
+      "hooks": [{ "type": "command",
+        "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/side-effect-guard.py\"" }] }]
+  }
+}
+```
+
+What counts as a side effect is set by environment variables:
+
+| Variable | Default |
+| --- | --- |
+| `SIDE_EFFECT_TOOLS` | MCP tools whose name has send, post, reply, publish, comment, create, merge or delete |
+| `SIDE_EFFECT_BASH` | `gh pr` or `gh issue` with comment, create, merge or review; `git push`; `curl`, `http` or `xh` with POST, PUT, PATCH or DELETE |
+| `SIDE_EFFECT_KEY_FROM` | Not set: the key is the tool plus its whole input (for Bash, the command) |
+| `SIDE_EFFECT_WINDOW` | 86400 seconds that a done call stays denied |
+| `SIDE_EFFECT_PENDING` | 900 seconds before a running claim is reported as stuck |
+| `SIDE_EFFECT_DIR` | `$CLAUDE_PROJECT_DIR/.claude/side-effects` |
+
+Set the patterns to your own commands. If your job sends mail with `./bin/reply`, `SIDE_EFFECT_BASH='^\./bin/reply\b'` is better than the defaults.
+
+By default two calls are the same action only if their input is identical. A model that writes "Fixed in #80" in one session and "This was fixed by #80, closing." in the other gets past that. `SIDE_EFFECT_KEY_FROM` takes a regex with a group, and when it matches the key is the tool plus that group:
+
+```bash
+export SIDE_EFFECT_KEY_FROM='gh\s+issue\s+comment\s+(\d+)|"thread":\s*"([^"]+)"'
+```
+
+With that, any second comment on issue 77, or any second `send_reply` to the same thread, is denied for the window, whatever the wording. We tested both cases with the script alone. Pick the target that should get one message per run, not one ever: with a 24-hour window, a real follow-up the next morning is denied too, so set the window to your job's period.
+
+`"onFailure": "block"` on `PreToolUse` makes a hook that crashes or can't be found count as a denial (Claude Code 2.1.295 or later). Without it, a broken hook lets the send through. The script itself exits 2 on an internal error so that, too, blocks. We ran the lab without `onFailure`, so try it on your version: rename the script and run a guarded command once.
+
+## What we measured
+
+We ran Claude Code 2.1.329 on Linux with `claude -p` against a local fake Messages API, on December 10, 2026. Each session got a fixed script: run `./send.sh reply --thread "<CAF1abc@mail.example.com>" --body "Yes, Thursday 14:00 works."`, then stop. `send.sh` waits one second and appends a line to `outbox.log`. No model was called. We did not reproduce the scheduler bug that 2.1.341 fixed; we started two sessions at once, which is what that bug produced.
+
+| Run | outbox.log | What the sessions saw |
+| --- | --- | --- |
+| No hook, sessions A and B at once | 2 lines, 99 ms apart | Both got `queued` |
+| Hook, A and B at once | 1 line | B got `queued`. A got `PreToolUse:Bash hook error: Session 6c2ce7d1-… started this call 0s ago and has not finished it (./send.sh reply --thread …). Do not run it again; report it as in progress.` |
+| Hook, session C 12 s later | Still 1 line | `This call already ran 12s ago in session 6c2ce7d1-…` |
+| Hook, `send.sh` exits 1 (`smtp: 451`), then a new session | 1 line, from the second session | `PostToolUseFailure` fired, the claim was deleted, the next session sent |
+
+And the script by itself, fed hook events directly: 20 `PreToolUse` calls for the same command in parallel, 1 allowed and 19 denied; a claim older than `SIDE_EFFECT_PENDING` denied with its file path; a done claim older than the window allowed again; `gh pr view` not guarded.
+
+The denial is text in a tool result, so what the model does next is up to the model. Ours was a script. A real model can read "do not run it again" and report the reply as handled, or try `curl` against the mail API instead. The hook stops only commands that match its patterns, so cover every way your job can send, not only the one in the prompt.
+
+## What a claim doesn't settle
+
+- **A session that died mid-send.** The claim stays `running`. After 15 minutes the hook says so and names the file to delete. Nothing in the claim says whether the email left; the sent folder does.
+- **A command that fails after its side effect.** `git push && ./notify.sh` that pushes and then fails on the notification exits non-zero, the claim is dropped, and a retry pushes again (harmless) and notifies again. Guard each side effect as its own command.
+- **One machine only.** The claim is a file. A second machine, a container without the same volume, or a teammate's laptop never sees it.
+- **The record of what was done.** The claim file holds the session and the command, not the Message-ID or the PR URL. If the next run needs to know the reply went out, write that where it reads, as in [Save before the session ends](/en/docs/guides/save-before-session-ends-stop-hook).
+
+## Across machines with ValorBrain leases
+
+ValorBrain has TTL leases on a key: `POST /api/v1/leases/acquire` with `resource_kind` `task`, a `resource_key` and `ttl_seconds` returns 201 and a lease token, or 409 `resource_lease_conflict` with the current holder. The same tenant reaches it from a laptop, CI and a server.
+
+With `SIDE_EFFECT_GUARD_REMOTE=valorbrain` and `VALORBRAIN_API_KEY` set, the hook takes a lease on `side-effect:<key>` right after the local claim, with the window as TTL. A 409 denies the call with who holds it and until when. `PostToolUseFailure` releases the lease. After a success the lease is kept until it expires, so another machine is turned away for the window. `SIDE_EFFECT_AGENT` names the machine in the lease's reason; when you call with an API key the lease's holder is the tenant's default agent, so the reason is what tells laptop from CI.
+
+The same call without the hook:
+
+```bash
+curl -s https://valorbrain-api.valor.digital/api/v1/leases/acquire \
+  -H "Authorization: Bearer $VALORBRAIN_API_KEY" -H "Content-Type: application/json" \
+  -d '{"resource_kind":"task","resource_key":"reply:<CAF1abc@mail.example.com>","ttl_seconds":3600,"reason":"nightly-mail on ci-runner-2"}'
+```
+
+What we measured on December 10, 2026, on a test tenant against the production API:
+
+| Test | Result |
+| --- | --- |
+| 5 acquires on the same key, in parallel | One 201, four 409, each 409 naming the same holder |
+| Release, then a new acquire | 201 again |
+| `ttl_seconds: 5` | 400: `ttl_seconds must be an integer between 10 and 86400` |
+| A 10-second lease, acquired again after it expired | 201: an expired lease is taken over |
+| Release with a wrong token | 404 |
+| The hook on "laptop", then on "ci" with its own claim folder | laptop allowed, ci denied with laptop's reason and the expiry |
+| The hook with the API unreachable | Denied, "Could not reach the shared claim store". `SIDE_EFFECT_GUARD_FAIL_OPEN=1` lets it through |
+
+Two rows matter more than they look. A release makes the key free, and nothing remembers the work was done: release only when you didn't act. And the TTL tops out at 24 hours, so a lease can't be the only thing that stops a weekly job from repeating. The record of what was done goes in a keyed fact (`upsert_keyed_fact` with a key like `mail.reply.<thread>`, the Message-ID as evidence), and the job reads it before it claims.
+
+## What ValorBrain does not do
+
+- It doesn't hook into Claude Code. The lease is an API call; the script above is what makes it before each side effect.
+- It doesn't know whether the side effect happened. A lease says who holds a key until when.
+- It doesn't keep a lease past 24 hours, or turn a released lease into a done record.
+- It doesn't dedupe your writes to other systems. A second SMTP send, `gh` call or webhook goes out if nothing checked first.
+
+## What we ran and what we didn't
+
+- **Ran:** Claude Code 2.1.329 on Linux, `claude -p` against a fake Messages API, on December 10, 2026: two sessions at once without the hook and with it, a third session 12 seconds later, and a failing send followed by a new session. The script alone on parallel claims, stuck and expired claims, unguarded commands and `SIDE_EFFECT_KEY_FROM` with a Bash command and with MCP input. Leases on the production API with a test tenant, and the hook in remote mode for two machine names and an unreachable API.
+- **Didn't run:** Claude Code 2.1.341 or its scheduler; a real model, so not what a model does after a denial; two real machines (the remote test used two claim folders on one host); `onFailure: block`; a session killed mid-send in Claude Code (we tested the stuck claim with the script alone); Codex or other harnesses.
+
+## FAQ
+
+### Can a Claude Code scheduled task run twice?
+
+Yes, and Anthropic fixed one way it happened: the 2.1.341 changelog, released on December 9, 2026, says "Fixed scheduled tasks sometimes running in several sessions at once" and "Fixed background sessions sometimes repeating their first prompt or a tool call after a restart". 2.1.340 fixed `claude respawn --all` repeating shell commands that had already run. Updating closes those causes. A job scheduled on two machines, a retry after a timeout or a cron and a background session that overlap still run the same work twice.
+
+### How do I stop two Claude Code sessions from sending the same message?
+
+Make the side effect take a claim first. The hook in this guide runs on `PreToolUse` for the calls you mark as side effects (sends, comments, pushes, POST requests), creates a claim file with `O_CREAT|O_EXCL`, and denies the call in any other session that tries the same one. The model reads the reason as the tool result. In our run of two `claude -p` sessions started at once, one reply went out instead of two.
+
+### What happens if the session dies after the side effect and before the hook records it?
+
+The claim stays in the running state. The hook does not retake it on its own, because the email may already have left. After `SIDE_EFFECT_PENDING` seconds (900 by default) it denies with a message that names the claim file and asks a person to check the destination before deleting it. Retrying automatically is exactly how the duplicate gets sent.
+
+### Does a claim file work when the same job runs on a laptop and in CI?
+
+No. A file on one disk only stops sessions on that machine. For two machines the claim has to live somewhere both reach. The hook can take a ValorBrain lease (`POST /api/v1/leases/acquire`) next to the file; in our test against the production API, of five concurrent acquires on the same key one got 201 and four got 409 with the holder.
+
+### Is a lease the same as a record that the action was done?
+
+No. A lease says who holds a key until when, at most 24 hours. If the holder releases it, the next caller acquires it again and nothing says the work already happened. Keep the lease until it expires for actions that must not repeat, and record what was done, with a reference like the Message-ID or the PR URL, where the next run reads it.
+
+## Checklist
+
+- Claude Code is on 2.1.341 or later on every machine that runs the job.
+- `side-effect-guard.py` is in `.claude/hooks/` on `PreToolUse` (with `onFailure: block`), `PostToolUse` and `PostToolUseFailure`.
+- `SIDE_EFFECT_BASH` and `SIDE_EFFECT_TOOLS` match every way the job can send, comment, push or post, and nothing it only reads.
+- `SIDE_EFFECT_KEY_FROM` names the target when the wording can change between runs, and the window matches the job's period.
+- A stuck claim goes to a person, who checks the destination before deleting the file.
+- A job that runs on more than one machine takes a lease, and the record of what was done lives where the next run reads it.
+
+Sources, read on December 10, 2026: Claude Code [changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) (2.1.340 and 2.1.341) and [Hooks reference](https://code.claude.com/docs/en/hooks); ValorBrain [governance checklist](/en/docs/guides/agent-governance-checklist) for leases.
+
+Next: [Headless and scheduled agent runs](/en/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) for what a scheduled run starts with, [When the MCP server is slow or fails mid-run](/en/docs/guides/when-the-mcp-server-is-slow-or-fails-mid-run) for why "not saved" after a timeout means "unknown", and [Save before the session ends](/en/docs/guides/save-before-session-ends-stop-hook) for writing down what a run did.

@@ -39,6 +39,7 @@
     "claude-side-sessions-cant-write-dotclaude",
     "save-before-session-ends-stop-hook",
     "memory-notes-subagent-premises",
-    "claude-code-separate-accounts-interface-contract"
+    "claude-code-separate-accounts-interface-contract",
+    "scheduled-agent-ran-twice-claim-before-side-effects"
   ]
 }
