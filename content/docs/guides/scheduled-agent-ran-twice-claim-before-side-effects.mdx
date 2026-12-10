@@ -5,9 +5,9 @@ faq:
   - question: "Uma tarefa agendada do Claude Code pode rodar duas vezes?"
     answer: "Pode, e a Anthropic corrigiu um dos jeitos: o changelog da 2.1.341, lançada em 9 de dezembro de 2026, diz \"Fixed scheduled tasks sometimes running in several sessions at once\" e \"Fixed background sessions sometimes repeating their first prompt or a tool call after a restart\". A 2.1.340 corrigiu o claude respawn --all repetindo comandos de shell que já tinham rodado. Atualizar fecha essas causas. Um job agendado em duas máquinas, um retry depois de timeout ou um cron e uma sessão em segundo plano que se sobrepõem continuam fazendo o mesmo trabalho duas vezes."
   - question: "Como impedir que duas sessões do Claude Code mandem a mesma mensagem?"
-    answer: "Faça o efeito colateral reservar antes. O hook deste guia roda no PreToolUse nas chamadas que você marca como efeito colateral (envios, comentários, pushes, requisições POST), cria um arquivo de reserva com O_CREAT|O_EXCL e nega a chamada em qualquer outra sessão que tente a mesma. O modelo lê o motivo como resultado da ferramenta. No nosso teste com duas sessões de claude -p abertas ao mesmo tempo, saiu uma resposta em vez de duas."
+    answer: "Faça o efeito colateral reservar antes. O hook deste guia roda no PreToolUse nas chamadas que você marca como efeito colateral (envios, comentários, PRs novos, requisições POST), cria um arquivo de reserva com O_CREAT|O_EXCL e nega a chamada em qualquer outra sessão que tente a mesma. O modelo lê o motivo como resultado da ferramenta. No nosso teste com duas sessões de claude -p abertas ao mesmo tempo, saiu uma resposta em vez de duas."
   - question: "E se a sessão morrer depois do efeito colateral e antes de o hook registrar?"
-    answer: "A reserva fica no estado running. O hook não a retoma sozinho, porque o e-mail pode já ter saído. Depois de SIDE_EFFECT_PENDING segundos (900 por padrão), ele nega com uma mensagem que mostra o arquivo da reserva e pede que uma pessoa confira o destino antes de apagá-lo. Tentar de novo automaticamente é justamente como a duplicata sai."
+    answer: "A reserva fica no estado running. O hook não a retoma sozinho, porque o e-mail pode já ter saído. Depois de SIDE_EFFECT_PENDING segundos (900 por padrão), ele nega com uma mensagem que mostra o arquivo da reserva e pede que uma pessoa confira o destino antes de apagá-lo. Uma chamada que estourou o tempo ou foi interrompida fica guardada do mesmo jeito, como unknown, e é negada na hora. Tentar de novo automaticamente é justamente como a duplicata sai."
   - question: "Um arquivo de reserva funciona quando o mesmo job roda no notebook e no CI?"
     answer: "Não. Um arquivo num disco só segura as sessões daquela máquina. Para duas máquinas, a reserva precisa morar num lugar que as duas alcancem. O hook pode pegar um lease do ValorBrain (POST /api/v1/leases/acquire) junto com o arquivo; no nosso teste contra a API de produção, de cinco acquires simultâneos na mesma chave um recebeu 201 e quatro receberam 409 com o dono."
   - question: "Um lease é o mesmo que o registro de que a ação foi feita?"
@@ -39,9 +39,9 @@ O sexto passo é o que costuma ficar de fora. Uma reserva retomada depois de um 
 
 [`side-effect-guard.py`](/guides/side-effect-guard.py) é um arquivo só para três eventos, Python 3.8 ou mais novo, só biblioteca padrão.
 
-- `PreToolUse` confere se a chamada é um efeito colateral (os padrões abaixo) e, se for, cria um arquivo de reserva com `O_CREAT|O_EXCL`. Se o arquivo já existe, nega com um motivo que o modelo lê como resultado da ferramenta: a chamada já rodou, ainda está rodando em outra sessão ou nunca deu notícia.
+- `PreToolUse` confere se a chamada é um efeito colateral (os padrões abaixo) e, se for, cria um arquivo de reserva com `O_CREAT|O_EXCL`. Se o arquivo já existe, nega com um motivo que o modelo lê como resultado da ferramenta: a chamada já rodou, ainda está rodando em outra sessão ou nunca deu notícia. Quando uma reserva feita fica mais velha que a janela, as sessões que a veem disputam um arquivo de troca, também criado com `O_EXCL`, e só a vencedora substitui a reserva.
 - `PostToolUse` marca a reserva como feita, só se a sessão for a dona dela.
-- `PostToolUseFailure` apaga a reserva, para que a chamada possa ser tentada de novo.
+- `PostToolUseFailure` apaga a reserva, para que a chamada possa ser tentada de novo. Quando a falha é timeout ou interrupção, guarda a reserva como `unknown`, porque a chamada pode ter passado antes de ser cortada.
 
 ```bash
 mkdir -p .claude/hooks
@@ -70,14 +70,16 @@ O que conta como efeito colateral vem de variáveis de ambiente:
 
 | Variável | Padrão |
 | --- | --- |
-| `SIDE_EFFECT_TOOLS` | Ferramentas MCP cujo nome tem send, post, reply, publish, comment, create, merge ou delete |
-| `SIDE_EFFECT_BASH` | `gh pr` ou `gh issue` com comment, create, merge ou review; `git push`; `curl`, `http` ou `xh` com POST, PUT, PATCH ou DELETE |
+| `SIDE_EFFECT_TOOLS` | Ferramentas MCP cujo nome tem send, post, reply, publish, comment, create, merge, delete ou push como palavra (`slack_send_message`, `notion-create-pages`), menos nomes com get, list, search, read, fetch, find ou view |
+| `SIDE_EFFECT_BASH` | Diferencia maiúsculas. `gh pr` ou `gh issue` com comment, create, merge ou review; `gh api` com método de escrita ou campos `-f`/`-F`; `curl`, `wget`, `http` ou `xh` com POST, PUT, PATCH ou DELETE, `-d`, `-F`, `--data`, `--form`, `--json` ou `--upload-file` |
 | `SIDE_EFFECT_KEY_FROM` | Vazio: a chave é a ferramenta mais a entrada inteira (no Bash, o comando) |
-| `SIDE_EFFECT_WINDOW` | 86400 segundos em que uma chamada feita continua negada |
+| `SIDE_EFFECT_WINDOW` | 43200 segundos (12 horas) em que uma chamada feita continua negada |
 | `SIDE_EFFECT_PENDING` | 900 segundos até uma reserva em andamento ser tratada como travada |
 | `SIDE_EFFECT_DIR` | `$CLAUDE_PROJECT_DIR/.claude/side-effects` |
 
 Ajuste os padrões aos seus comandos. Se o seu job manda e-mail com `./bin/reply`, `SIDE_EFFECT_BASH='^\./bin/reply\b'` é melhor que o padrão.
+
+O `git push` ficou fora do padrão de propósito. Fazer push das mesmas refs duas vezes não muda nada, e a chave é o texto do comando, então uma reserva em `git push` negaria o próximo push com commits novos durante a janela inteira e diria ao modelo que ele já foi feito. Nomes de ferramenta em camelCase (`sendMessage`) também não casam com o padrão; inclua em `SIDE_EFFECT_TOOLS`.
 
 Por padrão, duas chamadas só são a mesma ação se a entrada for idêntica. Um modelo que escreve "Fixed in #80" numa sessão e "This was fixed by #80, closing." na outra passa por isso. `SIDE_EFFECT_KEY_FROM` recebe uma regex com um grupo e, quando ela casa, a chave é a ferramenta mais esse grupo:
 
@@ -85,7 +87,7 @@ Por padrão, duas chamadas só são a mesma ação se a entrada for idêntica. U
 export SIDE_EFFECT_KEY_FROM='gh\s+issue\s+comment\s+(\d+)|"thread":\s*"([^"]+)"'
 ```
 
-Com isso, qualquer segundo comentário na issue 77, ou qualquer segundo `send_reply` para a mesma thread, é negado durante a janela, com o texto que for. Testamos os dois casos com o script sozinho. Escolha o alvo que deve receber uma mensagem por execução, não uma para sempre: com janela de 24 horas, um follow-up legítimo na manhã seguinte também é negado, então ajuste a janela ao período do job.
+Com isso, qualquer segundo comentário na issue 77, ou qualquer segundo `send_reply` para a mesma thread, é negado durante a janela, com o texto que for. Testamos os dois casos com o script sozinho. Escolha o alvo que deve receber uma mensagem por execução, não uma para sempre, e deixe a janela menor que o período do job, senão a próxima execução agendada também é negada. As 12 horas do padrão deixam um job diário rodar de novo na manhã seguinte; um job de hora em hora pede uns 30 minutos (`SIDE_EFFECT_WINDOW=1800`).
 
 `"onFailure": "block"` no `PreToolUse` faz um hook que quebra ou não é encontrado contar como negação (Claude Code 2.1.295 ou mais novo). Sem isso, um hook quebrado deixa o envio passar. O script sai com código 2 em erro interno, então isso também bloqueia. Rodamos o laboratório sem `onFailure`, então teste na sua versão: renomeie o script e rode um comando protegido uma vez.
 
@@ -102,12 +104,15 @@ Rodamos o Claude Code 2.1.329 no Linux com `claude -p` contra uma API de Message
 
 E o script sozinho, recebendo eventos de hook direto: 20 `PreToolUse` do mesmo comando em paralelo, 1 liberado e 19 negados; uma reserva mais velha que `SIDE_EFFECT_PENDING` negada com o caminho do arquivo; uma reserva feita mais velha que a janela liberada de novo; `gh pr view` fora da proteção.
 
+Também pusemos 12 sessões para disputar uma reserva feita no instante em que ela expirava, 120 vezes: passou uma sessão em todas. Uma versão anterior, que apagava o arquivo expirado e criava outro, deixou passar duas em 3 de 40 rodadas, porque uma sessão podia apagar a reserva que outra tinha acabado de pegar. Por isso a troca passa por um arquivo marcador.
+
 A negação é texto num resultado de ferramenta, então o que o modelo faz depois é com ele. O nosso era um roteiro. Um modelo de verdade pode ler "do not run it again" e informar que a resposta já foi tratada, ou tentar `curl` direto na API de e-mail. O hook só segura comandos que casam com os padrões, então cubra todos os jeitos que o seu job tem de enviar, não só o que está no prompt.
 
 ## O que a reserva não resolve
 
-- **Sessão que morreu no meio do envio.** A reserva fica `running`. Depois de 15 minutos o hook avisa e mostra o arquivo a apagar. Nada na reserva diz se o e-mail saiu; a pasta de enviados diz.
-- **Comando que falha depois do efeito colateral.** `git push && ./notify.sh` que faz o push e falha na notificação sai com código diferente de zero, a reserva é solta e um retry faz o push de novo (inofensivo) e notifica de novo. Proteja cada efeito colateral como um comando separado.
+- **Sessão que morreu no meio do envio.** A reserva fica `running`. Depois de 15 minutos o hook avisa e mostra o arquivo a apagar. Uma chamada que estourou o tempo ou foi interrompida fica como `unknown` e é negada do mesmo jeito, sem a espera. Nada na reserva diz se o e-mail saiu; a pasta de enviados diz.
+- **Comando que falha depois do efeito colateral.** `./bin/reply --thread T1 && ./bin/mark-read T1` que envia e falha ao marcar a thread sai com código diferente de zero, a reserva é solta e um retry envia de novo. Saída diferente de zero comum conta como "não aconteceu"; só timeout e interrupção ficam guardados. Proteja cada efeito colateral como um comando separado.
+- **Corpo lido de um arquivo.** A chave é o texto do comando, então `curl -d @reply.json` ou `./bin/reply --body-file reply.txt` tem a mesma chave seja qual for o conteúdo do arquivo, e duas mensagens diferentes contam como uma. Ponha o alvo em `SIDE_EFFECT_KEY_FROM` de propósito, ou passe o corpo na linha de comando.
 - **Uma máquina só.** A reserva é um arquivo. Uma segunda máquina, um container sem o mesmo volume ou o notebook de um colega nunca o enxergam.
 - **O registro do que foi feito.** O arquivo de reserva guarda a sessão e o comando, não o Message-ID nem a URL do PR. Se a próxima execução precisa saber que a resposta saiu, escreva isso onde ela lê, como em [Salvar antes de a sessão acabar](/docs/guides/save-before-session-ends-stop-hook).
 
@@ -115,7 +120,7 @@ A negação é texto num resultado de ferramenta, então o que o modelo faz depo
 
 O ValorBrain tem leases com TTL sobre uma chave: `POST /api/v1/leases/acquire` com `resource_kind` `task`, um `resource_key` e `ttl_seconds` devolve 201 e um token de lease, ou 409 `resource_lease_conflict` com o dono atual. O mesmo tenant é alcançado do notebook, do CI e de um servidor.
 
-Com `SIDE_EFFECT_GUARD_REMOTE=valorbrain` e `VALORBRAIN_API_KEY` definidos, o hook pega um lease em `side-effect:<chave>` logo depois da reserva local, com a janela como TTL. Um 409 nega a chamada dizendo quem segura e até quando. O `PostToolUseFailure` libera o lease. Depois de um sucesso o lease fica até expirar, então outra máquina é barrada durante a janela. `SIDE_EFFECT_AGENT` põe o nome da máquina no motivo do lease; com chave de API, o dono do lease aparece como o agente padrão do tenant, então é o motivo que separa notebook de CI.
+Com `SIDE_EFFECT_GUARD_REMOTE=valorbrain` e `VALORBRAIN_API_KEY` definidos, o hook pega um lease em `side-effect:<chave>` logo depois da reserva local, com a janela como TTL. Um 409 nega a chamada dizendo quem segura e até quando. O `PostToolUseFailure` libera o lease, menos depois de timeout ou interrupção, quando o lease fica guardado como a reserva. Depois de um sucesso o lease fica até expirar, então outra máquina é barrada durante a janela. `SIDE_EFFECT_AGENT` põe o nome da máquina no motivo do lease. Com chave de API, o dono do lease é o usuário a quem a chave pertence, o mesmo em toda máquina que usa essa chave, então é o motivo que separa notebook de CI.
 
 A mesma chamada sem o hook:
 
@@ -148,8 +153,8 @@ Duas linhas pesam mais do que parece. Um release deixa a chave livre, e nada lem
 
 ## O que rodamos e o que não rodamos
 
-- **Rodamos:** Claude Code 2.1.329 no Linux, `claude -p` contra uma API de Messages falsa, em 10 de dezembro de 2026: duas sessões juntas sem o hook e com ele, uma terceira sessão 12 segundos depois e um envio que falha seguido de uma sessão nova. O script sozinho com reservas em paralelo, reservas travadas e expiradas, comandos fora da proteção e `SIDE_EFFECT_KEY_FROM` com comando Bash e com entrada MCP. Leases na API de produção com um tenant de teste, e o hook em modo remoto com dois nomes de máquina e com a API inalcançável.
-- **Não rodamos:** o Claude Code 2.1.341 nem o agendador dele; um modelo de verdade, então não o que um modelo faz depois de uma negação; duas máquinas de verdade (o teste remoto usou duas pastas de reserva no mesmo host); `onFailure: block`; uma sessão morta no meio do envio dentro do Claude Code (testamos a reserva travada só com o script); Codex ou outros harnesses.
+- **Rodamos:** Claude Code 2.1.329 no Linux, `claude -p` contra uma API de Messages falsa, em 10 de dezembro de 2026: duas sessões juntas sem o hook e com ele, uma terceira sessão 12 segundos depois e um envio que falha seguido de uma sessão nova. O script sozinho com reservas em paralelo, reservas travadas e expiradas, a disputa pela troca de uma reserva expirada, timeouts e interrupções, os padrões contra 35 comandos e nomes de ferramenta, e `SIDE_EFFECT_KEY_FROM` com comando Bash e com entrada MCP. Leases na API de produção com um tenant de teste, e o hook em modo remoto com dois nomes de máquina e com a API inalcançável.
+- **Não rodamos:** o Claude Code 2.1.341 nem o agendador dele; um modelo de verdade, então não o que um modelo faz depois de uma negação; duas máquinas de verdade (o teste remoto usou duas pastas de reserva no mesmo host); `onFailure: block`; uma sessão morta no meio do envio dentro do Claude Code, nem um timeout ou interrupção de verdade (testamos essas reservas só com o script); Codex ou outros harnesses.
 
 ## FAQ
 
@@ -159,11 +164,11 @@ Pode, e a Anthropic corrigiu um dos jeitos: o changelog da 2.1.341, lançada em 
 
 ### Como impedir que duas sessões do Claude Code mandem a mesma mensagem?
 
-Faça o efeito colateral reservar antes. O hook deste guia roda no `PreToolUse` nas chamadas que você marca como efeito colateral (envios, comentários, pushes, requisições POST), cria um arquivo de reserva com `O_CREAT|O_EXCL` e nega a chamada em qualquer outra sessão que tente a mesma. O modelo lê o motivo como resultado da ferramenta. No nosso teste com duas sessões de `claude -p` abertas ao mesmo tempo, saiu uma resposta em vez de duas.
+Faça o efeito colateral reservar antes. O hook deste guia roda no `PreToolUse` nas chamadas que você marca como efeito colateral (envios, comentários, PRs novos, requisições POST), cria um arquivo de reserva com `O_CREAT|O_EXCL` e nega a chamada em qualquer outra sessão que tente a mesma. O modelo lê o motivo como resultado da ferramenta. No nosso teste com duas sessões de `claude -p` abertas ao mesmo tempo, saiu uma resposta em vez de duas.
 
 ### E se a sessão morrer depois do efeito colateral e antes de o hook registrar?
 
-A reserva fica no estado running. O hook não a retoma sozinho, porque o e-mail pode já ter saído. Depois de `SIDE_EFFECT_PENDING` segundos (900 por padrão), ele nega com uma mensagem que mostra o arquivo da reserva e pede que uma pessoa confira o destino antes de apagá-lo. Tentar de novo automaticamente é justamente como a duplicata sai.
+A reserva fica no estado running. O hook não a retoma sozinho, porque o e-mail pode já ter saído. Depois de `SIDE_EFFECT_PENDING` segundos (900 por padrão), ele nega com uma mensagem que mostra o arquivo da reserva e pede que uma pessoa confira o destino antes de apagá-lo. Uma chamada que estourou o tempo ou foi interrompida fica guardada do mesmo jeito, como `unknown`, e é negada na hora. Tentar de novo automaticamente é justamente como a duplicata sai.
 
 ### Um arquivo de reserva funciona quando o mesmo job roda no notebook e no CI?
 
@@ -178,8 +183,8 @@ Não. Um lease diz quem segura uma chave até quando, por no máximo 24 horas. S
 - O Claude Code está na 2.1.341 ou mais nova em toda máquina que roda o job.
 - O `side-effect-guard.py` está em `.claude/hooks/` no `PreToolUse` (com `onFailure: block`), no `PostToolUse` e no `PostToolUseFailure`.
 - `SIDE_EFFECT_BASH` e `SIDE_EFFECT_TOOLS` casam com todo jeito que o job tem de enviar, comentar, dar push ou postar, e com nada que só lê.
-- `SIDE_EFFECT_KEY_FROM` aponta o alvo quando o texto pode mudar entre execuções, e a janela bate com o período do job.
-- Reserva travada vai para uma pessoa, que confere o destino antes de apagar o arquivo.
+- `SIDE_EFFECT_KEY_FROM` aponta o alvo quando o texto pode mudar entre execuções, e a janela é menor que o período do job.
+- Reserva travada ou `unknown` vai para uma pessoa, que confere o destino antes de apagar o arquivo.
 - Job que roda em mais de uma máquina pega um lease, e o registro do que foi feito mora onde a próxima execução lê.
 
 Fontes, lidas em 10 de dezembro de 2026: [changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) do Claude Code (2.1.340 e 2.1.341) e [referência de hooks](https://code.claude.com/docs/en/hooks); [checklist de governança](/docs/guides/agent-governance-checklist) do ValorBrain para leases.
