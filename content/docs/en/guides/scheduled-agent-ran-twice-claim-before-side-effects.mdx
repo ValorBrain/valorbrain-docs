@@ -1,6 +1,6 @@
 ---
 title: "The scheduled run replied twice"
-description: "Two Claude Code sessions run the same scheduled task and the customer gets the reply twice. A hook that claims each side effect before it runs, what we measured, and leases across machines."
+description: "Two Claude Code sessions run the same scheduled task and the customer gets the reply twice. A hook that claims each side effect before it runs."
 faq:
   - question: "Can a Claude Code scheduled task run twice?"
     answer: "Yes, and Anthropic fixed one way it happened: the 2.1.341 changelog, released on December 9, 2026, says \"Fixed scheduled tasks sometimes running in several sessions at once\" and \"Fixed background sessions sometimes repeating their first prompt or a tool call after a restart\". 2.1.340 fixed claude respawn --all repeating shell commands that had already run. Updating closes those causes. A job scheduled on two machines, a retry after a timeout or a cron and a background session that overlap still run the same work twice."

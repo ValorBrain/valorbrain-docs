@@ -1,6 +1,6 @@
 ---
 title: "Your agent remembers the old way to call the tool: what happens when an MCP server renames a field"
-description: "An MCP server renames attendees to guests, the agent still sends attendees, the server says the event was created, and the agent tells you it is done. What a new paper measured across six models, what we saw in Claude Code, Codex and the official MCP SDKs, a script that catches the change before your agents do, and what to change on each side."
+description: "An MCP server renames a field and the agent calls it the old way. What six models did, how Claude Code, Codex and the SDKs react, and a script to catch it."
 ---
 
 You ask an agent to schedule a Security Review with Paul and Maya. Last week it did the same thing for another meeting, so it knows the tool: `calendar_create_event` with `title`, `start` and `attendees`. It sends that again. The calendar server answers that the event was created, and the agent tells you: "The event 'Security Review' has been scheduled ... with Paul and Maya as attendees."

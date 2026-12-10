@@ -1,6 +1,6 @@
 ---
 title: "Your MCP server ships a skill. Which sessions load it?"
-description: "Skills over MCP is in beta in Claude Code. On a Team plan it's off by default, and claude -p, CI, the Agent SDK and LLM gateways never load it. A preflight script."
+description: "Skills over MCP is in beta in Claude Code and off by default on Team plans. claude -p, CI, the Agent SDK and gateways never load it. A preflight script."
 faq:
   - question: "Does claude -p load skills from an MCP server?"
     answer: "No. Anthropic's docs list claude -p, GitHub Actions, the Agent SDK, cloud sessions and claude remote-control server mode among the sessions where MCP skills are not supported. A rule a CI job must follow belongs in the committed instruction file or in a tool result."
