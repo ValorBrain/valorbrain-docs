@@ -148,6 +148,40 @@ export function techArticleJsonLd(article: TechArticleInput): JsonLdNode {
   };
 }
 
+export interface WebPageInput {
+  /** The page's canonical, absolute or a path on the docs host. */
+  url: string;
+  name: string;
+  description?: string;
+  /** BCP 47, as in hreflang (pt-BR, en). */
+  inLanguage: string;
+  /** ISO 8601, the last commit of the page's source. Left out when unknown, never guessed. */
+  dateModified?: string;
+}
+
+/**
+ * A docs page that is not a guide (reference, concepts, integrations) as a
+ * WebPage of the docs site, with the day its source last changed: the same
+ * date as its sitemap <lastmod>, so crawlers and answer engines can tell a
+ * current reference from a stale one. Guides carry their dates on the
+ * TechArticle instead (techArticleJsonLd).
+ */
+export function webPageJsonLd(page: WebPageInput): JsonLdNode {
+  const url = absolute(page.url);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': url,
+    url,
+    name: page.name,
+    ...(page.description && { description: page.description }),
+    inLanguage: page.inLanguage,
+    ...(page.dateModified && { dateModified: page.dateModified }),
+    isPartOf: { '@id': WEBSITE_ID },
+    publisher: { '@id': ORGANIZATION_ID },
+  };
+}
+
 export interface FaqItem {
   question: string;
   answer: string;

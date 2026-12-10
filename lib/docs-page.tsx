@@ -27,6 +27,7 @@ import {
   faqPageJsonLd,
   JsonLd,
   techArticleJsonLd,
+  webPageJsonLd,
   type Crumb,
 } from '@/lib/jsonld';
 import { getFileDates, type FileDates } from '@/lib/page-dates';
@@ -49,12 +50,25 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
   const ctaSlug = guideCtaSlug(page.slugs);
   const pageLocale = (page.locale ?? DEFAULT_LOCALE) as Locale;
   const guide = isGuide(page.slugs);
-  const dates = guide ? getFileDates(getPageSourcePath(page)) : undefined;
+  const fileDates = getFileDates(getPageSourcePath(page));
+  // Only a guide shows its dates; every page carries dateModified in its JSON-LD.
+  const dates = guide ? fileDates : undefined;
   const shareImage = guide ? getGuideCard(getPageSourcePath(page)) : undefined;
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
       <JsonLd data={breadcrumbJsonLd(docsBreadcrumb(page, locale))} />
+      {!guide && (
+        <JsonLd
+          data={webPageJsonLd({
+            url: page.url,
+            name: page.data.title,
+            description: page.data.description,
+            inLanguage: HREFLANG[pageLocale],
+            dateModified: fileDates?.modified,
+          })}
+        />
+      )}
       {guide && (
         <JsonLd
           data={techArticleJsonLd({
