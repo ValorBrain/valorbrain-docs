@@ -254,6 +254,23 @@ class CheckPageWiringTest(unittest.TestCase):
         self.html = page("/docs/api/x")
         self.assertTrue(any("rodapé sem © do ano corrente" in p for p in seo.check_page(HOST + "/docs/api/x", set())))
 
+    def last_modified_problems(self, where: str, graphs: list[dict], last_modified: str | None) -> list[str]:
+        seo.parse = lambda url: (dated_head(where, graphs, last_modified), "")
+        return [p for p in seo.check_page(HOST + where, set()) if "Last-Modified" in p]
+
+    def test_every_docs_page_is_held_to_the_last_modified_rule(self) -> None:
+        guide = "/en/docs/guides/claim"
+        pages = {"/docs/api/authentication": [web_page()],
+                 "/en/docs/concepts/keyed-facts": [web_page("/en/docs/concepts/keyed-facts")],
+                 guide: [tech_article(guide, dateModified="2026-12-08T17:13:02-03:00")]}
+        for where, graphs in pages.items():
+            with self.subTest(where=where):
+                self.assertEqual(self.last_modified_problems(where, graphs, LAST_MODIFIED), [])
+                self.assertEqual(self.last_modified_problems(where, graphs, None), [f"{where}: sem header Last-Modified"])
+                found = self.last_modified_problems(where, graphs, "Tue, 08 Dec 2026 20:13:03 GMT")
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("≠ dateModified do JSON-LD", found[0])
+
 
 def identity_graph(lang: str = "pt-BR") -> dict:
     """The Organization + founder Person the root layout renders (identityJsonLd)."""
@@ -602,6 +619,115 @@ class WebPageTest(unittest.TestCase):
                 self.assertFlags([web_page(dateModified=value)], "WebPage sem dateModified")
 
 
+# web_page()'s dateModified, 2026-12-08T17:13:02-03:00, as the HTTP-date of a response header.
+LAST_MODIFIED = "Tue, 08 Dec 2026 20:13:02 GMT"
+
+
+def dated_head(where: str, graphs: list[dict], last_modified: str | None = LAST_MODIFIED):
+    """The page as parse() hands it over: the HTML plus its Last-Modified response header."""
+    head = head_of(jsonld_page(where, graphs))
+    head.last_modified = last_modified
+    return head
+
+
+def tech_article(where: str, **dates: str) -> dict:
+    url = HOST + where
+    return {"@context": "https://schema.org", "@type": "TechArticle", "url": url,
+            "mainEntityOfPage": {"@type": "WebPage", "@id": url}, **dates}
+
+
+class LastModifiedTest(unittest.TestCase):
+    def problems(self, last_modified: str | None, graphs: list[dict] | None = None,
+                 where: str = "/docs/api/authentication") -> list[str]:
+        out: list[str] = []
+        head = dated_head(where, [web_page(where)] if graphs is None else graphs, last_modified)
+        seo.check_last_modified(head, seo.nodes(head, where, out), where, out)
+        return out
+
+    def assertFlags(self, last_modified: str | None, needle: str, graphs: list[dict] | None = None) -> None:
+        found = self.problems(last_modified, graphs)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn(needle, found[0])
+
+    def test_header_at_the_second_of_date_modified_passes(self) -> None:
+        self.assertEqual(self.problems(LAST_MODIFIED), [])
+        self.assertEqual(self.problems(LAST_MODIFIED, where="/en/docs/api/authentication"), [])
+        self.assertEqual(self.problems(LAST_MODIFIED, [web_page(dateModified="2026-12-08T20:13:02Z")]), [])
+        # An HTTP-date has no fraction of a second: the JSON-LD's is dropped, not rounded.
+        self.assertEqual(self.problems(LAST_MODIFIED, [web_page(dateModified="2026-12-08T20:13:02.900Z")]), [])
+
+    def test_missing_header(self) -> None:
+        for value in (None, ""):
+            with self.subTest(last_modified=value):
+                self.assertEqual(self.problems(value), ["/docs/api/authentication: sem header Last-Modified"])
+
+    def test_not_an_http_date_in_gmt(self) -> None:
+        for value in ("2026-12-08T20:13:02Z", "Tue, 08 Dec 2026 17:13:02 -0300", "Tue, 08 Dec 2026 20:13:02 +0000",
+                      "Tue, 08 Dec 2026 20:13:02 -0000", "Tue, 08 Dec 2026 20:13:02", "ontem"):
+            with self.subTest(last_modified=value):
+                self.assertFlags(value, "não é uma data HTTP em GMT")
+
+    def test_another_second_hour_or_day(self) -> None:
+        for value in ("Tue, 08 Dec 2026 20:13:03 GMT", "Tue, 08 Dec 2026 20:13:01 GMT",
+                      "Tue, 08 Dec 2026 17:13:02 GMT", "Mon, 07 Dec 2026 20:13:02 GMT"):
+            with self.subTest(last_modified=value):
+                self.assertFlags(value, "≠ dateModified do JSON-LD (2026-12-08 20:13:02 UTC)")
+
+    def test_newest_date_modified_of_the_page_counts(self) -> None:
+        guide = "/docs/guides/claim"
+        article = tech_article(guide, datePublished="2026-11-20T10:00:00-03:00",
+                               dateModified="2026-12-08T17:13:02-03:00")
+        older = web_page(guide, dateModified="2026-11-30T09:00:00-03:00")
+        self.assertEqual(self.problems(LAST_MODIFIED, [article, older], guide), [])
+        self.assertEqual(len(self.problems("Mon, 30 Nov 2026 12:00:00 GMT", [article, older], guide)), 1)
+
+    def test_page_without_a_json_ld_date_is_held_only_to_the_header(self) -> None:
+        # The WebPage and TechArticle rules flag the missing date; this one only asks for the header.
+        undated = [web_page(dateModified=None)]
+        self.assertEqual(self.problems(LAST_MODIFIED, undated), [])
+        self.assertEqual(self.problems(None, undated), ["/docs/api/authentication: sem header Last-Modified"])
+        self.assertFlags("ontem", "não é uma data HTTP em GMT", undated)
+
+
+class ParseTest(unittest.TestCase):
+    """parse() hands the page's Last-Modified response header to the checks."""
+
+    def setUp(self) -> None:
+        self._fetch_with_headers = seo.fetch_with_headers
+        self.response: tuple[int, dict[str, str], bytes] = (0, {}, b"")
+        seo.fetch_with_headers = lambda url, headers=None, follow=True: self.response
+
+    def tearDown(self) -> None:
+        seo.fetch_with_headers = self._fetch_with_headers
+
+    def test_header_reaches_the_head(self) -> None:
+        self.response = (200, {"Content-Type": "text/html; charset=utf-8", "Last-Modified": LAST_MODIFIED},
+                         b"<html><body><h1>x</h1></body></html>")
+        head, err = seo.parse(HOST + "/docs")
+        self.assertEqual((head.last_modified, head.h1, err), (LAST_MODIFIED, ["x"], ""))
+
+    def test_page_without_the_header(self) -> None:
+        self.response = (200, {"Content-Type": "text/html"}, b"<html><body><h1>x</h1></body></html>")
+        head, _ = seo.parse(HOST + "/docs")
+        self.assertIsNone(head.last_modified)
+
+    def test_error_not_html_or_unreachable(self) -> None:
+        self.response = (404, {"Content-Type": "text/html", "Last-Modified": LAST_MODIFIED}, b"")
+        self.assertEqual(seo.parse(HOST + "/docs/x"), (None, "404 text/html"))
+        self.response = (200, {"Content-Type": "application/json"}, b"{}")
+        self.assertEqual(seo.parse(HOST + "/docs"), (None, "200 application/json"))
+        self.response = (0, {"error": "timed out"}, b"")
+        self.assertEqual(seo.parse(HOST + "/docs"), (None, "0 timed out"))
+
+    def test_fetch_keeps_its_status_type_body_shape(self) -> None:
+        self.response = (200, {"Content-Type": "image/png"}, b"png")
+        self.assertEqual(seo.fetch(HOST + "/og/home.png"), (200, "image/png", b"png"))
+        self.response = (404, {}, b"")
+        self.assertEqual(seo.fetch(HOST + "/x"), (404, "", b""))
+        self.response = (0, {"error": "connection refused"}, b"")
+        self.assertEqual(seo.fetch(HOST + "/x"), (0, "connection refused", b""))
+
+
 class SameUrlTest(unittest.TestCase):
     def test_host_root_with_or_without_the_slash_is_one_url(self) -> None:
         self.assertTrue(seo.same_url(HOST + "/", HOST))
@@ -636,9 +762,14 @@ class HomeTest(unittest.TestCase):
 
     def setUp(self) -> None:
         self._parse, self._fetch = seo.parse, seo.fetch
-        self.html = ""
-        seo.parse = lambda url: (head_of(self.html), "")
+        self.html, self.last_modified = "", None
+        seo.parse = lambda url: (self.head(), "")
         seo.fetch = lambda url, headers=None, follow=True: (200, "image/png", b"")
+
+    def head(self):
+        head = head_of(self.html)
+        head.last_modified = self.last_modified
+        return head
 
     def tearDown(self) -> None:
         seo.parse, seo.fetch = self._parse, self._fetch
@@ -671,6 +802,14 @@ class HomeTest(unittest.TestCase):
         self.assertEqual(self.problems("<img>"), ["/: 1 <img> sem alt (/brand/valorbrain-symbol.svg)"])
         self.html = home_page([home_web_page()])
         self.assertEqual(self.problems("<img>"), [])
+
+    def test_home_is_held_to_the_last_modified_rule(self) -> None:
+        self.html = home_page([home_web_page()])
+        self.assertEqual(self.problems("Last-Modified"), ["/: sem header Last-Modified"])
+        self.last_modified = LAST_MODIFIED
+        self.assertEqual(self.problems("Last-Modified"), [])
+        self.last_modified = "Wed, 09 Dec 2026 20:13:02 GMT"
+        self.assertEqual(len(self.problems("≠ dateModified do JSON-LD")), 1)
 
 
 class NotFoundAltTest(unittest.TestCase):

@@ -34,6 +34,11 @@ name, inLanguage of the page and a dateModified in ISO 8601 with an offset
 (the freshness signal the Agent Readiness audit reads from JSON-LD; guides
 carry theirs on the TechArticle).
 
+Home and every docs page: a Last-Modified response header, an HTTP-date in GMT
+(RFC 9110), at the same second as the newest dateModified of the page's JSON-LD
+(the freshness signal the audit reads from the response headers; one date per
+page, so the header, the JSON-LD and the sitemap agree).
+
 Every docs page has an og:image. A page that shares the generated image
 (/og/docs/<slug>/image.png, /en/og/docs/<slug>/image.png: every page without a
 card) shares its own page's image, 1200x630 in og:image:width/height, which
@@ -79,8 +84,10 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from urllib.parse import urlparse, urlunparse
 
@@ -157,6 +164,8 @@ class Head(HTMLParser):
         self._main_tag = ""
         self._main_depth = 0
         self.meta: dict[str, str] = {}
+        # The page's Last-Modified response header (set by parse, not by the HTML).
+        self.last_modified: str | None = None
         self.jsonld: list[str] = []
         self.footer_hrefs: list[str] = []
         self.footer_text: list[str] = []
@@ -235,14 +244,24 @@ _no_redirect = urllib.request.build_opener(_NoRedirect)
 
 
 def fetch(url: str, headers: dict[str, str] | None = None, follow: bool = True) -> tuple[int, str, bytes]:
+    status, response_headers, body = fetch_with_headers(url, headers, follow)
+    if status == 0:  # network error, in the place of the content type
+        return 0, response_headers.get("error", ""), b""
+    return status, response_headers.get("Content-Type", ""), body
+
+
+def fetch_with_headers(
+    url: str, headers: dict[str, str] | None = None, follow: bool = True
+) -> tuple[int, Mapping[str, str], bytes]:
+    """Status, response headers and body; on a network error, status 0 and the error under "error"."""
     req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
     try:
         with (urllib.request.urlopen if follow else _no_redirect.open)(req, timeout=30) as resp:
-            return resp.status, resp.headers.get("Content-Type", ""), resp.read()
+            return resp.status, resp.headers, resp.read()
     except urllib.error.HTTPError as e:
-        return e.code, e.headers.get("Content-Type", ""), e.read()
+        return e.code, e.headers, e.read()
     except Exception as e:  # network error
-        return 0, str(e), b""
+        return 0, {"error": str(e)}, b""
 
 
 def to_base(url: str) -> str:
@@ -261,10 +280,12 @@ def image_ok(url: str) -> bool:
 
 
 def parse(url: str) -> tuple[Head | None, str]:
-    status, ctype, body = fetch(to_base(url))
+    status, headers, body = fetch_with_headers(to_base(url))
+    ctype = headers.get("Content-Type", "") if status else headers.get("error", "")
     if status != 200 or "text/html" not in ctype:
         return None, f"{status} {ctype}"
     head = Head()
+    head.last_modified = headers.get("Last-Modified")
     head.feed(body.decode("utf-8", "replace"))
     return head, ""
 
@@ -340,6 +361,35 @@ def check_web_page(head: Head, found: list[dict], where: str, problems: list[str
 
 
 _dated_pages: set[str] = set()
+
+
+def check_last_modified(head: Head, found: list[dict], where: str, problems: list[str]) -> None:
+    """Last-Modified: an HTTP-date in GMT at the second of the newest JSON-LD dateModified of the page."""
+    raw = head.last_modified
+    if not raw:
+        problems.append(f"{where}: sem header Last-Modified")
+        return
+    try:
+        sent = parsedate_to_datetime(raw)
+    except (TypeError, ValueError, IndexError):
+        sent = None
+    if sent is None or not raw.rstrip().endswith(" GMT"):  # GMT parses as UTC; no zone or -0000 don't
+        problems.append(f"{where}: Last-Modified {raw!r} não é uma data HTTP em GMT")
+        return
+    dates = [d for d in (iso(node.get("dateModified")) for node in found) if d]
+    if not dates:
+        return  # the WebPage / TechArticle rules already flag a page without dateModified
+    newest = max(dates)
+    if sent != newest.replace(microsecond=0):
+        problems.append(
+            f"{where}: Last-Modified {raw!r} ≠ dateModified do JSON-LD "
+            f"({newest.astimezone(timezone.utc):%Y-%m-%d %H:%M:%S} UTC)"
+        )
+        return
+    _last_modified_pages.add(where)
+
+
+_last_modified_pages: set[str] = set()
 
 
 def same_url(a: object, b: str) -> bool:
@@ -452,6 +502,7 @@ def check_home(problems: list[str]) -> None:
     found = nodes(head, "/", problems)
     check_identity(head, found, "/", problems)
     check_web_page(head, found, "/", problems)
+    check_last_modified(head, found, "/", problems)
     orgs = [n for n in of_type(found, "Organization") if all(n.get(k) for k in ("name", "url", "logo"))]
     if not orgs:
         problems.append("/: sem Organization com name, url e logo no JSON-LD")
@@ -743,6 +794,7 @@ def check_page(url: str, known: set[str]) -> list[str]:
         check_faq(head, found, where, problems)
     else:
         check_web_page(head, found, where, problems)
+    check_last_modified(head, found, where, problems)
     lists = of_type(found, "BreadcrumbList")
     if not lists:
         return problems + [f"{where}: sem BreadcrumbList"]
@@ -796,7 +848,8 @@ def main() -> int:
     print(
         f"[seo] ok: home com canonical, Open Graph, Organization, WebSite, WebPage datado e rodapé de confiança; "
         f"{len(pages)} páginas com BreadcrumbList, rodapé com © {max(current_years())}, alt em toda <img> "
-        f"e <html lang> do idioma ({len(_dated_pages - {'/'})} com WebPage datado) "
+        f"e <html lang> do idioma ({len(_dated_pages - {'/'})} com WebPage datado; "
+        f"{len(_last_modified_pages - {'/'})} com Last-Modified igual ao dateModified, a home também) "
         f"({len(_generated_pages)} com a imagem gerada e o alt do que ela desenha); "
         f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível "
         f"({len(_card_guides)} com o card e o começo do alt dele na prévia; "

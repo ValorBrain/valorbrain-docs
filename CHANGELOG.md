@@ -9,6 +9,13 @@ and the project adheres to
 
 ### Added
 
+- `Last-Modified` response header on the home and every docs page (pt + en):
+  the last commit of the page's source as an HTTP-date in GMT, the same
+  instant as its JSON-LD `dateModified` and its sitemap `<lastmod>`. Set by
+  `proxy.ts`, so prerendered pages carry it too; missing pages (404) and the
+  markdown twins don't. `check-seo.py` fails when a page has no
+  `Last-Modified`, when it is not an HTTP-date in GMT, or when it differs from
+  the newest `dateModified` of the page's JSON-LD.
 - Freshness and image signals on every docs page: a page that is not a guide
   carries a `WebPage` JSON-LD with `dateModified` (the last commit of its
   source, the same date as its sitemap `<lastmod>`); the footer opens with
