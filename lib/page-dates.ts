@@ -61,3 +61,15 @@ export function getFileDates(repoPath: string): FileDates | undefined {
   byFile ??= load();
   return byFile.get(repoPath);
 }
+
+/**
+ * `Last-Modified` of the page rendered from a file: its last commit as an
+ * HTTP-date in GMT (RFC 9110 §5.6.7), the same instant as the page's JSON-LD
+ * `dateModified` and its sitemap `<lastmod>`. Undefined when git has no date.
+ */
+export function lastModifiedHeader(repoPath: string): string | undefined {
+  const modified = getFileDates(repoPath)?.modified;
+  if (!modified) return undefined;
+  const date = new Date(modified);
+  return Number.isNaN(date.getTime()) ? undefined : date.toUTCString();
+}
