@@ -44,15 +44,25 @@ export const ORGANIZATION_TELEPHONE = '+55 47 9178-7270';
 const ORGANIZATION_SAME_AS = ['https://github.com/ValorBrain', 'https://www.instagram.com/valorbra.in/'];
 const FOUNDER_SAME_AS = ['https://www.linkedin.com/in/gustavoiucksh/', 'https://x.com/iucksh'];
 
-/** What changes with the page's language: the founder's page and title, the sign-up action. */
+/**
+ * What changes with the page's language: the company's description, the
+ * founder's page and title, the sign-up action. The description is the one
+ * valorbrain.com.br and valorbrain.si give this Organization (their footer
+ * text, ui.footer.desc in valorbrain-site), word for word, so the shared @id
+ * carries one description per language across the product and its docs.
+ */
 const IDENTITY_BY_LANG = {
   'pt-BR': {
+    description:
+      'Company Brain para pessoas e agentes de IA: a memória compartilhada que faz o trabalho continuar quando a pessoa, o agente ou o modelo muda.',
     founderUrl: 'https://valorbrain.com.br/autor/gustavo-iucksh-santos/',
     jobTitle: 'Fundador do ValorBrain',
     signUp: 'Criar conta',
     register: `${SAAS_URL}/auth/register`,
   },
   en: {
+    description:
+      'Company Brain for people and AI agents: the shared memory that keeps work moving when the person, the agent or the model changes.',
     founderUrl: 'https://valorbrain.si/author/gustavo-iucksh-santos/',
     jobTitle: 'Founder of ValorBrain',
     signUp: 'Sign up',
@@ -77,8 +87,13 @@ export function identityJsonLd(lang: IdentityLang): JsonLdNode {
     '@graph': [
       {
         ...ORGANIZATION,
+        description: t.description,
         email: ORGANIZATION_EMAIL,
         telephone: ORGANIZATION_TELEPHONE,
+        // The footer's two channels as a sales ContactPoint, as valorbrain-site writes it.
+        contactPoint: [
+          { '@type': 'ContactPoint', contactType: 'sales', email: ORGANIZATION_EMAIL, telephone: ORGANIZATION_TELEPHONE },
+        ],
         sameAs: ORGANIZATION_SAME_AS,
         founder: { '@id': FOUNDER_ID },
         potentialAction: [

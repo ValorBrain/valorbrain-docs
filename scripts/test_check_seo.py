@@ -283,8 +283,17 @@ def identity_graph(lang: str = "pt-BR") -> dict:
                 "name": "ValorBrain",
                 "url": "https://valorbrain.com.br",
                 "logo": "https://valorbrain.com.br/icon.svg",
+                "description": seo.ORGANIZATION_DESCRIPTION[lang],
                 "email": seo.ORGANIZATION_EMAIL,
                 "telephone": "+55 47 9178-7270",
+                "contactPoint": [
+                    {
+                        "@type": "ContactPoint",
+                        "contactType": "sales",
+                        "email": seo.ORGANIZATION_EMAIL,
+                        "telephone": "+55 47 9178-7270",
+                    }
+                ],
                 "sameAs": ["https://github.com/ValorBrain"],
                 "founder": {"@id": seo.FOUNDER_ID},
                 "potentialAction": [
@@ -396,6 +405,40 @@ class IdentityTest(unittest.TestCase):
         for other in ("", "+55 47 9178-7271", "+55-47-9178-7270", "(47) 9178-7270", "+554791787270"):
             with self.subTest(telephone=other):
                 self.assertFlags(identity_page(graphs=[self.graph_with(org={"telephone": other})]), "Organization telephone")
+
+    def test_organization_description_of_the_page_language(self) -> None:
+        graph = self.graph_with()
+        del graph["@graph"][0]["description"]
+        self.assertFlags(identity_page(graphs=[graph]), "Organization description None")
+        self.assertFlags(identity_page(graphs=[self.graph_with(org={"description": ""})]), "Organization description")
+        # Each language carries its own text: the other one is flagged on both hosts' paths.
+        self.assertFlags(identity_page(lang="en"), "Organization description", "/docs/api/mcp-tools")
+        self.assertFlags(identity_page(), "Organization description", "/en/docs/api/mcp-tools")
+        self.assertEqual(len(set(seo.ORGANIZATION_DESCRIPTION.values())), 2)
+
+    def test_organization_contact_point_with_email_and_whatsapp(self) -> None:
+        good = identity_graph()["@graph"][0]["contactPoint"][0]
+        single = self.graph_with(org={"contactPoint": good})
+        self.assertEqual(self.problems(identity_page(graphs=[single])), [])
+        graph = self.graph_with()
+        del graph["@graph"][0]["contactPoint"]
+        self.assertFlags(identity_page(graphs=[graph]), "sem contactPoint")
+        for bad in (
+            [],
+            [{**good, "@type": "PostalAddress"}],
+            [{k: v for k, v in good.items() if k != "@type"}],
+            [{**good, "telephone": "+554791787270"}],
+            [{**good, "telephone": ""}],
+            [{k: v for k, v in good.items() if k != "telephone"}],
+            [{**good, "email": "x@y.z"}],
+            [{k: v for k, v in good.items() if k != "email"}],
+            ["+55 47 9178-7270"],
+        ):
+            with self.subTest(contactPoint=bad):
+                self.assertFlags(identity_page(graphs=[self.graph_with(org={"contactPoint": bad})]), "sem contactPoint")
+        # One good ContactPoint among others is enough.
+        other = {"@type": "ContactPoint", "contactType": "customer support", "email": "x@y.z"}
+        self.assertEqual(self.problems(identity_page(graphs=[self.graph_with(org={"contactPoint": [other, good]})])), [])
 
     def test_organization_founder_must_be_the_person(self) -> None:
         self.assertFlags(identity_page(graphs=[self.graph_with(org={"founder": None})]), "Organization founder")
