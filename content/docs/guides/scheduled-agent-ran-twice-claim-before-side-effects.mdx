@@ -1,6 +1,6 @@
 ---
 title: "A execução agendada respondeu duas vezes"
-description: "Duas sessões do Claude Code rodam a mesma tarefa agendada e o cliente recebe a resposta duas vezes. Um hook que reserva cada efeito colateral antes de rodar, o que medimos e leases entre máquinas."
+description: "Duas sessões do Claude Code rodam a mesma tarefa e o cliente recebe a resposta duas vezes. Um hook que reserva cada efeito colateral antes de rodar."
 faq:
   - question: "Uma tarefa agendada do Claude Code pode rodar duas vezes?"
     answer: "Pode, e a Anthropic corrigiu um dos jeitos: o changelog da 2.1.341, lançada em 9 de dezembro de 2026, diz \"Fixed scheduled tasks sometimes running in several sessions at once\" e \"Fixed background sessions sometimes repeating their first prompt or a tool call after a restart\". A 2.1.340 corrigiu o claude respawn --all repetindo comandos de shell que já tinham rodado. Atualizar fecha essas causas. Um job agendado em duas máquinas, um retry depois de timeout ou um cron e uma sessão em segundo plano que se sobrepõem continuam fazendo o mesmo trabalho duas vezes."

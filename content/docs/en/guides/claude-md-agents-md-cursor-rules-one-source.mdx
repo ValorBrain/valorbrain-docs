@@ -1,6 +1,6 @@
 ---
 title: "CLAUDE.md, AGENTS.md and .cursor/rules in one repo: one source for what is decided"
-description: "Claude Code, Grok Build and Codex each read their own instruction files. What each one loads (Grok Build re-checked on 1 December 2026), how to share one file between the three, and where to keep the values that change."
+description: "Claude Code, Grok Build and Codex read different instruction files. What each one loads, how to use one shared source, and where to keep values that change."
 ---
 
 A repository worked on by Claude Code, Grok Build and Codex ends up with three sets of instructions: `CLAUDE.md`, `.cursor/rules/` and `AGENTS.md`. On Tuesday someone decides that production deploys are frozen until 1 December and writes it in the file their own tool reads. On Wednesday another agent ships.

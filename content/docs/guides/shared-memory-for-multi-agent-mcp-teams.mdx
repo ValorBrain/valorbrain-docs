@@ -1,6 +1,6 @@
 ---
 title: Memória compartilhada para times multiagente com MCP
-description: "Por que agentes do Claude Code, do Cursor e do Codex no mesmo time repetem erros e contradizem decisões humanas, e o loop de quatro chamadas pelo MCP que acaba com isso."
+description: "Agentes de Claude Code, Cursor e Codex no mesmo time repetem erros e contradizem decisões. O loop de quatro chamadas MCP que evita isso."
 ---
 
 Quando um time passa a rodar mais de um agente de código, as mesmas falhas aparecem. O Claude Code coloca um retry que o revisor recusou na semana passada. O Cursor escolhe um tamanho de pool do Postgres que foi mudado de propósito. O Codex refaz uma migration que alguém já tinha descartado. Cada sessão começa do zero, então cada agente raciocina a partir do próprio contexto, e a decisão humana que deveria ter parado o agente não está em nenhum lugar que ele enxergue.
