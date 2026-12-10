@@ -82,6 +82,22 @@ class ContactWhatsapp(unittest.TestCase):
         self.assertRegex(organization, r"\n\s+telephone: ORGANIZATION_TELEPHONE,\n")
         self.assertEqual(load_check_seo().ORGANIZATION_TELEPHONE, BUSINESS_DISPLAY)
 
+    def test_organization_contact_point_and_description_are_rendered(self):
+        # check-seo reads the built pages; this ties the source to what it expects.
+        jsonld = (ROOT / "lib" / "jsonld.tsx").read_text(encoding="utf-8")
+        identity = jsonld[jsonld.index("export function identityJsonLd"):]
+        organization = identity[:identity.index("'@type': 'Person'")]
+        self.assertRegex(organization, r"\n\s+description: t\.description,\n")
+        self.assertRegex(
+            organization,
+            r"\n\s+contactPoint: \[\n\s+\{ '@type': 'ContactPoint', contactType: 'sales', email: ORGANIZATION_EMAIL, "
+            r"telephone: ORGANIZATION_TELEPHONE \},\n\s+\],\n",
+        )
+        by_lang = jsonld[jsonld.index("const IDENTITY_BY_LANG"):jsonld.index("export type IdentityLang")]
+        for lang, text in load_check_seo().ORGANIZATION_DESCRIPTION.items():
+            block = by_lang[by_lang.index(f"{lang!r}:" if lang != "en" else "\n  en:"):]
+            self.assertIn(f"'{text}'", block[:block.index("register:")], lang)
+
 
 if __name__ == "__main__":
     unittest.main()

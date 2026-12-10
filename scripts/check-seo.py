@@ -61,7 +61,8 @@ E-E-A-T and agent-skill-exposure signals of the Agent Readiness audit): a
 non-empty <meta name="author">; <link rel="mcp">, <link rel="agent-card"> and
 <link rel="service-desc"> to the MCP server card, this host's agent card and
 its OpenAPI document; exactly one Organization with the shared @id, name, url,
-logo, the contact email and telephone, sameAs profiles, founder pointing at the founder's
+logo, the description of the page's language, the contact email and telephone (also as
+a sales ContactPoint), sameAs profiles, founder pointing at the founder's
 Person and a RegisterAction whose target has a urlTemplate on the sign-up
 page; exactly one Person with the founder's @id, name, url, sameAs, worksFor
 the Organization and the jobTitle of the page's language. The agent card and
@@ -108,6 +109,15 @@ ORGANIZATION_ID = "https://valorbrain.com.br/#organization"
 ORGANIZATION_EMAIL = "valorbrain@valor.digital"
 # The business WhatsApp (CONTACT_WHATSAPP) as the footer shows it; ORGANIZATION_TELEPHONE in lib/jsonld.tsx.
 ORGANIZATION_TELEPHONE = "+55 47 9178-7270"
+# The description valorbrain.com.br / valorbrain.si give the same @id, per language (IDENTITY_BY_LANG in
+# lib/jsonld.tsx). With it and the ContactPoint the Organization has 6 of the 7 fields the Agent Readiness
+# schema-completeness counts (86%, "strong"); without them it had 4 (57%, page score 55).
+ORGANIZATION_DESCRIPTION = {
+    "pt-BR": "Company Brain para pessoas e agentes de IA: a memória compartilhada que faz o trabalho continuar"
+    " quando a pessoa, o agente ou o modelo muda.",
+    "en": "Company Brain for people and AI agents: the shared memory that keeps work moving when the person,"
+    " the agent or the model changes.",
+}
 # Same @id as the Person valorbrain-site publishes (identityJsonLd in lib/jsonld.tsx).
 FOUNDER_ID = "https://valorbrain.com.br/autor/gustavo-iucksh-santos/#person"
 FOUNDER_TITLE = {"pt-BR": "Fundador do ValorBrain", "en": "Founder of ValorBrain"}
@@ -597,6 +607,22 @@ def check_identity(head: Head, found: list[dict], where: str, problems: list[str
         if org.get("telephone") != ORGANIZATION_TELEPHONE:
             problems.append(
                 f"{where}: Organization telephone {org.get('telephone')!r} (esperado {ORGANIZATION_TELEPHONE!r})"
+            )
+        description = ORGANIZATION_DESCRIPTION[expected_lang(where)]
+        if org.get("description") != description:
+            problems.append(f"{where}: Organization description {org.get('description')!r} (esperado {description!r})")
+        contacts = org.get("contactPoint")
+        contacts = contacts if isinstance(contacts, list) else [contacts]
+        if not any(
+            isinstance(c, dict)
+            and c.get("@type") == "ContactPoint"
+            and c.get("email") == ORGANIZATION_EMAIL
+            and c.get("telephone") == ORGANIZATION_TELEPHONE
+            for c in contacts
+        ):
+            problems.append(
+                f"{where}: Organization sem contactPoint ContactPoint com email {ORGANIZATION_EMAIL!r}"
+                f" e telephone {ORGANIZATION_TELEPHONE!r}"
             )
         if not is_https_list(org.get("sameAs")):
             problems.append(f"{where}: Organization sem sameAs (lista de perfis https)")
