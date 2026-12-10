@@ -602,6 +602,102 @@ class WebPageTest(unittest.TestCase):
                 self.assertFlags([web_page(dateModified=value)], "WebPage sem dateModified")
 
 
+class SameUrlTest(unittest.TestCase):
+    def test_host_root_with_or_without_the_slash_is_one_url(self) -> None:
+        self.assertTrue(seo.same_url(HOST + "/", HOST))
+        self.assertTrue(seo.same_url(HOST, HOST + "/"))
+        self.assertTrue(seo.same_url(HOST + "/docs/x", HOST + "/docs/x"))
+
+    def test_only_the_empty_path_is_normalized(self) -> None:
+        self.assertFalse(seo.same_url(HOST + "/docs/x/", HOST + "/docs/x"))
+        self.assertFalse(seo.same_url(HOST + "/docs", HOST + "/"))
+        self.assertFalse(seo.same_url("https://valorbrain.com.br/", HOST))
+        self.assertFalse(seo.same_url(None, HOST))
+
+
+def home_page(graphs: list[dict], *, img_alt: str = "ValorBrain") -> str:
+    """The docs home as Next renders it: canonical without the root "/", the symbol, JSON-LD."""
+    import json
+
+    metas = "".join(f'<meta property="{k}" content="{v}"/>' for k, v in (
+        ("og:title", "ValorBrain Docs"), ("og:description", DESCRIPTION), ("og:image", HOST + "/og/home.png")))
+    blocks = "".join(f'<script type="application/ld+json">{json.dumps(g)}</script>' for g in graphs)
+    return (f'<html lang="pt-BR"><head><link rel="canonical" href="{HOST}"/>{metas}</head><body>'
+            f'<img src="/brand/valorbrain-symbol.svg" alt="{img_alt}" aria-hidden="true"/>{blocks}'
+            f"<h1>Construa com o ValorBrain</h1></body></html>")
+
+
+def home_web_page(**override) -> dict:
+    return web_page("/", **{"@id": HOST + "/", "url": HOST + "/", "name": "ValorBrain Docs", **override})
+
+
+class HomeTest(unittest.TestCase):
+    """check_home holds the home to the img alt and dated WebPage rules of a docs page."""
+
+    def setUp(self) -> None:
+        self._parse, self._fetch = seo.parse, seo.fetch
+        self.html = ""
+        seo.parse = lambda url: (head_of(self.html), "")
+        seo.fetch = lambda url, headers=None, follow=True: (200, "image/png", b"")
+
+    def tearDown(self) -> None:
+        seo.parse, seo.fetch = self._parse, self._fetch
+
+    def problems(self, needle: str) -> list[str]:
+        out: list[str] = []
+        seo.check_home(out)
+        return [p for p in out if needle in p]
+
+    def test_dated_web_page_of_the_root_passes(self) -> None:
+        self.html = home_page([home_web_page()])
+        self.assertEqual(self.problems("WebPage"), [])
+        self.html = home_page([home_web_page(url=HOST, **{"@id": HOST})])
+        self.assertEqual(self.problems("WebPage"), [])
+
+    def test_home_without_web_page(self) -> None:
+        self.html = home_page([])
+        self.assertEqual(self.problems("WebPage"), ["/: 0 WebPage (esperado 1)"])
+
+    def test_home_web_page_undated_in_english_or_of_another_page(self) -> None:
+        self.html = home_page([home_web_page(dateModified=None)])
+        self.assertEqual(self.problems("WebPage"), ["/: WebPage sem dateModified ISO 8601 com fuso (None)"])
+        self.html = home_page([home_web_page(inLanguage="en")])
+        self.assertEqual(self.problems("WebPage"), ["/: WebPage inLanguage 'en' (esperado 'pt-BR')"])
+        self.html = home_page([home_web_page(url=HOST + "/docs", **{"@id": HOST + "/docs"})])
+        self.assertEqual(len(self.problems("WebPage url/@id")), 1)
+
+    def test_blank_image_alt_on_the_home(self) -> None:
+        self.html = home_page([home_web_page()], img_alt="")
+        self.assertEqual(self.problems("<img>"), ["/: 1 <img> sem alt (/brand/valorbrain-symbol.svg)"])
+        self.html = home_page([home_web_page()])
+        self.assertEqual(self.problems("<img>"), [])
+
+
+class NotFoundAltTest(unittest.TestCase):
+    """check_one_not_found holds both 404s to the img alt rule."""
+
+    def setUp(self) -> None:
+        self._fetch = seo.fetch
+        self.html = ""
+        seo.fetch = lambda url, headers=None, follow=True: (404, "text/html; charset=utf-8", self.html.encode())
+
+    def tearDown(self) -> None:
+        seo.fetch = self._fetch
+
+    def problems(self, alt: str, path: str = "/docs/check-seo-pagina-inexistente") -> list[str]:
+        self.html = (f'<html lang="{seo.expected_lang(path)}"><body>'
+                     f'<img src="/brand/valorbrain-symbol.svg" alt="{alt}"/><h1>{seo.NOT_FOUND[path]}</h1></body></html>')
+        out: list[str] = []
+        seo.check_one_not_found(path, path, seo.NOT_FOUND[path], None, out)
+        return [p for p in out if "<img>" in p]
+
+    def test_blank_image_alt_on_each_404(self) -> None:
+        for path in seo.NOT_FOUND:
+            with self.subTest(path=path):
+                self.assertEqual(self.problems("", path), [f"{path}: 1 <img> sem alt (/brand/valorbrain-symbol.svg)"])
+                self.assertEqual(self.problems("ValorBrain", path), [])
+
+
 class DiscoveryTargetsTest(unittest.TestCase):
     def setUp(self) -> None:
         self.responses: dict[str, tuple[int, str, bytes]] = {}

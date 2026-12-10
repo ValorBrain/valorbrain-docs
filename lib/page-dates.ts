@@ -6,10 +6,13 @@ export interface FileDates {
   modified: string;
 }
 
+/** Source of the docs home (/), dated with the docs pages: its WebPage and its sitemap <lastmod>. */
+export const HOME_SOURCE = 'app/(pt)/(home)/page.tsx';
+
 let byFile: Map<string, FileDates> | undefined;
 
 /**
- * Commit dates of every file under content/docs, from one `git log` walk
+ * Commit dates of every file under content/docs and of the home source, from one `git log` walk
  * (newest first): the first date seen for a path is its last change, the last
  * one is the commit that added it. Renames are followed, so a guide whose slug
  * changed keeps the day it was first published. Same source as the sitemap's
@@ -29,7 +32,7 @@ function load(): Map<string, FileDates> {
   try {
     const log = execFileSync(
       'git',
-      ['log', '-M', '--format=%x00%cI', '--name-status', '--', 'content/docs'],
+      ['log', '-M', '--format=%x00%cI', '--name-status', '--', 'content/docs', HOME_SOURCE],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 },
     );
     // Older name of a file -> its name at HEAD, filled as the walk meets renames.
@@ -53,7 +56,7 @@ function load(): Map<string, FileDates> {
   return dates;
 }
 
-/** Dates of a file by its repository path (`content/docs/...`), or undefined when git has none. */
+/** Dates of a file by its repository path (`content/docs/...` or HOME_SOURCE), or undefined when git has none. */
 export function getFileDates(repoPath: string): FileDates | undefined {
   byFile ??= load();
   return byFile.get(repoPath);

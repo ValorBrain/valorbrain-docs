@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BrandSymbol } from '@/lib/layout.shared';
 import { REST_URL, MCP_URL, SAAS_URL } from '@/lib/shared';
-import { DOCS_SITE_NAME, JsonLd, websiteJsonLd } from '@/lib/jsonld';
+import { rootMetadata } from '@/components/root-document';
+import { DOCS_SITE_NAME, JsonLd, webPageJsonLd, websiteJsonLd } from '@/lib/jsonld';
+import { getFileDates, HOME_SOURCE } from '@/lib/page-dates';
 
 /** Rendered by app/og/home.png/route.tsx. */
 const HOME_OG_IMAGE = '/og/home.png';
@@ -58,6 +60,16 @@ export default function HomePage() {
     <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-16 sm:px-6">
       {/* The Organization comes from the root layout, on every page. */}
       <JsonLd data={websiteJsonLd()} />
+      {/* The home's own page, dated like the docs pages: the same day as its sitemap <lastmod>. */}
+      <JsonLd
+        data={webPageJsonLd({
+          url: '/',
+          name: DOCS_SITE_NAME,
+          description: rootMetadata.description ?? undefined,
+          inLanguage: 'pt-BR',
+          dateModified: getFileDates(HOME_SOURCE)?.modified,
+        })}
+      />
       <div className="mx-auto max-w-3xl text-center">
       <div className="mb-5 flex justify-center">
         <BrandSymbol size={48} />

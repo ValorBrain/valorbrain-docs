@@ -4,8 +4,9 @@
   python3 scripts/check-seo.py [BASE_URL]   (default http://127.0.0.1:3012)
 
 Home (/): one canonical, og:title, og:description and an og:image that answers
-200 image/*; JSON-LD with an Organization (name, url, logo) and a WebSite whose
-publisher points at that Organization's @id.
+200 image/*; JSON-LD with an Organization (name, url, logo), a WebSite whose
+publisher points at that Organization's @id and the same dated WebPage as a
+docs page that is not a guide (below), in pt-BR.
 
 Every docs page in the sitemap (pt and en): every JSON-LD block parses, and
 there is a BreadcrumbList with at least two items, positions 1..n, every item
@@ -27,10 +28,11 @@ dateModified when it falls on a later day in Brasília. A guide that carries
 FAQPage JSON-LD has one such node, and every Question name and acceptedAnswer
 text appears in the visible text of the same page.
 
-Every docs page that is not a guide: one WebPage with url and @id equal to the
-canonical, a name, inLanguage of the page and a dateModified in ISO 8601 with
-an offset (the freshness signal the Agent Readiness audit reads from JSON-LD;
-guides carry theirs on the TechArticle).
+Every docs page that is not a guide, and the home: one WebPage with url and @id
+equal to the canonical (the host with or without its root "/" is one URL), a
+name, inLanguage of the page and a dateModified in ISO 8601 with an offset
+(the freshness signal the Agent Readiness audit reads from JSON-LD; guides
+carry theirs on the TechArticle).
 
 Every docs page has an og:image. A page that shares the generated image
 (/og/docs/<slug>/image.png, /en/og/docs/<slug>/image.png: every page without a
@@ -325,7 +327,7 @@ def check_web_page(head: Head, found: list[dict], where: str, problems: list[str
         return
     node = pages[0]
     canonical = head.canonicals[0] if head.canonicals else ""
-    if node.get("url") != canonical or node.get("@id") != canonical:
+    if not (canonical and same_url(node.get("url"), canonical) and same_url(node.get("@id"), canonical)):
         problems.append(f"{where}: WebPage url/@id ({node.get('url')!r}, {node.get('@id')!r}) ≠ canonical {canonical or 'ausente'}")
     if not isinstance(node.get("name"), str) or not node["name"].strip():
         problems.append(f"{where}: WebPage sem name")
@@ -338,6 +340,18 @@ def check_web_page(head: Head, found: list[dict], where: str, problems: list[str
 
 
 _dated_pages: set[str] = set()
+
+
+def same_url(a: object, b: str) -> bool:
+    """Equal URLs, where an empty path is "/" (RFC 3986 §6.2.3): Next writes the home canonical without it."""
+    if not isinstance(a, str):
+        return False
+
+    def with_root(url: str) -> str:
+        parsed = urlparse(url)
+        return url if parsed.path else urlunparse(parsed._replace(path="/"))
+
+    return with_root(a) == with_root(b)
 
 
 def nodes(head: Head, where: str, problems: list[str]) -> list[dict]:
@@ -437,6 +451,7 @@ def check_home(problems: list[str]) -> None:
     check_img_alt(head, "/", problems)
     found = nodes(head, "/", problems)
     check_identity(head, found, "/", problems)
+    check_web_page(head, found, "/", problems)
     orgs = [n for n in of_type(found, "Organization") if all(n.get(k) for k in ("name", "url", "logo"))]
     if not orgs:
         problems.append("/: sem Organization com name, url e logo no JSON-LD")
@@ -779,9 +794,9 @@ def main() -> int:
         return 1
     guides = sum(1 for u in pages if GUIDE.match(u[len(CANONICAL):]))
     print(
-        f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; "
+        f"[seo] ok: home com canonical, Open Graph, Organization, WebSite, WebPage datado e rodapé de confiança; "
         f"{len(pages)} páginas com BreadcrumbList, rodapé com © {max(current_years())}, alt em toda <img> "
-        f"e <html lang> do idioma ({len(_dated_pages)} com WebPage datado) "
+        f"e <html lang> do idioma ({len(_dated_pages - {'/'})} com WebPage datado) "
         f"({len(_generated_pages)} com a imagem gerada e o alt do que ela desenha); "
         f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível "
         f"({len(_card_guides)} com o card e o começo do alt dele na prévia; "

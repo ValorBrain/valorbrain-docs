@@ -2,10 +2,10 @@ import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:c
 import type { MetadataRoute } from 'next';
 import { getPageAlternates, getPageSourcePath, source } from '@/lib/source';
 import { SITE_URL } from '@/lib/shared';
+import { HOME_SOURCE } from '@/lib/page-dates';
 
 export const dynamic = 'force-static';
 
-const HOME_SOURCE = 'app/(pt)/(home)/page.tsx';
 const GIT_PATHS = ['--', 'content/docs', HOME_SOURCE];
 const GIT_OPTIONS: ExecFileSyncOptionsWithStringEncoding = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
 
