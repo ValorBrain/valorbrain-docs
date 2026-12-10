@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { DOCS_MISSING_HEADER } from '@/lib/shared';
-import { DEFAULT_LOCALE, source, type Locale } from '@/lib/source';
+import { DEFAULT_LOCALE, getPageSourcePath, source, type Locale } from '@/lib/source';
+import { getFileDates, HOME_SOURCE } from '@/lib/page-dates';
 
 /**
  * Missing docs page → 404 inside the docs layout, in the URL's language.
@@ -17,11 +18,44 @@ import { DEFAULT_LOCALE, source, type Locale } from '@/lib/source';
 export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.delete(DOCS_MISSING_HEADER); // only this proxy sets it
-  if (isMissingPage(request)) {
-    headers.set(DOCS_MISSING_HEADER, '1');
-    return NextResponse.next({ request: { headers }, status: 404 });
+  const missing = isMissingPage(request);
+  if (missing) headers.set(DOCS_MISSING_HEADER, '1');
+  const response = missing
+    ? NextResponse.next({ request: { headers }, status: 404 })
+    : NextResponse.next({ request: { headers } });
+  const modified = lastModifiedFor(request);
+  if (modified) response.headers.set('Last-Modified', modified);
+  return response;
+}
+
+/**
+ * HTTP Last-Modified of a docs HTML page, from the same git commit dates as
+ * the sitemap's <lastmod>. Next's App Router cannot set a render-dependent
+ * header once streaming starts; the proxy already knows the page before the
+ * render, and in Next 16 it runs on the Node.js runtime of the release
+ * worktree (where `git log` is available).
+ */
+function lastModifiedFor(request: NextRequest): string | undefined {
+  const { pathname } = request.nextUrl;
+  if (pathname === '/') return httpDate(HOME_SOURCE);
+  if (pathname.endsWith('.md') || request.headers.get('accept')?.includes('text/markdown')) {
+    return undefined; // the Markdown twin is a route of its own, outside this matcher
   }
-  return NextResponse.next({ request: { headers } });
+  const locale: Locale = pathname.startsWith('/en/') ? 'en' : DEFAULT_LOCALE;
+  const rest = pathname.slice((locale === DEFAULT_LOCALE ? '/docs' : '/en/docs').length);
+  let slug: string[];
+  try {
+    slug = rest.split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return undefined;
+  }
+  const page = source.getPage(slug, locale);
+  return page ? httpDate(getPageSourcePath(page)) : undefined;
+}
+
+function httpDate(repoPath: string): string | undefined {
+  const modified = getFileDates(repoPath)?.modified;
+  return modified ? new Date(modified).toUTCString() : undefined;
 }
 
 function isMissingPage(request: NextRequest): boolean {
@@ -42,5 +76,5 @@ function isMissingPage(request: NextRequest): boolean {
 }
 
 export const config = {
-  matcher: ['/docs', '/docs/:path*', '/en/docs', '/en/docs/:path*'],
+  matcher: ['/', '/docs', '/docs/:path*', '/en/docs', '/en/docs/:path*'],
 };

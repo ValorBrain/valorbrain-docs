@@ -81,6 +81,8 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from email.message import Message
+from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from urllib.parse import urlparse, urlunparse
 
@@ -157,6 +159,7 @@ class Head(HTMLParser):
         self._main_tag = ""
         self._main_depth = 0
         self.meta: dict[str, str] = {}
+        self.last_modified = ""
         self.jsonld: list[str] = []
         self.footer_hrefs: list[str] = []
         self.footer_text: list[str] = []
@@ -234,15 +237,22 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _no_redirect = urllib.request.build_opener(_NoRedirect)
 
 
-def fetch(url: str, headers: dict[str, str] | None = None, follow: bool = True) -> tuple[int, str, bytes]:
+def fetch_response(url: str, headers: dict[str, str] | None = None, follow: bool = True) -> tuple[int, Message, bytes]:
     req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
     try:
         with (urllib.request.urlopen if follow else _no_redirect.open)(req, timeout=30) as resp:
-            return resp.status, resp.headers.get("Content-Type", ""), resp.read()
+            return resp.status, resp.headers, resp.read()
     except urllib.error.HTTPError as e:
-        return e.code, e.headers.get("Content-Type", ""), e.read()
+        return e.code, e.headers, e.read()
     except Exception as e:  # network error
-        return 0, str(e), b""
+        message = Message()
+        message["X-Fetch-Error"] = str(e)
+        return 0, message, b""
+
+
+def fetch(url: str, headers: dict[str, str] | None = None, follow: bool = True) -> tuple[int, str, bytes]:
+    status, response_headers, body = fetch_response(url, headers, follow)
+    return status, response_headers.get("Content-Type", ""), body
 
 
 def to_base(url: str) -> str:
@@ -261,10 +271,12 @@ def image_ok(url: str) -> bool:
 
 
 def parse(url: str) -> tuple[Head | None, str]:
-    status, ctype, body = fetch(to_base(url))
+    status, response_headers, body = fetch_response(to_base(url))
+    ctype = response_headers.get("Content-Type", "")
     if status != 200 or "text/html" not in ctype:
         return None, f"{status} {ctype}"
     head = Head()
+    head.last_modified = response_headers.get("Last-Modified", "")
     head.feed(body.decode("utf-8", "replace"))
     return head, ""
 
@@ -431,11 +443,26 @@ def check_faq(head: Head, found: list[dict], where: str, problems: list[str]) ->
         _faq_pages.add(where)
 
 
+def check_last_modified(head: Head, where: str, problems: list[str]) -> None:
+    """HTTP Last-Modified on every indexable HTML page (the freshness signal the Canonry reads)."""
+    value = getattr(head, "last_modified", "").strip()
+    if not value:
+        problems.append(f"{where}: sem header Last-Modified")
+        return
+    try:
+        parsed = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        parsed = None
+    if parsed is None or parsed.tzinfo is None:
+        problems.append(f"{where}: Last-Modified inválido ({value!r})")
+
+
 def check_home(problems: list[str]) -> None:
     head, err = parse(CANONICAL + "/")
     if head is None:
         problems.append(f"/: {err}")
         return
+    check_last_modified(head, "/", problems)
     if len(set(head.canonicals)) != 1 or head.canonicals[0].rstrip("/") != CANONICAL:
         problems.append(f"/: canonical {head.canonicals or 'ausente'} (esperado {CANONICAL}/)")
     for key in ("og:title", "og:description", "og:image"):
@@ -728,6 +755,7 @@ def check_page(url: str, known: set[str]) -> list[str]:
     head, err = parse(url)
     if head is None:
         return [f"{where}: {err}"]
+    check_last_modified(head, where, problems)
     check_html_lang(head, where, problems)
     check_footer_links(head, where, problems)
     check_img_alt(head, where, problems)
@@ -795,7 +823,7 @@ def main() -> int:
     guides = sum(1 for u in pages if GUIDE.match(u[len(CANONICAL):]))
     print(
         f"[seo] ok: home com canonical, Open Graph, Organization, WebSite, WebPage datado e rodapé de confiança; "
-        f"{len(pages)} páginas com BreadcrumbList, rodapé com © {max(current_years())}, alt em toda <img> "
+        f"{len(pages)} páginas com Last-Modified, BreadcrumbList, rodapé com © {max(current_years())}, alt em toda <img> "
         f"e <html lang> do idioma ({len(_dated_pages - {'/'})} com WebPage datado) "
         f"({len(_generated_pages)} com a imagem gerada e o alt do que ela desenha); "
         f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível "

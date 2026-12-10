@@ -199,6 +199,24 @@ class GeneratedAltTest(unittest.TestCase):
         self.assertIn("não responde 200", found[0])
 
 
+class LastModifiedTest(unittest.TestCase):
+    def problems(self, value: str) -> list[str]:
+        head = seo.Head()
+        head.last_modified = value
+        out: list[str] = []
+        seo.check_last_modified(head, "/docs/api", out)
+        return out
+
+    def test_http_date_passes(self) -> None:
+        self.assertEqual(self.problems("Thu, 10 Dec 2026 16:00:15 GMT"), [])
+
+    def test_missing_header(self) -> None:
+        self.assertIn("sem header Last-Modified", self.problems("")[0])
+
+    def test_invalid_header(self) -> None:
+        self.assertIn("Last-Modified inválido", self.problems("10/12/2026")[0])
+
+
 class CheckPageWiringTest(unittest.TestCase):
     """check_page runs the generated image check on every docs page, guide or not, and only there."""
 
