@@ -27,6 +27,11 @@ dateModified when it falls on a later day in Brasília. A guide that carries
 FAQPage JSON-LD has one such node, and every Question name and acceptedAnswer
 text appears in the visible text of the same page.
 
+Every docs page that is not a guide: one WebPage with url and @id equal to the
+canonical, a name, inLanguage of the page and a dateModified in ISO 8601 with
+an offset (the freshness signal the Agent Readiness audit reads from JSON-LD;
+guides carry theirs on the TechArticle).
+
 Every docs page has an og:image. A page that shares the generated image
 (/og/docs/<slug>/image.png, /en/og/docs/<slug>/image.png: every page without a
 card) shares its own page's image, 1200x630 in og:image:width/height, which
@@ -38,7 +43,11 @@ twitter:image:alt is equal.
 Home and every docs page: the <footer> links to Sobre, Contato and Privacidade
 and has the mailto and the WhatsApp link (two contact signals for the audit),
 and its text shows the Organization telephone as the JSON-LD writes it (the
-Agent Readiness audit counts a schema telephone only when the page shows it).
+Agent Readiness audit counts a schema telephone only when the page shows it)
+and a copyright notice of the current year, "© <year>" (the audit's freshness
+signal from the site footer). Every <img> on the home, every docs page and
+both 404s has a non-empty alt (the audit counts an empty alt as a missing one, even on a
+decorative image hidden from screen readers).
 
 Home, every docs page and both 404s (authorship and agent discovery, the
 E-E-A-T and agent-skill-exposure signals of the Agent Readiness audit): a
@@ -114,6 +123,9 @@ GENERATED_SIZE = ("1200", "630")
 # What the alt calls the generated image, per <html lang> (ALT_PREFIX in lib/og.tsx).
 GENERATED_ALT_LABEL = {"pt-BR": "Card das docs do ValorBrain", "en": "ValorBrain docs card"}
 BRASILIA = timezone(timedelta(hours=-3))  # no DST since 2019
+# "© 2026" as the footer writes it (SiteFooter in components/site-footer.tsx); a range counts by its end
+# year, as the audit reads it.
+COPYRIGHT_YEAR = re.compile(r"©\s*((?:19|20)\d{2})(?!\d)(?:\s*[-–—]\s*((?:19|20)\d{2})(?!\d))?")
 # A path no docs page will ever have, per language, and the <h1> its 404 shows.
 NOT_FOUND = {
     "/docs/check-seo-pagina-inexistente": "Página não encontrada",
@@ -285,8 +297,47 @@ def check_footer_links(head: Head, where: str, problems: list[str]) -> None:
     if normalized_href(CONTACT_WHATSAPP) not in hrefs:
         problems.append(f"{where}: rodapé sem link de WhatsApp ({CONTACT_WHATSAPP})")
     # Spaces collapsed, not removed: the audit compares the telephone with the page text as written.
-    if ORGANIZATION_TELEPHONE not in " ".join("".join(head.footer_text).split()):
+    text = " ".join("".join(head.footer_text).split())
+    if ORGANIZATION_TELEPHONE not in text:
         problems.append(f"{where}: rodapé não mostra o telefone {ORGANIZATION_TELEPHONE!r} da Organization")
+    years = {int(end or start) for start, end in COPYRIGHT_YEAR.findall(text)}
+    if not years & current_years():
+        problems.append(f"{where}: rodapé sem © do ano corrente ({sorted(current_years())}; achado {sorted(years) or 'nenhum'})")
+
+
+def current_years() -> set[int]:
+    """The year now, in UTC (where CI builds) and in Brasília: on New Year's Eve the two differ for three hours."""
+    return {datetime.now(timezone.utc).year, datetime.now(BRASILIA).year}
+
+
+def check_img_alt(head: Head, where: str, problems: list[str]) -> None:
+    """Every <img> names what it shows: the audit counts an empty alt as missing, aria-hidden or not."""
+    blank = sorted({src for src, alt in head.imgs if not alt.strip()})
+    if blank:
+        problems.append(f"{where}: {len(blank)} <img> sem alt ({', '.join(blank)})")
+
+
+def check_web_page(head: Head, found: list[dict], where: str, problems: list[str]) -> None:
+    """A docs page that is not a guide: one dated WebPage of its canonical, in its language."""
+    pages = of_type(found, "WebPage")
+    if len(pages) != 1:
+        problems.append(f"{where}: {len(pages)} WebPage (esperado 1)")
+        return
+    node = pages[0]
+    canonical = head.canonicals[0] if head.canonicals else ""
+    if node.get("url") != canonical or node.get("@id") != canonical:
+        problems.append(f"{where}: WebPage url/@id ({node.get('url')!r}, {node.get('@id')!r}) ≠ canonical {canonical or 'ausente'}")
+    if not isinstance(node.get("name"), str) or not node["name"].strip():
+        problems.append(f"{where}: WebPage sem name")
+    if node.get("inLanguage") != expected_lang(where):
+        problems.append(f"{where}: WebPage inLanguage {node.get('inLanguage')!r} (esperado {expected_lang(where)!r})")
+    if not iso(node.get("dateModified")):
+        problems.append(f"{where}: WebPage sem dateModified ISO 8601 com fuso ({node.get('dateModified')!r})")
+    else:
+        _dated_pages.add(where)
+
+
+_dated_pages: set[str] = set()
 
 
 def nodes(head: Head, where: str, problems: list[str]) -> list[dict]:
@@ -383,6 +434,7 @@ def check_home(problems: list[str]) -> None:
             problems.append(f"/: og:image {image} responde {status} {ctype}")
     check_html_lang(head, "/", problems)
     check_footer_links(head, "/", problems)
+    check_img_alt(head, "/", problems)
     found = nodes(head, "/", problems)
     check_identity(head, found, "/", problems)
     orgs = [n for n in of_type(found, "Organization") if all(n.get(k) for k in ("name", "url", "logo"))]
@@ -419,6 +471,7 @@ def check_one_not_found(
         problems.append(f"{where}: documento de erro do Next (<html id=\"__next_error__\">), fora do layout dos docs")
     check_html_lang(head, where, problems)
     check_footer_links(head, where, problems)
+    check_img_alt(head, where, problems)
     check_identity(head, nodes(head, where, problems), where, problems)
     h1 = [" ".join(t.split()) for t in head.h1]
     if title not in h1:
@@ -662,6 +715,7 @@ def check_page(url: str, known: set[str]) -> list[str]:
         return [f"{where}: {err}"]
     check_html_lang(head, where, problems)
     check_footer_links(head, where, problems)
+    check_img_alt(head, where, problems)
     og_image = head.meta.get("og:image", "")
     if not og_image:
         problems.append(f"{where}: sem og:image")
@@ -672,6 +726,8 @@ def check_page(url: str, known: set[str]) -> list[str]:
     if GUIDE.match(where):
         check_article(head, found, where, problems)
         check_faq(head, found, where, problems)
+    else:
+        check_web_page(head, found, where, problems)
     lists = of_type(found, "BreadcrumbList")
     if not lists:
         return problems + [f"{where}: sem BreadcrumbList"]
@@ -724,7 +780,8 @@ def main() -> int:
     guides = sum(1 for u in pages if GUIDE.match(u[len(CANONICAL):]))
     print(
         f"[seo] ok: home com canonical, Open Graph, Organization, WebSite e rodapé de confiança; "
-        f"{len(pages)} páginas com BreadcrumbList, rodapé e <html lang> do idioma "
+        f"{len(pages)} páginas com BreadcrumbList, rodapé com © {max(current_years())}, alt em toda <img> "
+        f"e <html lang> do idioma ({len(_dated_pages)} com WebPage datado) "
         f"({len(_generated_pages)} com a imagem gerada e o alt do que ela desenha); "
         f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível "
         f"({len(_card_guides)} com o card e o começo do alt dele na prévia; "

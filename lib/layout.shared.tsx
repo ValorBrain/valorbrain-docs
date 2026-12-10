@@ -15,11 +15,14 @@ export function BrandSymbol({
   /** Tamanho quadrado em px; sem ele, controle via classes Tailwind. */
   size?: number;
 }) {
+  // aria-hidden keeps screen readers on the lockup's own label (BrandLockup)
+  // or the text beside it; the alt still names the image for crawlers, whose
+  // audits count an empty alt as a missing one.
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src="/brand/valorbrain-symbol.svg"
-      alt=""
+      alt={appName}
       className={className}
       style={size ? { width: size, height: size } : undefined}
       aria-hidden

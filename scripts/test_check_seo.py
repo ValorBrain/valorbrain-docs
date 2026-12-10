@@ -231,6 +231,29 @@ class CheckPageWiringTest(unittest.TestCase):
         self.html = page("/docs/api/x", image=HOST + "/guides/x-pt.png", alt=None, twitter_alt=None, size=None)
         self.assertEqual(self.alt_problems("/docs/api/x"), [])
 
+    def web_page_problems(self, where: str, graphs: list[dict]) -> list[str]:
+        self.html = jsonld_page(where, graphs)
+        return [p for p in seo.check_page(HOST + where, set()) if "WebPage" in p]
+
+    def test_reference_page_is_held_to_the_web_page_rule(self) -> None:
+        self.assertEqual(self.web_page_problems("/docs/api/authentication", []), ["/docs/api/authentication: 0 WebPage (esperado 1)"])
+        self.assertEqual(self.web_page_problems("/docs/api/authentication", [web_page()]), [])
+        en = "/en/docs/concepts/keyed-facts"
+        self.assertEqual(self.web_page_problems(en, [web_page(en, dateModified=None)]),
+                         [f"{en}: WebPage sem dateModified ISO 8601 com fuso (None)"])
+
+    def test_guide_is_not_held_to_the_web_page_rule(self) -> None:
+        self.assertEqual(self.web_page_problems("/docs/guides/claim", []), [])
+        self.assertEqual(self.web_page_problems("/en/docs/guides/claim", []), [])
+
+    def test_blank_image_alt_on_a_docs_page(self) -> None:
+        self.html = page("/docs/api/x").replace("<body>", '<body><img src="/brand/valorbrain-symbol.svg" alt=""/>')
+        self.assertIn("/docs/api/x: 1 <img> sem alt (/brand/valorbrain-symbol.svg)", seo.check_page(HOST + "/docs/api/x", set()))
+
+    def test_footer_year_on_a_docs_page(self) -> None:
+        self.html = page("/docs/api/x")
+        self.assertTrue(any("rodapé sem © do ano corrente" in p for p in seo.check_page(HOST + "/docs/api/x", set())))
+
 
 def identity_graph(lang: str = "pt-BR") -> dict:
     """The Organization + founder Person the root layout renders (identityJsonLd)."""
@@ -394,13 +417,17 @@ class IdentityTest(unittest.TestCase):
         self.assertFlags(identity_page(), "jobTitle", "/en/docs/api/mcp-tools")
 
 
-def footer_page(phone: str | None = "+55 47 9178-7270", *, outside: str = "") -> str:
-    """A page whose <footer> has the trust links, the mailto and the WhatsApp link (as the docs footer)."""
+YEAR = max(seo.current_years())
+NOTICE = f"© {YEAR} ValorBrain · Documentação do ValorBrain"
+
+
+def footer_page(phone: str | None = "+55 47 9178-7270", *, outside: str = "", notice: str = NOTICE) -> str:
+    """A page whose <footer> has the notice, trust links, the mailto and the WhatsApp link (as the docs footer)."""
     links = "".join(f'<a href="{href}">{label}</a>' for label, href in seo.TRUST_LINKS.items())
     links += f'<a href="{seo.CONTACT_MAILTO}">valorbrain@valor.digital</a>'
     label = "WhatsApp" if phone is None else f"WhatsApp {phone}"
     links += f'<a href="{seo.CONTACT_WHATSAPP}">{label}</a>'
-    return f"<html><body><main>{outside}</main><footer><nav>{links}</nav></footer></body></html>"
+    return f"<html><body><main>{outside}</main><footer><p>{notice}</p><nav>{links}</nav></footer></body></html>"
 
 
 class FooterTest(unittest.TestCase):
@@ -428,6 +455,151 @@ class FooterTest(unittest.TestCase):
         html = footer_page(None).replace("</nav>", "<script>var t='+55 47 9178-7270'</script></nav>")
         found = self.problems(html)
         self.assertTrue(any("rodapé não mostra o telefone" in p for p in found), found)
+
+    def test_copyright_of_the_current_year_passes(self) -> None:
+        self.assertEqual(self.problems(footer_page(notice=f"©{YEAR} ValorBrain")), [])
+        self.assertEqual(self.problems(footer_page(notice=f"© 2019–{YEAR} ValorBrain")), [])
+        self.assertEqual(self.problems(footer_page(notice=f"©\n  {YEAR} ValorBrain")), [])
+
+    def test_footer_without_the_current_year(self) -> None:
+        for notice in ("ValorBrain documentation", f"© {YEAR - 1} ValorBrain", f"Copyright {YEAR} ValorBrain",
+                       f"ValorBrain {YEAR}", f"© {YEAR}0 ValorBrain", f"© {YEAR}–{YEAR - 1} ValorBrain"):
+            with self.subTest(notice=notice):
+                found = self.problems(footer_page(notice=notice))
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("rodapé sem © do ano corrente", found[0])
+
+    def test_copyright_outside_the_footer_does_not_count(self) -> None:
+        found = self.problems(footer_page(notice="", outside=NOTICE))
+        self.assertTrue(any("rodapé sem © do ano corrente" in p for p in found), found)
+
+    def test_copyright_inside_a_script_does_not_count(self) -> None:
+        html = footer_page(notice="<script>var c='%s'</script>" % NOTICE)
+        found = self.problems(html)
+        self.assertTrue(any("rodapé sem © do ano corrente" in p for p in found), found)
+
+    def test_current_years_take_utc_and_brasilia(self) -> None:
+        from datetime import datetime, timezone
+
+        class NewYearsEve(datetime):
+            """22:00 on Dec 31 in Brasília, already Jan 1 in UTC where CI builds."""
+
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2027, 1, 1, 1, 0, tzinfo=timezone.utc).astimezone(tz)
+
+        real, seo.datetime = seo.datetime, NewYearsEve
+        try:
+            self.assertEqual(seo.current_years(), {2026, 2027})
+        finally:
+            seo.datetime = real
+
+
+class ImgAltTest(unittest.TestCase):
+    def problems(self, body: str) -> list[str]:
+        out: list[str] = []
+        seo.check_img_alt(head_of(f"<html><body>{body}</body></html>"), "/docs", out)
+        return out
+
+    def test_every_image_named_passes(self) -> None:
+        body = '<img src="/brand/valorbrain-symbol.svg" alt="ValorBrain" aria-hidden="true"/><img src="/a.png" alt="A"/>'
+        self.assertEqual(self.problems(body), [])
+        self.assertEqual(self.problems("<p>no images</p>"), [])
+
+    def test_empty_blank_or_missing_alt(self) -> None:
+        for img in ('<img src="/brand/valorbrain-symbol.svg" alt="" aria-hidden="true"/>',
+                    '<img src="/a.png" alt="  "/>', '<img src="/a.png"/>'):
+            with self.subTest(img=img):
+                found = self.problems(img)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("<img> sem alt", found[0])
+
+    def test_one_line_per_page_listing_each_image_once(self) -> None:
+        body = '<img src="/b.svg" alt=""/><img src="/a.png" alt=""/><img src="/b.svg" alt=""/><img src="/c.png" alt="C"/>'
+        found = self.problems(body)
+        self.assertEqual(found, ["/docs: 2 <img> sem alt (/a.png, /b.svg)"])
+
+
+def web_page(where: str = "/docs/api/authentication", **override) -> dict:
+    """The WebPage webPageJsonLd renders for a docs page that is not a guide."""
+    url = HOST + where
+    node = {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "@id": url,
+        "url": url,
+        "name": "Autenticação",
+        "inLanguage": seo.expected_lang(where),
+        "dateModified": "2026-12-08T17:13:02-03:00",
+        "isPartOf": {"@id": HOST + "/#website"},
+    }
+    for key, value in override.items():
+        if value is None:
+            node.pop(key, None)
+        else:
+            node[key] = value
+    return node
+
+
+def jsonld_page(where: str, graphs: list[dict], *, canonical: bool = True) -> str:
+    import json
+
+    head = f'<link rel="canonical" href="{HOST + where}"/>' if canonical else ""
+    body = "".join(f'<script type="application/ld+json">{json.dumps(g)}</script>' for g in graphs)
+    return f"<html><head>{head}</head><body>{body}<h1>x</h1></body></html>"
+
+
+class WebPageTest(unittest.TestCase):
+    def problems(self, graphs: list[dict], where: str = "/docs/api/authentication", canonical: bool = True) -> list[str]:
+        out: list[str] = []
+        head = head_of(jsonld_page(where, graphs, canonical=canonical))
+        seo.check_web_page(head, seo.nodes(head, where, out), where, out)
+        return out
+
+    def assertFlags(self, graphs: list[dict], needle: str, where: str = "/docs/api/authentication") -> None:
+        found = self.problems(graphs, where)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn(needle, found[0])
+
+    def test_good_page_passes_in_both_languages(self) -> None:
+        self.assertEqual(self.problems([web_page()]), [])
+        self.assertEqual(self.problems([web_page("/en/docs/api/authentication")], "/en/docs/api/authentication"), [])
+        self.assertEqual(self.problems([web_page(dateModified="2026-12-08T20:13:02Z")]), [])
+
+    def test_inside_a_graph_counts(self) -> None:
+        node = web_page()
+        del node["@context"]
+        self.assertEqual(self.problems([{"@context": "https://schema.org", "@graph": [node]}]), [])
+
+    def test_missing_or_twice(self) -> None:
+        self.assertFlags([], "0 WebPage")
+        self.assertFlags([web_page(), web_page()], "2 WebPage")
+
+    def test_nested_web_page_of_an_article_is_not_one(self) -> None:
+        article = {"@context": "https://schema.org", "@type": "TechArticle",
+                   "mainEntityOfPage": {"@type": "WebPage", "@id": HOST + "/docs/api/authentication"}}
+        self.assertFlags([article], "0 WebPage")
+
+    def test_url_or_id_of_another_page(self) -> None:
+        other = HOST + "/docs/api/x"
+        self.assertFlags([web_page(url=other)], "url/@id")
+        self.assertFlags([web_page(**{"@id": other + "#webpage"})], "url/@id")
+        found = self.problems([web_page()], canonical=False)
+        self.assertTrue(any("canonical ausente" in p for p in found), found)
+
+    def test_without_name(self) -> None:
+        self.assertFlags([web_page(name=None)], "WebPage sem name")
+        self.assertFlags([web_page(name="  ")], "WebPage sem name")
+
+    def test_language_of_the_other_page(self) -> None:
+        self.assertFlags([web_page(inLanguage="en")], "inLanguage")
+        self.assertFlags([web_page("/en/docs/api/authentication", inLanguage="pt-BR")], "inLanguage",
+                         "/en/docs/api/authentication")
+
+    def test_date_modified_missing_without_offset_or_not_a_date(self) -> None:
+        for value in (None, "2026-12-08", "2026-12-08T17:13:02", "ontem", 20261208):
+            with self.subTest(dateModified=value):
+                self.assertFlags([web_page(dateModified=value)], "WebPage sem dateModified")
 
 
 class DiscoveryTargetsTest(unittest.TestCase):

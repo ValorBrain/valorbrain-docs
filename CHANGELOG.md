@@ -9,6 +9,14 @@ and the project adheres to
 
 ### Added
 
+- Freshness and image signals on every docs page: a page that is not a guide
+  carries a `WebPage` JSON-LD with `dateModified` (the last commit of its
+  source, the same date as its sitemap `<lastmod>`); the footer opens with
+  `© <year> ValorBrain`; the ValorBrain symbol in the header, the home and the
+  guide call-to-action has `alt="ValorBrain"` (still `aria-hidden`).
+  `check-seo.py` fails when a docs page has no JSON-LD `dateModified` with an
+  offset, when an `<img>` has an empty alt, or when the footer lacks the
+  current year after `©`.
 - English llms files: `/en/llms.txt` lists the English pages and
   `/en/llms-full.txt` dumps them, both `text/plain; charset=utf-8`. `/llms.txt`
   keeps the Portuguese list under `## Pages` and adds the English one under

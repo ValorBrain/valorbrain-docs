@@ -26,10 +26,13 @@ const WHATSAPP_DISPLAY = '+55 47 9178-7270';
 
 export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const copy = footerCopy[locale === 'en' ? 'en' : 'pt'];
+  // Year of the build, as valorbrain.com.br writes its own ("© 2026 ValorBrain · ...").
+  // The Agent Readiness audit reads the copyright year of the site footer as a freshness signal.
+  const year = new Date().getFullYear();
   return (
     <footer className="border-t border-fd-border bg-fd-background">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-fd-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>{copy.note}</p>
+        <p>{`© ${year} ValorBrain · ${copy.note}`}</p>
         <nav aria-label={copy.navLabel} className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <a className="hover:text-fd-primary" href="https://valorbrain.com.br/about/">
             {copy.about}
