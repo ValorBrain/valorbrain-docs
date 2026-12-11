@@ -58,6 +58,12 @@ done
 en_guides="$(curl -s "${md_args[@]}" "$BASE/llms.txt" | grep -c '](/en/docs/guides/' || true)"
 [[ "$en_guides" -gt 0 ]] || bad "/llms.txt lists no /en/docs/guides/ page"
 echo "/llms.txt: $en_guides English guide links"
+# link URLs copy clean out of the Markdown: no `\&` left by remark-stringify
+for p in llms-full.txt en/llms-full.txt; do
+  esc="$(curl -s "${md_args[@]}" "$BASE/$p" | grep -cE '\]\(<?[^ )]*\\&' || true)"
+  [[ "$esc" == 0 ]] || bad "/$p: $esc lines with a link URL holding an escaped \\&"
+  echo "/$p: $esc link URLs with an escaped &"
+done
 
 # 6. guide scripts open as text: octet-stream + nosniff would download them
 for p in guides/agent-secret-sweep.py guides/mcp-tool-drift.py; do
