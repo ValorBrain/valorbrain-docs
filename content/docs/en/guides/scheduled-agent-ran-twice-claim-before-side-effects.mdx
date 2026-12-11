@@ -41,7 +41,7 @@ The sixth step is the one people skip. A claim that is retaken after a timeout t
 
 ## The hook
 
-[`side-effect-guard.py`](/guides/side-effect-guard.py) is one file for three events, Python 3.8 or later, standard library only.
+[`side-effect-guard.py`](/guides/side-effect-guard.py) is one file for three events, Python 3.8 or later, standard library only. The same file, with an example `settings.json` and its tests, is in [ValorBrain/side-effect-guard](https://github.com/ValorBrain/side-effect-guard) (MIT); report a pattern it misses there.
 
 - `PreToolUse` checks whether the call is a side effect (the patterns below) and, if so, creates a claim file with `O_CREAT|O_EXCL`. If the file exists it denies with a reason the model reads as the tool result: the call already ran, is still running in another session, or never reported back. When a done claim is older than the window, the sessions that see it race for a takeover marker, also created with `O_EXCL`, and only the winner replaces the claim.
 - `PostToolUse` marks the claim done, only if this session owns it.

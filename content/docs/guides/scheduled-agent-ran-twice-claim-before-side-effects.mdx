@@ -41,7 +41,7 @@ O sexto passo é o que costuma ficar de fora. Uma reserva retomada depois de um 
 
 ## O hook
 
-[`side-effect-guard.py`](/guides/side-effect-guard.py) é um arquivo só para três eventos, Python 3.8 ou mais novo, só biblioteca padrão.
+[`side-effect-guard.py`](/guides/side-effect-guard.py) é um arquivo só para três eventos, Python 3.8 ou mais novo, só biblioteca padrão. O mesmo arquivo, com um `settings.json` de exemplo e os testes, está em [ValorBrain/side-effect-guard](https://github.com/ValorBrain/side-effect-guard) (MIT); um padrão que ele deixa passar vira issue lá.
 
 - `PreToolUse` confere se a chamada é um efeito colateral (os padrões abaixo) e, se for, cria um arquivo de reserva com `O_CREAT|O_EXCL`. Se o arquivo já existe, nega com um motivo que o modelo lê como resultado da ferramenta: a chamada já rodou, ainda está rodando em outra sessão ou nunca deu notícia. Quando uma reserva feita fica mais velha que a janela, as sessões que a veem disputam um arquivo de troca, também criado com `O_EXCL`, e só a vencedora substitui a reserva.
 - `PostToolUse` marca a reserva como feita, só se a sessão for a dona dela.
