@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { loader } from 'fumadocs-core/source';
 import { lucideIconsPlugin } from 'fumadocs-core/source/lucide-icons';
 import { docsContentRoute, docsImageRoute, docsRoute } from './shared';
+import { unescapeLinkDestinations } from './md-links';
 import { defineDocs } from 'fumadocs-mdx/macro';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
 import { z } from 'zod';
@@ -123,7 +124,7 @@ export function getPageAlternates(page: (typeof source)['$inferPage']): Record<s
 }
 
 export async function getLLMText(page: (typeof source)['$inferPage']) {
-  const processed = await page.data.getText('processed');
+  const processed = unescapeLinkDestinations(await page.data.getText('processed'));
 
   return `# ${page.data.title} (${page.url})
 
