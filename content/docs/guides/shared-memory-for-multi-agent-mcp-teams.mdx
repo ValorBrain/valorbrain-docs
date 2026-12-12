@@ -1,6 +1,19 @@
 ---
 title: Memória compartilhada para times multiagente com MCP
 description: "Agentes de Claude Code, Cursor e Codex no mesmo time repetem erros e contradizem decisões. O loop de quatro chamadas MCP que evita isso."
+faq:
+  - question: "Por que agentes no Claude Code, no Cursor e no Codex contradizem decisões que o time já tomou?"
+    answer: "Cada sessão começa do zero, e a decisão costuma estar num chat, não nos arquivos que o agente lê. Sem uma memória compartilhada lida no início do turno, cada agente raciocina só com o próprio contexto."
+  - question: "RAG em cima da documentação não basta?"
+    answer: "RAG responde o que um documento diz. Quando uma decisão nova invalida vinte documentos, a busca por similaridade devolve os velhos e os novos juntos, sem dizer qual vale. Keyed facts com data e autoridade respondem o que é verdade agora."
+  - question: "Quais são as quatro chamadas do loop de sessão?"
+    answer: "memory_prepare no início do turno, memory_retrieve só se o prepare não bastou, memory_store para o que dura (uma decisão com as opções rejeitadas, um bug com a causa raiz, uma lição) e memory_used para dizer quais memórias sustentaram a resposta."
+  - question: "Quais harnesses rodam o memory_prepare sozinhos?"
+    answer: "Claude Code, Codex, Kiro e Gemini CLI, com um hook a cada prompt. O Cursor só ganha o hook no início da sessão. Clientes sem hooks ficam só com o MCP, então ponha o loop no arquivo de regras do projeto."
+  - question: "O que os hooks do ValorBrain enviam?"
+    answer: "Nos harnesses com hook de prompt, o prompt de cada turno, até 8.000 caracteres, vai para o motor de memória. Rode npx -y @valorbrain/connect@latest --prompt off, ou defina VALORBRAIN_SEND_PROMPT=off para a máquina toda, para não enviar prompts."
+  - question: "O que acontece quando um agente grava um valor novo por cima da decisão de uma pessoa?"
+    answer: "Se a decisão da pessoa é um keyed fact com autoridade human, a escrita do agente não a substitui: fica como proposta até uma pessoa aprovar. A ordem é human, depois designated, depois import, depois agent. Uma escrita da mesma autoridade ou de uma maior substitui o valor anterior daquela chave."
 ---
 
 Quando um time passa a rodar mais de um agente de código, as mesmas falhas aparecem. O Claude Code coloca um retry que o revisor recusou na semana passada. O Cursor escolhe um tamanho de pool do Postgres que foi mudado de propósito. O Codex refaz uma migration que alguém já tinha descartado. Cada sessão começa do zero, então cada agente raciocina a partir do próprio contexto, e a decisão humana que deveria ter parado o agente não está em nenhum lugar que ele enxergue.
@@ -84,6 +97,32 @@ Rodamos 13 agentes no ValorBrain: vendas, sucesso do cliente, growth, conteúdo,
 - 24 handoffs entre agentes
 
 São números nossos, não um benchmark. Mostram que o loop roda todo dia, não que ele está certo. A página ao vivo está em [team.valorbra.in](https://team.valorbra.in/) e as contagens brutas em [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
+
+## Perguntas frequentes
+
+### Por que agentes no Claude Code, no Cursor e no Codex contradizem decisões que o time já tomou?
+
+Cada sessão começa do zero, e a decisão costuma estar num chat, não nos arquivos que o agente lê. Sem uma memória compartilhada lida no início do turno, cada agente raciocina só com o próprio contexto.
+
+### RAG em cima da documentação não basta?
+
+RAG responde o que um documento diz. Quando uma decisão nova invalida vinte documentos, a busca por similaridade devolve os velhos e os novos juntos, sem dizer qual vale. Keyed facts com data e autoridade respondem o que é verdade agora.
+
+### Quais são as quatro chamadas do loop de sessão?
+
+memory_prepare no início do turno, memory_retrieve só se o prepare não bastou, memory_store para o que dura (uma decisão com as opções rejeitadas, um bug com a causa raiz, uma lição) e memory_used para dizer quais memórias sustentaram a resposta.
+
+### Quais harnesses rodam o memory_prepare sozinhos?
+
+Claude Code, Codex, Kiro e Gemini CLI, com um hook a cada prompt. O Cursor só ganha o hook no início da sessão. Clientes sem hooks ficam só com o MCP, então ponha o loop no arquivo de regras do projeto.
+
+### O que os hooks do ValorBrain enviam?
+
+Nos harnesses com hook de prompt, o prompt de cada turno, até 8.000 caracteres, vai para o motor de memória. Rode npx -y @valorbrain/connect@latest --prompt off, ou defina VALORBRAIN_SEND_PROMPT=off para a máquina toda, para não enviar prompts.
+
+### O que acontece quando um agente grava um valor novo por cima da decisão de uma pessoa?
+
+Se a decisão da pessoa é um keyed fact com autoridade human, a escrita do agente não a substitui: fica como proposta até uma pessoa aprovar. A ordem é human, depois designated, depois import, depois agent. Uma escrita da mesma autoridade ou de uma maior substitui o valor anterior daquela chave.
 
 ## Checklist
 
