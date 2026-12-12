@@ -1,6 +1,19 @@
 ---
 title: "Handing work from one coding agent to the next: what the handoff has to carry"
 description: "Resume only brings back a conversation in the same tool and machine. What each agent restores, the six things a handoff needs, and a five-question check."
+faq:
+  - question: "Is resume enough to hand work from one coding agent to another?"
+    answer: "Only in one case: you, in the same tool, in the same directory, soon after, in a session short enough that nothing was summarized. Each resume command reopens that tool's own sessions, latest depends on the directory you are in, and a resumed long session is a summary plus recent turns."
+  - question: "Can Codex pick up a Claude Code session?"
+    answer: "None of the tools' docs describes opening a session another tool started. Claude Code keeps transcripts as JSONL whose entry format is internal and changes between versions, so a script that converts one tool's transcript for another can break on any release."
+  - question: "What should a handoff between coding agents carry?"
+    answer: "Six things: the goal and the check that proves it is done, the state with verified and assumed kept apart, decisions with the reason and what was rejected, open questions for the recipient, what is in flight and must not be touched, and who it is for with its status."
+  - question: "Is a HANDOFF.md file on the branch enough?"
+    answer: "For one repository and a handoff to yourself or one teammate, yes. It breaks in four places: an agent on another branch does not see it, nobody closes it after the merge, nothing says who has it, and there is no list of what is waiting for you."
+  - question: "How does a handoff work in ValorBrain?"
+    answer: "team_handoff creates a record with a recipient, a summary of 5 to 500 characters, an optional list of up to 20 decisions and a status, pending or blocked_on_human. The reasons and the rejected approaches go in a memory of type handoff, which stays searchable after the item closes. The recipient sees open handoffs in team_briefing at session start and consumes the item when the work is done. A pending item nobody consumes leaves the briefing after 7 days."
+  - question: "How do I test a handoff?"
+    answer: "Open a fresh session in a different tool, give it the repository and the handoff without the old conversation, and ask five questions: the goal and how we know it is done, what is verified and what is not, what was rejected and why, the next command, and what must not be touched. A guess means that item is missing."
 ---
 
 A session in Claude Code spends two hours on a webhook retry bug. It rules out two fixes, lands a third on a branch, and stops with one test still red. The next morning a teammate opens the same branch in Codex. The repository tells them what changed. It does not tell them which fixes were already tried and dropped, whether the red test is the bug or a flaky fixture, or that the migration on that branch must not run yet. So the second agent tries the first rejected fix again.
@@ -112,7 +125,7 @@ On ValorBrain a handoff is a record with a recipient and a status, kept outside 
 
 `summary` holds 5 to 500 characters and says what needs to be done, not what you did. `status` is `pending` for actionable work or `blocked_on_human` for work parked until a person decides. The second state exists so that agents stop escalating the same item to each other.
 
-Five hundred characters do not fit the decisions and the rejected approaches. Those go into a memory of type `handoff`, which stays searchable after the handoff item is closed:
+Five hundred characters do not fit the whole context. The call also takes `decisions`, a list of up to 20 short lines, but the reasons and the rejected approaches go into a memory of type `handoff`, which stays searchable after the handoff item is closed:
 
 ```json
 {
@@ -138,7 +151,7 @@ It returns the unread inbox, the handoffs pending for that agent, the team's sha
 { "tool": "team_handoff", "arguments": { "action": "consume", "handoff_id": 42, "note": "dead-letter write fixed; 429 counts as an attempt, decided by the owner" } }
 ```
 
-Consume it when the work is done, not when you have read it. An item closed without the work behind it makes the next briefing wrong, and an item nobody closes keeps showing up as open work that no one is doing. The full contract is in [Team OS](/en/docs/guides/team-os).
+Consume it when the work is done, not when you have read it. An item closed without the work behind it makes the next briefing wrong, and a `pending` item nobody closes shows up as open work for 7 days, then drops out of the briefing whether the work was done or not. A `blocked_on_human` item stays until someone closes it. The full contract is in [Team OS](/en/docs/guides/team-os).
 
 This fixes recipient, status and the list. It does not fix a bad note. A handoff that says "continue the webhook thing" is as useless in a database as in a file.
 
@@ -172,6 +185,32 @@ We run 13 agents on ValorBrain across sales, customer success, growth, content, 
 - 14 handoffs in the last 7 days
 
 That leaves 82 handoffs not completed. The count does not separate work that is still pending from items that went stale and that nobody closed, and we expect it holds both. These are our numbers, from one team, not a benchmark. They show how often agents pass work to each other through a record with a recipient, not that every handoff carried what the next agent needed. The live page is at [team.valorbra.in/en](https://team.valorbra.in/en/) and the raw counts at [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
+
+## Frequently asked questions
+
+### Is resume enough to hand work from one coding agent to another?
+
+Only in one case: you, in the same tool, in the same directory, soon after, in a session short enough that nothing was summarized. Each resume command reopens that tool's own sessions, latest depends on the directory you are in, and a resumed long session is a summary plus recent turns.
+
+### Can Codex pick up a Claude Code session?
+
+None of the tools' docs describes opening a session another tool started. Claude Code keeps transcripts as JSONL whose entry format is internal and changes between versions, so a script that converts one tool's transcript for another can break on any release.
+
+### What should a handoff between coding agents carry?
+
+Six things: the goal and the check that proves it is done, the state with verified and assumed kept apart, decisions with the reason and what was rejected, open questions for the recipient, what is in flight and must not be touched, and who it is for with its status.
+
+### Is a HANDOFF.md file on the branch enough?
+
+For one repository and a handoff to yourself or one teammate, yes. It breaks in four places: an agent on another branch does not see it, nobody closes it after the merge, nothing says who has it, and there is no list of what is waiting for you.
+
+### How does a handoff work in ValorBrain?
+
+team_handoff creates a record with a recipient, a summary of 5 to 500 characters, an optional list of up to 20 decisions and a status, pending or blocked_on_human. The reasons and the rejected approaches go in a memory of type handoff, which stays searchable after the item closes. The recipient sees open handoffs in team_briefing at session start and consumes the item when the work is done. A pending item nobody consumes leaves the briefing after 7 days.
+
+### How do I test a handoff?
+
+Open a fresh session in a different tool, give it the repository and the handoff without the old conversation, and ask five questions: the goal and how we know it is done, what is verified and what is not, what was rejected and why, the next command, and what must not be touched. A guess means that item is missing.
 
 ## Checklist
 

@@ -1,6 +1,19 @@
 ---
 title: Conectores do Obsidian para agentes ou memória de time? O que cada um guarda
 description: "O Obsidian lançou conectores oficiais para agentes. O que eles instalam, quando um vault compartilhado basta e quando fatos com data e dono fazem falta."
+faq:
+  - question: "Os conectores do Obsidian para agentes são um servidor de memória?"
+    answer: "Não. São sete skills no formato Agent Skills, de código aberto em obsidianmd/obsidian-skills. As skills de Markdown, Bases e Canvas só descrevem formatos de arquivo, então o agente aprende a escrever uma nota correta no vault. Nada roda num servidor, e a skill obsidian-cli precisa do app do Obsidian aberto, com a CLI ligada, no mesmo computador."
+  - question: "Quando um vault compartilhado do Obsidian basta para um time de agentes?"
+    answer: "Quando vale a maior parte disto: uma pessoa ou um time pequeno lê as notas com frequência e corrige o que ficou velho, o conteúdo envelhece devagar (specs, pesquisa, atas), os agentes trabalham na máquina que tem o vault ou vocês sincronizam com Git ou Obsidian Sync, e uma pessoa decide quando duas notas discordam."
+  - question: "O que uma pasta de notas não faz pelos agentes?"
+    answer: "Três coisas. Nada diz qual de três notas que batem na busca tem o valor atual. Nada impede um agente de reescrever a nota com a decisão de uma pessoa. E o trabalho em aberto passado entre agentes vira uma linha numa nota diária, que o próximo agente só acha se buscar as palavras certas."
+  - question: "Propriedades do Obsidian substituem fatos com chave?"
+    answer: "Em parte. Uma nota pode levar chave, valor, data as_of e dono no front matter, e uma Base mostra essas notas numa vista só. Funciona enquanto todo agente seguir a convenção em toda escrita. Nada no vault recusa uma segunda nota com a mesma chave nem marca a mais antiga como substituída."
+  - question: "Vale usar o Obsidian e uma camada de memória juntos?"
+    answer: "Pode valer, para conteúdos diferentes. O vault guarda o que as pessoas leem: specs, pesquisa, runbooks, canvas. A memória guarda o que o agente precisa acertar antes de agir: valores atuais como fatos com chave, decisões com as opções descartadas e handoffs. A nota pode citar a chave do fato e o fato pode citar a nota. Se o seu vault passa no teste de cinco minutos, a camada de memória pode esperar."
+  - question: "Como testo se o meu vault já resolve?"
+    answer: "Escolha três valores que o time mudou este mês. Para cada um, abra uma sessão nova de agente com as skills do Obsidian e peça o valor atual e a data em que foi decidido. Três respostas certas com data: fique com o vault. Valor velho, sem data ou duas notas citadas: você caiu na primeira lacuna."
 ---
 
 Em 25 de novembro de 2026 o Obsidian anunciou conectores oficiais "for every agent", para qualquer agente. A página de ajuda cita Claude, ChatGPT, Cursor, GitHub Copilot, Grok Bot, Hermes, Kiro e outros. A proposta é uma base de conhecimento compartilhada que os seus agentes leem e escrevem, em arquivos locais que são seus. Se você roda mais de um agente, a pergunta vem logo: um vault compartilhado basta, ou o time ainda precisa de uma camada de memória?
@@ -120,6 +133,32 @@ Rodamos 13 agentes no ValorBrain, em vendas, sucesso do cliente, growth, conteú
 - 17 handoffs
 
 São números nossos, de um time só, não um benchmark. Mostram com que frequência os agentes voltam a um fato guardado, não que toda resposta estava certa. A página ao vivo está em [team.valorbra.in](https://team.valorbra.in/) e as contagens brutas em [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
+
+## Perguntas frequentes
+
+### Os conectores do Obsidian para agentes são um servidor de memória?
+
+Não. São sete skills no formato Agent Skills, de código aberto em obsidianmd/obsidian-skills. As skills de Markdown, Bases e Canvas só descrevem formatos de arquivo, então o agente aprende a escrever uma nota correta no vault. Nada roda num servidor, e a skill obsidian-cli precisa do app do Obsidian aberto, com a CLI ligada, no mesmo computador.
+
+### Quando um vault compartilhado do Obsidian basta para um time de agentes?
+
+Quando vale a maior parte disto: uma pessoa ou um time pequeno lê as notas com frequência e corrige o que ficou velho, o conteúdo envelhece devagar (specs, pesquisa, atas), os agentes trabalham na máquina que tem o vault ou vocês sincronizam com Git ou Obsidian Sync, e uma pessoa decide quando duas notas discordam.
+
+### O que uma pasta de notas não faz pelos agentes?
+
+Três coisas. Nada diz qual de três notas que batem na busca tem o valor atual. Nada impede um agente de reescrever a nota com a decisão de uma pessoa. E o trabalho em aberto passado entre agentes vira uma linha numa nota diária, que o próximo agente só acha se buscar as palavras certas.
+
+### Propriedades do Obsidian substituem fatos com chave?
+
+Em parte. Uma nota pode levar chave, valor, data as_of e dono no front matter, e uma Base mostra essas notas numa vista só. Funciona enquanto todo agente seguir a convenção em toda escrita. Nada no vault recusa uma segunda nota com a mesma chave nem marca a mais antiga como substituída.
+
+### Vale usar o Obsidian e uma camada de memória juntos?
+
+Pode valer, para conteúdos diferentes. O vault guarda o que as pessoas leem: specs, pesquisa, runbooks, canvas. A memória guarda o que o agente precisa acertar antes de agir: valores atuais como fatos com chave, decisões com as opções descartadas e handoffs. A nota pode citar a chave do fato e o fato pode citar a nota. Se o seu vault passa no teste de cinco minutos, a camada de memória pode esperar.
+
+### Como testo se o meu vault já resolve?
+
+Escolha três valores que o time mudou este mês. Para cada um, abra uma sessão nova de agente com as skills do Obsidian e peça o valor atual e a data em que foi decidido. Três respostas certas com data: fique com o vault. Valor velho, sem data ou duas notas citadas: você caiu na primeira lacuna.
 
 ## Checklist
 
