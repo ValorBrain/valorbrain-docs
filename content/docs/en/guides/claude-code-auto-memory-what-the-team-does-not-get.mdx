@@ -1,6 +1,19 @@
 ---
 title: "Claude Code auto memory: what your team doesn't get"
 description: "Auto memory stays on the machine that learned it, so the teammate and the CI job hit the same wall. Where it loads, where it's cut, where a team keeps it."
+faq:
+  - question: "Is Claude Code auto memory shared with my team?"
+    answer: "No. Claude Code's docs say auto memory is machine-local and files are not shared across machines or cloud environments. In our lab with Claude Code 2.1.329, a subdirectory and a git worktree loaded the index; another config directory, standing in for another laptop or a CI runner, and a second clone on the same machine loaded nothing."
+  - question: "How much of MEMORY.md does Claude Code load at session start?"
+    answer: "The first 200 lines or 25,000 characters, whichever comes first. The docs say 25KB, but our probes showed the implementation counts characters, newlines included, not bytes. Topic files the index links to are never loaded at start: Claude reads them only when it decides it needs them."
+  - question: "Does Claude Code warn when MEMORY.md is cut?"
+    answer: "It adds a warning, but the warning goes to the model, not to the terminal. In claude -p nothing was printed. The lines at the end of the index are the ones that fall off, so nobody watching a scheduled job sees it."
+  - question: "Can autoMemoryDirectory share one memory across the team?"
+    answer: "It can move the memory, not share it. Any absolute path worked. A relative path in the committed settings was dropped without a warning and the default folder was used, and with blockReadsOutsideWorkingDirectories on, a folder chosen by the repository's settings was not loaded at all."
+  - question: "Should CI jobs run with auto memory off?"
+    answer: "Yes. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare and autoMemoryEnabled set to false in the committed settings all kept the index out. On a self-hosted runner that keeps its home directory and checks out to the same path, what an earlier job left would load in the next one by the same rule."
+  - question: "Where should a finding that teammates also need go?"
+    answer: "Build and test instructions go in CLAUDE.md or AGENTS.md, reviewed in a pull request. A state or decision with a date, like a sandbox that is read-only until a given day, goes to a memory every repository, tool and machine reads. Auto memory keeps personal preferences and local setup."
 ---
 
 On Tuesday afternoon Marta's Claude Code session gets a 403 from the payments sandbox in staging. Twenty minutes later the cause is clear: the provider is migrating, the sandbox is read-only until December 5, and integration tests that create charges have to use the local mock until then. Claude says "Saved 1 memory". Marta moves on.
@@ -158,6 +171,31 @@ Sixteen Claude Code cases, one run each, on one Linux machine, with throwaway re
 
 The lab is one bash script and the stand-in server. Both build everything under `/tmp` and delete it after.
 
+## Frequently asked questions
+
+### Is Claude Code auto memory shared with my team?
+
+No. Claude Code's docs say auto memory is machine-local and files are not shared across machines or cloud environments. In our lab with Claude Code 2.1.329, a subdirectory and a git worktree loaded the index; another config directory, standing in for another laptop or a CI runner, and a second clone on the same machine loaded nothing.
+
+### How much of MEMORY.md does Claude Code load at session start?
+
+The first 200 lines or 25,000 characters, whichever comes first. The docs say 25KB, but our probes showed the implementation counts characters, newlines included, not bytes. Topic files the index links to are never loaded at start: Claude reads them only when it decides it needs them.
+
+### Does Claude Code warn when MEMORY.md is cut?
+
+It adds a warning, but the warning goes to the model, not to the terminal. In claude -p nothing was printed. The lines at the end of the index are the ones that fall off, so nobody watching a scheduled job sees it.
+
+### Can autoMemoryDirectory share one memory across the team?
+
+It can move the memory, not share it. Any absolute path worked. A relative path in the committed settings was dropped without a warning and the default folder was used, and with blockReadsOutsideWorkingDirectories on, a folder chosen by the repository's settings was not loaded at all.
+
+### Should CI jobs run with auto memory off?
+
+Yes. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare and autoMemoryEnabled set to false in the committed settings all kept the index out. On a self-hosted runner that keeps its home directory and checks out to the same path, what an earlier job left would load in the next one by the same rule.
+
+### Where should a finding that teammates also need go?
+
+Build and test instructions go in CLAUDE.md or AGENTS.md, reviewed in a pull request. A state or decision with a date, like a sandbox that is read-only until a given day, goes to a memory every repository, tool and machine reads. Auto memory keeps personal preferences and local setup.
 ## Checklist
 
 - You know where each of your agents keeps its own memory, and that a teammate's machine and CI do not have it.

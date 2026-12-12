@@ -1,6 +1,19 @@
 ---
 title: "Auto memory do Claude Code: o que o time não recebe"
 description: "A auto memory fica na máquina de quem aprendeu, e o colega e o CI batem na mesma parede. Onde ela carrega, onde é cortada e onde o time deve guardar."
+faq:
+  - question: "A auto memory do Claude Code é compartilhada com o time?"
+    answer: "Não. A documentação do Claude Code diz que a auto memory é local da máquina e que os arquivos não vão para outras máquinas nem ambientes de nuvem. No nosso laboratório com o Claude Code 2.1.329, uma subpasta e um git worktree carregaram o índice; outra pasta de configuração, no lugar de outro notebook ou do CI, e um segundo clone na mesma máquina não carregaram nada."
+  - question: "Quanto do MEMORY.md o Claude Code carrega no começo da sessão?"
+    answer: "As primeiras 200 linhas ou 25.000 caracteres, o que vier antes. A documentação diz 25KB, mas as sondas mostraram que a implementação conta caracteres, com as quebras de linha, e não bytes. Os arquivos de tópico que o índice cita nunca entram na partida: o Claude só os lê quando decide que precisa."
+  - question: "O Claude Code avisa quando o MEMORY.md é cortado?"
+    answer: "Ele acrescenta um aviso, mas o aviso vai para o modelo, não para o terminal. No claude -p nada foi impresso. As linhas do fim do índice são as que caem, e ninguém que acompanha um job agendado vê isso."
+  - question: "O autoMemoryDirectory faz o time compartilhar uma memória só?"
+    answer: "Ele muda a memória de lugar, não compartilha. Qualquer caminho absoluto funcionou. Um caminho relativo nas configurações versionadas foi ignorado sem aviso e a pasta padrão foi usada, e com blockReadsOutsideWorkingDirectories ligado, uma pasta escolhida pelas configurações do repositório não foi carregada."
+  - question: "Job de CI deve rodar com a auto memory desligada?"
+    answer: "Deve. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare e autoMemoryEnabled em false nas configurações versionadas deixaram o índice de fora. Num runner próprio que mantém a pasta home e faz checkout no mesmo caminho, o que um job anterior deixou carregaria no seguinte, pela mesma regra."
+  - question: "Onde deve ficar o que os colegas também precisam saber?"
+    answer: "Instrução de build e teste vai no CLAUDE.md ou no AGENTS.md, revisada em pull request. Um estado ou uma decisão com data, como um sandbox que fica só leitura até certo dia, vai para uma memória que todo repositório, ferramenta e máquina lê. A auto memory fica com preferências pessoais e o setup local."
 ---
 
 Terça à tarde, a sessão do Claude Code da Marta recebe um 403 do sandbox de pagamentos no staging. Vinte minutos depois a causa está clara: o provedor está migrando, o sandbox fica só leitura até 5 de dezembro, e os testes de integração que criam cobranças precisam usar o mock local até lá. O Claude diz "Saved 1 memory". A Marta segue em frente.
@@ -158,6 +171,31 @@ Dezesseis casos no Claude Code, um run cada, numa máquina Linux, com repositór
 
 O laboratório é um script bash e o servidor substituto. Os dois criam tudo em `/tmp` e apagam no fim.
 
+## Perguntas frequentes
+
+### A auto memory do Claude Code é compartilhada com o time?
+
+Não. A documentação do Claude Code diz que a auto memory é local da máquina e que os arquivos não vão para outras máquinas nem ambientes de nuvem. No nosso laboratório com o Claude Code 2.1.329, uma subpasta e um git worktree carregaram o índice; outra pasta de configuração, no lugar de outro notebook ou do CI, e um segundo clone na mesma máquina não carregaram nada.
+
+### Quanto do MEMORY.md o Claude Code carrega no começo da sessão?
+
+As primeiras 200 linhas ou 25.000 caracteres, o que vier antes. A documentação diz 25KB, mas as sondas mostraram que a implementação conta caracteres, com as quebras de linha, e não bytes. Os arquivos de tópico que o índice cita nunca entram na partida: o Claude só os lê quando decide que precisa.
+
+### O Claude Code avisa quando o MEMORY.md é cortado?
+
+Ele acrescenta um aviso, mas o aviso vai para o modelo, não para o terminal. No claude -p nada foi impresso. As linhas do fim do índice são as que caem, e ninguém que acompanha um job agendado vê isso.
+
+### O autoMemoryDirectory faz o time compartilhar uma memória só?
+
+Ele muda a memória de lugar, não compartilha. Qualquer caminho absoluto funcionou. Um caminho relativo nas configurações versionadas foi ignorado sem aviso e a pasta padrão foi usada, e com blockReadsOutsideWorkingDirectories ligado, uma pasta escolhida pelas configurações do repositório não foi carregada.
+
+### Job de CI deve rodar com a auto memory desligada?
+
+Deve. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare e autoMemoryEnabled em false nas configurações versionadas deixaram o índice de fora. Num runner próprio que mantém a pasta home e faz checkout no mesmo caminho, o que um job anterior deixou carregaria no seguinte, pela mesma regra.
+
+### Onde deve ficar o que os colegas também precisam saber?
+
+Instrução de build e teste vai no CLAUDE.md ou no AGENTS.md, revisada em pull request. Um estado ou uma decisão com data, como um sandbox que fica só leitura até certo dia, vai para uma memória que todo repositório, ferramenta e máquina lê. A auto memory fica com preferências pessoais e o setup local.
 ## Checklist
 
 - Você sabe onde cada agente seu guarda a própria memória, e que a máquina de um colega e o CI não têm essa memória.

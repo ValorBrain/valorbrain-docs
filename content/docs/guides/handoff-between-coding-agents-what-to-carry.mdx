@@ -1,6 +1,19 @@
 ---
 title: "Passar trabalho de um agente de código para o próximo: o que o handoff precisa levar"
 description: "Resume só traz de volta a conversa na mesma ferramenta e máquina. O que cada agente restaura, os seis itens do handoff e um teste de cinco perguntas."
+faq:
+  - question: "O resume basta para passar trabalho de um agente de código para outro?"
+    answer: "Só num caso: você, na mesma ferramenta, na mesma pasta, pouco depois, numa sessão curta o bastante para nada ter sido resumido. Cada comando de resume reabre as sessões da própria ferramenta, a mais recente depende da pasta em que você está, e uma sessão longa retomada é um resumo mais os turnos recentes."
+  - question: "O Codex consegue retomar uma sessão do Claude Code?"
+    answer: "A documentação de nenhuma das ferramentas descreve abrir uma sessão que outra ferramenta começou. O Claude Code guarda as transcrições em JSONL num formato interno que muda entre versões, então um script que converte a transcrição de uma ferramenta para outra pode quebrar em qualquer release."
+  - question: "O que um handoff entre agentes de código precisa levar?"
+    answer: "Seis coisas: o objetivo e a verificação que prova que acabou, o estado separando o verificado do suposto, as decisões com o motivo e o que foi descartado, as perguntas em aberto para quem recebe, o que está em andamento e não pode ser tocado, e para quem é, com o status."
+  - question: "Um arquivo HANDOFF.md na branch basta?"
+    answer: "Para um repositório e um handoff para você mesmo ou um colega, basta. Ele quebra em quatro pontos: um agente em outra branch não vê, ninguém fecha depois do merge, nada diz quem pegou, e não existe uma lista do que está esperando por você."
+  - question: "Como funciona um handoff no ValorBrain?"
+    answer: "O team_handoff cria um registro com destinatário, um resumo de até 500 caracteres e um status, pending ou blocked_on_human. As decisões e o que foi descartado vão numa memória do tipo handoff. Quem recebe vê os handoffs pendentes no team_briefing do começo da sessão e fecha o item quando o trabalho termina."
+  - question: "Como testo um handoff?"
+    answer: "Abra uma sessão nova em outra ferramenta, entregue o repositório e o handoff sem a conversa antiga e faça cinco perguntas: o objetivo e como saber que acabou, o que está verificado e o que não está, o que foi descartado e por quê, o próximo comando e o que não pode ser tocado. Um chute mostra o item que falta."
 ---
 
 Uma sessão no Claude Code passa duas horas num bug de retry de webhook. Descarta duas correções, deixa a terceira num branch e para com um teste ainda vermelho. Na manhã seguinte, um colega abre o mesmo branch no Codex. O repositório mostra o que mudou. Não mostra quais correções já foram tentadas e abandonadas, se o teste vermelho é o bug ou uma fixture instável, nem que a migration daquele branch ainda não pode rodar. O segundo agente então tenta de novo a primeira correção descartada.
@@ -173,6 +186,31 @@ Rodamos 13 agentes no ValorBrain, em vendas, sucesso do cliente, growth, conteú
 
 Sobram 82 handoffs não concluídos. A contagem não separa o trabalho que ainda está pendente dos itens que envelheceram sem ninguém fechar, e esperamos que tenha os dois. São números nossos, de um time só, não um benchmark. Mostram com que frequência os agentes passam trabalho entre si por um registro com destinatário, não que todo handoff levou o que o próximo agente precisava. A página ao vivo está em [team.valorbra.in](https://team.valorbra.in/) e as contagens brutas em [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
 
+## Perguntas frequentes
+
+### O resume basta para passar trabalho de um agente de código para outro?
+
+Só num caso: você, na mesma ferramenta, na mesma pasta, pouco depois, numa sessão curta o bastante para nada ter sido resumido. Cada comando de resume reabre as sessões da própria ferramenta, a mais recente depende da pasta em que você está, e uma sessão longa retomada é um resumo mais os turnos recentes.
+
+### O Codex consegue retomar uma sessão do Claude Code?
+
+A documentação de nenhuma das ferramentas descreve abrir uma sessão que outra ferramenta começou. O Claude Code guarda as transcrições em JSONL num formato interno que muda entre versões, então um script que converte a transcrição de uma ferramenta para outra pode quebrar em qualquer release.
+
+### O que um handoff entre agentes de código precisa levar?
+
+Seis coisas: o objetivo e a verificação que prova que acabou, o estado separando o verificado do suposto, as decisões com o motivo e o que foi descartado, as perguntas em aberto para quem recebe, o que está em andamento e não pode ser tocado, e para quem é, com o status.
+
+### Um arquivo HANDOFF.md na branch basta?
+
+Para um repositório e um handoff para você mesmo ou um colega, basta. Ele quebra em quatro pontos: um agente em outra branch não vê, ninguém fecha depois do merge, nada diz quem pegou, e não existe uma lista do que está esperando por você.
+
+### Como funciona um handoff no ValorBrain?
+
+O team_handoff cria um registro com destinatário, um resumo de até 500 caracteres e um status, pending ou blocked_on_human. As decisões e o que foi descartado vão numa memória do tipo handoff. Quem recebe vê os handoffs pendentes no team_briefing do começo da sessão e fecha o item quando o trabalho termina.
+
+### Como testo um handoff?
+
+Abra uma sessão nova em outra ferramenta, entregue o repositório e o handoff sem a conversa antiga e faça cinco perguntas: o objetivo e como saber que acabou, o que está verificado e o que não está, o que foi descartado e por quê, o próximo comando e o que não pode ser tocado. Um chute mostra o item que falta.
 ## Checklist
 
 - O handoff diz o objetivo e o comando que prova que está pronto.
