@@ -7,11 +7,11 @@ faq:
   - question: "How much of MEMORY.md does Claude Code load at session start?"
     answer: "The first 200 lines or 25,000 characters, whichever comes first. The docs say 25KB, but our probes showed the implementation counts characters, newlines included, not bytes. Topic files the index links to are never loaded at start: Claude reads them only when it decides it needs them."
   - question: "Does Claude Code warn when MEMORY.md is cut?"
-    answer: "It adds a warning, but the warning goes to the model, not to the terminal. In claude -p nothing was printed. The lines at the end of the index are the ones that fall off, so nobody watching a scheduled job sees it."
+    answer: "It adds a warning, but the warning goes to the model, not to the terminal. In claude -p nothing was printed. The lines at the end of the index are the ones that fall off, and nobody watching a scheduled job sees the warning."
   - question: "Can autoMemoryDirectory share one memory across the team?"
     answer: "It can move the memory, not share it. Any absolute path worked. A relative path in the committed settings was dropped without a warning and the default folder was used, and with blockReadsOutsideWorkingDirectories on, a folder chosen by the repository's settings was not loaded at all."
   - question: "Should CI jobs run with auto memory off?"
-    answer: "Yes. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare and autoMemoryEnabled set to false in the committed settings all kept the index out. On a self-hosted runner that keeps its home directory and checks out to the same path, what an earlier job left would load in the next one by the same rule."
+    answer: "Yes. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare and autoMemoryEnabled set to false in the committed settings all kept the index out. On a self-hosted runner that keeps its home directory and checks out to the same path, what an earlier job left would load in the next one by the same rule. We did not run a CI job to confirm it."
   - question: "Where should a finding that teammates also need go?"
     answer: "Build and test instructions go in CLAUDE.md or AGENTS.md, reviewed in a pull request. A state or decision with a date, like a sandbox that is read-only until a given day, goes to a memory every repository, tool and machine reads. Auto memory keeps personal preferences and local setup."
 ---
@@ -183,7 +183,7 @@ The first 200 lines or 25,000 characters, whichever comes first. The docs say 25
 
 ### Does Claude Code warn when MEMORY.md is cut?
 
-It adds a warning, but the warning goes to the model, not to the terminal. In claude -p nothing was printed. The lines at the end of the index are the ones that fall off, so nobody watching a scheduled job sees it.
+It adds a warning, but the warning goes to the model, not to the terminal. In claude -p nothing was printed. The lines at the end of the index are the ones that fall off, and nobody watching a scheduled job sees the warning.
 
 ### Can autoMemoryDirectory share one memory across the team?
 
@@ -191,11 +191,12 @@ It can move the memory, not share it. Any absolute path worked. A relative path 
 
 ### Should CI jobs run with auto memory off?
 
-Yes. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare and autoMemoryEnabled set to false in the committed settings all kept the index out. On a self-hosted runner that keeps its home directory and checks out to the same path, what an earlier job left would load in the next one by the same rule.
+Yes. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare and autoMemoryEnabled set to false in the committed settings all kept the index out. On a self-hosted runner that keeps its home directory and checks out to the same path, what an earlier job left would load in the next one by the same rule. We did not run a CI job to confirm it.
 
 ### Where should a finding that teammates also need go?
 
 Build and test instructions go in CLAUDE.md or AGENTS.md, reviewed in a pull request. A state or decision with a date, like a sandbox that is read-only until a given day, goes to a memory every repository, tool and machine reads. Auto memory keeps personal preferences and local setup.
+
 ## Checklist
 
 - You know where each of your agents keeps its own memory, and that a teammate's machine and CI do not have it.

@@ -3,17 +3,17 @@ title: Obsidian connectors for agents, or a team memory? What each one holds
 description: "Obsidian shipped official connectors for agents. What they install, when a shared vault is enough, and when facts with a date and an owner are still needed."
 faq:
   - question: "Are Obsidian's agent connectors a memory server?"
-    answer: "No. They are seven skills in the Agent Skills format, open source at obsidianmd/obsidian-skills. The Markdown, Bases and Canvas skills only describe file formats, so an agent learns how to write a correct note in the vault. Nothing runs on a server, and the obsidian-cli skill needs the Obsidian desktop app running on the same computer."
+    answer: "No. They are seven skills in the Agent Skills format, open source at obsidianmd/obsidian-skills. The Markdown, Bases and Canvas skills only describe file formats, so an agent learns how to write a correct note in the vault. Nothing runs on a server, and the obsidian-cli skill needs the Obsidian desktop app running, with its CLI turned on, on the same computer."
   - question: "When is a shared Obsidian vault enough for a team of agents?"
-    answer: "When one person or a small team reads the notes often and fixes what is stale, the content ages slowly (specs, research, meeting notes), the agents work on the machine that has the vault or you sync it with Git or Obsidian Sync, and a person decides when two notes disagree."
+    answer: "When most of these hold: one person or a small team reads the notes often and fixes what is stale, the content ages slowly (specs, research, meeting notes), the agents work on the machine that has the vault or you sync it with Git or Obsidian Sync, and a person decides when two notes disagree."
   - question: "What does a folder of notes not do for agents?"
     answer: "Three things. Nothing says which of three matching notes holds the current value. Nothing stops an agent from rewriting the note that holds a person's decision. And open work passed between agents becomes a line in a daily note that the next agent finds only if it searches for the right words."
   - question: "Can Obsidian properties replace keyed facts?"
     answer: "Partly. A note can carry a key, a value, an as_of date and an owner in its front matter, and a Base can show those notes in one view. It works as long as every agent follows the convention on every write. Nothing in the vault rejects a second note with the same key or marks the older one as replaced."
   - question: "Should a team use Obsidian and a memory layer together?"
-    answer: "Yes, for different content. The vault keeps documents people read: specs, research, runbooks, canvases. The memory keeps what an agent has to get right before it acts: current values as keyed facts, decisions with the options rejected, and handoffs. The note can cite the fact key and the fact can cite the note."
+    answer: "They can, for different content. The vault keeps documents people read: specs, research, runbooks, canvases. The memory keeps what an agent has to get right before it acts: current values as keyed facts, decisions with the options rejected, and handoffs. The note can cite the fact key and the fact can cite the note. If your vault passes the five-minute check, the memory layer can wait."
   - question: "How do I test whether my vault already does the job?"
-    answer: "Pick three values your team changed this month, start a fresh agent session with the Obsidian skills installed and ask for each current value and the date it was decided. Three right answers with dates means keep the vault. An old value, no date or two notes quoted means you hit the first gap."
+    answer: "Pick three values your team changed this month. For each one, start a fresh agent session with the Obsidian skills installed and ask for the current value and the date it was decided. Three right answers with dates means keep the vault. An old value, no date or two notes quoted means you hit the first gap."
 ---
 
 On 25 November 2026 Obsidian announced official connectors "for every agent". The help page lists Claude, ChatGPT, Cursor, GitHub Copilot, Grok Bot, Hermes, Kiro and others. The pitch is a shared knowledge base your agents can read and write, in local files you own. If you run more than one agent, the obvious question follows: is a shared vault enough, or does the team still need a memory layer?
@@ -138,11 +138,11 @@ These are our numbers from one team, not a benchmark. They show how often agents
 
 ### Are Obsidian's agent connectors a memory server?
 
-No. They are seven skills in the Agent Skills format, open source at obsidianmd/obsidian-skills. The Markdown, Bases and Canvas skills only describe file formats, so an agent learns how to write a correct note in the vault. Nothing runs on a server, and the obsidian-cli skill needs the Obsidian desktop app running on the same computer.
+No. They are seven skills in the Agent Skills format, open source at obsidianmd/obsidian-skills. The Markdown, Bases and Canvas skills only describe file formats, so an agent learns how to write a correct note in the vault. Nothing runs on a server, and the obsidian-cli skill needs the Obsidian desktop app running, with its CLI turned on, on the same computer.
 
 ### When is a shared Obsidian vault enough for a team of agents?
 
-When one person or a small team reads the notes often and fixes what is stale, the content ages slowly (specs, research, meeting notes), the agents work on the machine that has the vault or you sync it with Git or Obsidian Sync, and a person decides when two notes disagree.
+When most of these hold: one person or a small team reads the notes often and fixes what is stale, the content ages slowly (specs, research, meeting notes), the agents work on the machine that has the vault or you sync it with Git or Obsidian Sync, and a person decides when two notes disagree.
 
 ### What does a folder of notes not do for agents?
 
@@ -154,11 +154,12 @@ Partly. A note can carry a key, a value, an as_of date and an owner in its front
 
 ### Should a team use Obsidian and a memory layer together?
 
-Yes, for different content. The vault keeps documents people read: specs, research, runbooks, canvases. The memory keeps what an agent has to get right before it acts: current values as keyed facts, decisions with the options rejected, and handoffs. The note can cite the fact key and the fact can cite the note.
+They can, for different content. The vault keeps documents people read: specs, research, runbooks, canvases. The memory keeps what an agent has to get right before it acts: current values as keyed facts, decisions with the options rejected, and handoffs. The note can cite the fact key and the fact can cite the note. If your vault passes the five-minute check, the memory layer can wait.
 
 ### How do I test whether my vault already does the job?
 
-Pick three values your team changed this month, start a fresh agent session with the Obsidian skills installed and ask for each current value and the date it was decided. Three right answers with dates means keep the vault. An old value, no date or two notes quoted means you hit the first gap.
+Pick three values your team changed this month. For each one, start a fresh agent session with the Obsidian skills installed and ask for the current value and the date it was decided. Three right answers with dates means keep the vault. An old value, no date or two notes quoted means you hit the first gap.
+
 ## Checklist
 
 - Run the five-minute check before you choose. Keep the result with its date.

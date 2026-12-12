@@ -11,7 +11,7 @@ faq:
   - question: "Um arquivo HANDOFF.md na branch basta?"
     answer: "Para um repositório e um handoff para você mesmo ou um colega, basta. Ele quebra em quatro pontos: um agente em outra branch não vê, ninguém fecha depois do merge, nada diz quem pegou, e não existe uma lista do que está esperando por você."
   - question: "Como funciona um handoff no ValorBrain?"
-    answer: "O team_handoff cria um registro com destinatário, um resumo de até 500 caracteres e um status, pending ou blocked_on_human. As decisões e o que foi descartado vão numa memória do tipo handoff. Quem recebe vê os handoffs pendentes no team_briefing do começo da sessão e fecha o item quando o trabalho termina."
+    answer: "O team_handoff cria um registro com destinatário, um resumo de 5 a 500 caracteres, uma lista opcional de até 20 decisões e um status, pending ou blocked_on_human. Os motivos e o que foi descartado vão numa memória do tipo handoff, que continua pesquisável depois que o item fecha. Quem recebe vê os handoffs abertos no team_briefing do começo da sessão e fecha o item quando o trabalho termina. Um item pending que ninguém fecha sai do briefing depois de 7 dias."
   - question: "Como testo um handoff?"
     answer: "Abra uma sessão nova em outra ferramenta, entregue o repositório e o handoff sem a conversa antiga e faça cinco perguntas: o objetivo e como saber que acabou, o que está verificado e o que não está, o que foi descartado e por quê, o próximo comando e o que não pode ser tocado. Um chute mostra o item que falta."
 ---
@@ -125,7 +125,7 @@ No ValorBrain, um handoff é um registro com destinatário e status, guardado fo
 
 O `summary` aceita de 5 a 500 caracteres e diz o que precisa ser feito, não o que você fez. O `status` é `pending` para trabalho acionável ou `blocked_on_human` para trabalho estacionado até uma pessoa decidir. O segundo estado existe para os agentes pararem de escalar o mesmo item uns para os outros.
 
-Em quinhentos caracteres não cabem as decisões e as abordagens descartadas. Elas vão para uma memória do tipo `handoff`, que continua pesquisável depois que o item de handoff é fechado:
+Em quinhentos caracteres não cabe o contexto todo. A chamada também aceita `decisions`, uma lista de até 20 linhas curtas, mas os motivos e as abordagens descartadas vão para uma memória do tipo `handoff`, que continua pesquisável depois que o item de handoff é fechado:
 
 ```json
 {
@@ -151,7 +151,7 @@ Ela devolve o inbox não lido, os handoffs pendentes para aquele agente, a miss�
 { "tool": "team_handoff", "arguments": { "action": "consume", "handoff_id": 42, "note": "gravação em dead-letter corrigida; 429 conta como tentativa, decidido pelo dono" } }
 ```
 
-Consuma quando o trabalho estiver feito, não quando tiver lido. Um item fechado sem o trabalho por trás deixa o próximo briefing errado, e um item que ninguém fecha continua aparecendo como trabalho aberto que ninguém está fazendo. O contrato completo está em [Team OS](/docs/guides/team-os).
+Consuma quando o trabalho estiver feito, não quando tiver lido. Um item fechado sem o trabalho por trás deixa o próximo briefing errado, e um item `pending` que ninguém fecha aparece como trabalho aberto por 7 dias e depois sai do briefing, com o trabalho feito ou não. Um item `blocked_on_human` fica até alguém fechar. O contrato completo está em [Team OS](/docs/guides/team-os).
 
 Isso resolve destinatário, status e lista. Não resolve uma nota ruim. Um handoff que diz "continua o negócio do webhook" é tão inútil num banco de dados quanto num arquivo.
 
@@ -206,11 +206,12 @@ Para um repositório e um handoff para você mesmo ou um colega, basta. Ele queb
 
 ### Como funciona um handoff no ValorBrain?
 
-O team_handoff cria um registro com destinatário, um resumo de até 500 caracteres e um status, pending ou blocked_on_human. As decisões e o que foi descartado vão numa memória do tipo handoff. Quem recebe vê os handoffs pendentes no team_briefing do começo da sessão e fecha o item quando o trabalho termina.
+O team_handoff cria um registro com destinatário, um resumo de 5 a 500 caracteres, uma lista opcional de até 20 decisões e um status, pending ou blocked_on_human. Os motivos e o que foi descartado vão numa memória do tipo handoff, que continua pesquisável depois que o item fecha. Quem recebe vê os handoffs abertos no team_briefing do começo da sessão e fecha o item quando o trabalho termina. Um item pending que ninguém fecha sai do briefing depois de 7 dias.
 
 ### Como testo um handoff?
 
 Abra uma sessão nova em outra ferramenta, entregue o repositório e o handoff sem a conversa antiga e faça cinco perguntas: o objetivo e como saber que acabou, o que está verificado e o que não está, o que foi descartado e por quê, o próximo comando e o que não pode ser tocado. Um chute mostra o item que falta.
+
 ## Checklist
 
 - O handoff diz o objetivo e o comando que prova que está pronto.
