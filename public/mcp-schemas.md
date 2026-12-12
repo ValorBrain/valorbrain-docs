@@ -649,6 +649,14 @@ z.object({
               // connection key). Unlike task_state's `session` (a shared
               // ledger name). Bare on purpose — ADR-070 budget.
               session: z.string().optional(),
+              // FB-0542: the identity card (src/client-identity.ts). One description for the
+              // three; `model` and `workspace` bare — ADR-070 budget. Measured 11/12/2026: the
+              // card costs 194 chars (48 tokens), the agent surface goes 6,420 → 6,468 of 6,500,
+              // and 129 chars of slack remain. The connection banner and the first answer ask
+              // an unidentified client for the card in words, so the schema need not.
+              harness: z.string().optional().describe("Identity card, once per session: your program (devin, cursor…), model in use, workspace (cwd)"),
+              model: z.string().optional(),
+              workspace: z.string().optional(),
               vault: z.string().optional(),
             }).refine((v) => Boolean((v.message ?? v.query ?? "").trim()), {
               message: "memory_prepare requires `message` (or the `query` alias)",
