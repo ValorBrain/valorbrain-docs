@@ -13,7 +13,7 @@ faq:
   - question: "O que os hooks do ValorBrain enviam?"
     answer: "Nos harnesses com hook de prompt, o prompt de cada turno, até 8.000 caracteres, vai para o motor de memória. Rode npx -y @valorbrain/connect@latest --prompt off, ou defina VALORBRAIN_SEND_PROMPT=off para a máquina toda, para não enviar prompts."
   - question: "O que acontece quando um agente grava um valor novo por cima da decisão de uma pessoa?"
-    answer: "Um keyed fact mais novo substitui o anterior da mesma chave, a menos que o anterior tenha vindo de uma autoridade maior (human, depois designated, depois import, depois agent). Nesse caso a escrita nova fica como proposta até uma pessoa aprovar."
+    answer: "Se a decisão da pessoa é um keyed fact com autoridade human, a escrita do agente não a substitui: fica como proposta até uma pessoa aprovar. A ordem é human, depois designated, depois import, depois agent. Uma escrita da mesma autoridade ou de uma maior substitui o valor anterior daquela chave."
 ---
 
 Quando um time passa a rodar mais de um agente de código, as mesmas falhas aparecem. O Claude Code coloca um retry que o revisor recusou na semana passada. O Cursor escolhe um tamanho de pool do Postgres que foi mudado de propósito. O Codex refaz uma migration que alguém já tinha descartado. Cada sessão começa do zero, então cada agente raciocina a partir do próprio contexto, e a decisão humana que deveria ter parado o agente não está em nenhum lugar que ele enxergue.
@@ -122,7 +122,8 @@ Nos harnesses com hook de prompt, o prompt de cada turno, até 8.000 caracteres,
 
 ### O que acontece quando um agente grava um valor novo por cima da decisão de uma pessoa?
 
-Um keyed fact mais novo substitui o anterior da mesma chave, a menos que o anterior tenha vindo de uma autoridade maior (human, depois designated, depois import, depois agent). Nesse caso a escrita nova fica como proposta até uma pessoa aprovar.
+Se a decisão da pessoa é um keyed fact com autoridade human, a escrita do agente não a substitui: fica como proposta até uma pessoa aprovar. A ordem é human, depois designated, depois import, depois agent. Uma escrita da mesma autoridade ou de uma maior substitui o valor anterior daquela chave.
+
 ## Checklist
 
 - Todo agente chama `memory_prepare` no início do turno, e o arquivo de regras diz isso.

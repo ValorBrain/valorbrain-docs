@@ -5,7 +5,7 @@ faq:
   - question: "Quantos tokens um servidor MCP de memória soma a cada sessão?"
     answer: "Medido em 28 de novembro de 2026: o conjunto padrão do ValorBrain tem 36 ferramentas, com definições de uns 6.767 tokens estimados, mais uns 670 das instruções do servidor. O servidor de memória de referência tem 9 ferramentas, com uns 2.012. As estimativas são caracteres divididos por quatro; no Claude Code, o /context dá o número real."
   - question: "O Claude Code carrega todas as definições de ferramenta MCP no início da sessão?"
-    answer: "Não, por padrão. O Claude Code adia as ferramentas MCP: só os nomes e as instruções do servidor carregam no início, e a definição chega pela busca de ferramentas quando uma tarefa precisa dela. O ENABLE_TOOL_SEARCH muda isso, e alguns modelos e implantações carregam tudo de início."
+    answer: "Por padrão, não. O Claude Code adia as ferramentas MCP: só os nomes e as instruções do servidor carregam no início, e a definição chega pela busca de ferramentas quando uma tarefa precisa dela. O ENABLE_TOOL_SEARCH muda isso, e alguns modelos e implantações carregam tudo de início."
   - question: "Como fazer o Claude Code sempre carregar as ferramentas do servidor de memória?"
     answer: "Ponha alwaysLoad como true nesse servidor, na configuração MCP. A inicialização passa a esperar por ele, até o limite de 5 segundos de conexão, e o conjunto inteiro fica na janela de contexto de toda sessão."
   - question: "Como cortar ferramentas de um servidor de memória no Codex?"
@@ -172,7 +172,7 @@ Medido em 28 de novembro de 2026: o conjunto padrão do ValorBrain tem 36 ferram
 
 ### O Claude Code carrega todas as definições de ferramenta MCP no início da sessão?
 
-Não, por padrão. O Claude Code adia as ferramentas MCP: só os nomes e as instruções do servidor carregam no início, e a definição chega pela busca de ferramentas quando uma tarefa precisa dela. O ENABLE_TOOL_SEARCH muda isso, e alguns modelos e implantações carregam tudo de início.
+Por padrão, não. O Claude Code adia as ferramentas MCP: só os nomes e as instruções do servidor carregam no início, e a definição chega pela busca de ferramentas quando uma tarefa precisa dela. O ENABLE_TOOL_SEARCH muda isso, e alguns modelos e implantações carregam tudo de início.
 
 ### Como fazer o Claude Code sempre carregar as ferramentas do servidor de memória?
 
@@ -189,6 +189,7 @@ Com as definições adiadas, o agente só vê os nomes das ferramentas e as inst
 ### Como medir o custo de contexto do meu servidor MCP?
 
 Rode o mcp-tools-cost.mjs, o script de um arquivo só e sem dependências deste guia, contra a URL do servidor ou o comando stdio dele. Ele chama initialize e tools/list e imprime quantas ferramentas há e o tamanho das definições, dos nomes e das instruções.
+
 ## Checklist
 
 - Você rodou o script no seu servidor de memória e anotou ferramentas, tamanho das definições, tamanho dos nomes e tamanho das instruções.
