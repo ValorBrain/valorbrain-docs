@@ -5,7 +5,7 @@ faq:
   - question: "What should a team check before choosing a memory MCP server?"
     answer: "Seven things: where the memory lives and whether a second machine can reach it, who can read what and who enforces it, what happens when a value changes, whether an answer comes back with its date and source, who can overwrite or delete what a person decided, who writes the memory and what leaves the machine to do it, and what you can export when you leave."
   - question: "Is the reference MCP memory server enough for a team?"
-    answer: "For one developer on one machine, yes. It keeps a knowledge graph in a local JSONL file, runs one server process per client, and its README describes no access control. A second machine or a second user needs something else."
+    answer: "For one developer on one machine, yes. It keeps a knowledge graph in a local JSONL file and runs one server process per client. Two processes can share the file through a lock, but the README says a network filesystem that does not honour exclusive file creation cannot be shared safely, and it describes no access control. Check yours before you put the file on a shared drive for a second machine."
   - question: "Does Mem0 MCP overwrite a memory when a value changes?"
     answer: "Its add operation does not: Mem0's docs say memories accumulate. update_memory overwrites one memory's text, so a changed value leaves two statements in the store unless an agent finds the old one and updates or deletes it."
   - question: "Is a namespace like group_id or user_id a permission?"
@@ -152,7 +152,7 @@ Seven things: where the memory lives and whether a second machine can reach it, 
 
 ### Is the reference MCP memory server enough for a team?
 
-For one developer on one machine, yes. It keeps a knowledge graph in a local JSONL file, runs one server process per client, and its README describes no access control. A second machine or a second user needs something else.
+For one developer on one machine, yes. It keeps a knowledge graph in a local JSONL file and runs one server process per client. Two processes can share the file through a lock, but the README says a network filesystem that does not honour exclusive file creation cannot be shared safely, and it describes no access control. Check yours before you put the file on a shared drive for a second machine.
 
 ### Does Mem0 MCP overwrite a memory when a value changes?
 
@@ -169,6 +169,7 @@ Use two agents in two tools. Record a decision from A, ask for it from B in a fr
 ### When is ValorBrain the wrong pick?
 
 When you need to run the engine yourself outside an Enterprise contract, or when you need to read the source. There is no community edition and the code is not public.
+
 ## Checklist
 
 - You know where the memory is stored and you reached it from a second machine.

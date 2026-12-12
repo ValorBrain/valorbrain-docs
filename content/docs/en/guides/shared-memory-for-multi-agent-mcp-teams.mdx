@@ -13,7 +13,7 @@ faq:
   - question: "What do the ValorBrain hooks send?"
     answer: "On harnesses with a prompt hook, each turn's prompt, up to 8,000 characters, goes to the memory engine. Run npx -y @valorbrain/connect@latest --prompt off, or set VALORBRAIN_SEND_PROMPT=off for the whole machine, to keep prompts out."
   - question: "What happens when an agent writes a new value over a person's decision?"
-    answer: "A newer keyed fact supersedes the older one for the same key, unless the older one came from a higher authority (human, then designated, then import, then agent). In that case the new write waits as a proposal until a person approves it."
+    answer: "If the person's decision is a keyed fact with human authority, the agent's write does not replace it: it waits as a proposal until a person approves it. The order is human, then designated, then import, then agent. A write from the same or a higher authority supersedes the older value for that key."
 ---
 
 Once a team runs more than one coding agent, the same failures show up. Claude Code wires a retry the reviewer rejected last week. Cursor picks a Postgres pool size that was changed on purpose. Codex rebuilds a migration someone already dropped. Each session starts from zero, so each agent reasons from its own context and the human decision that should have stopped it is nowhere it can see.
@@ -122,7 +122,8 @@ On harnesses with a prompt hook, each turn's prompt, up to 8,000 characters, goe
 
 ### What happens when an agent writes a new value over a person's decision?
 
-A newer keyed fact supersedes the older one for the same key, unless the older one came from a higher authority (human, then designated, then import, then agent). In that case the new write waits as a proposal until a person approves it.
+If the person's decision is a keyed fact with human authority, the agent's write does not replace it: it waits as a proposal until a person approves it. The order is human, then designated, then import, then agent. A write from the same or a higher authority supersedes the older value for that key.
+
 ## Checklist
 
 - Every agent calls `memory_prepare` at the start of a turn, and the rules file says so.
