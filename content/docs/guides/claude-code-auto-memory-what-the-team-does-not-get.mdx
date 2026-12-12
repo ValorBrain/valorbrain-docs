@@ -7,11 +7,11 @@ faq:
   - question: "Quanto do MEMORY.md o Claude Code carrega no começo da sessão?"
     answer: "As primeiras 200 linhas ou 25.000 caracteres, o que vier antes. A documentação diz 25KB, mas as sondas mostraram que a implementação conta caracteres, com as quebras de linha, e não bytes. Os arquivos de tópico que o índice cita nunca entram na partida: o Claude só os lê quando decide que precisa."
   - question: "O Claude Code avisa quando o MEMORY.md é cortado?"
-    answer: "Ele acrescenta um aviso, mas o aviso vai para o modelo, não para o terminal. No claude -p nada foi impresso. As linhas do fim do índice são as que caem, e ninguém que acompanha um job agendado vê isso."
+    answer: "Ele acrescenta um aviso, mas o aviso vai para o modelo, não para o terminal. No claude -p nada foi impresso. As linhas do fim do índice são as que caem, e ninguém que acompanha um job agendado vê o aviso."
   - question: "O autoMemoryDirectory faz o time compartilhar uma memória só?"
     answer: "Ele muda a memória de lugar, não compartilha. Qualquer caminho absoluto funcionou. Um caminho relativo nas configurações versionadas foi ignorado sem aviso e a pasta padrão foi usada, e com blockReadsOutsideWorkingDirectories ligado, uma pasta escolhida pelas configurações do repositório não foi carregada."
   - question: "Job de CI deve rodar com a auto memory desligada?"
-    answer: "Deve. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare e autoMemoryEnabled em false nas configurações versionadas deixaram o índice de fora. Num runner próprio que mantém a pasta home e faz checkout no mesmo caminho, o que um job anterior deixou carregaria no seguinte, pela mesma regra."
+    answer: "Deve. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare e autoMemoryEnabled em false nas configurações versionadas deixaram o índice de fora. Num runner próprio que mantém a pasta home e faz checkout no mesmo caminho, o que um job anterior deixou carregaria no seguinte, pela mesma regra. Não rodamos um job de CI para confirmar."
   - question: "Onde deve ficar o que os colegas também precisam saber?"
     answer: "Instrução de build e teste vai no CLAUDE.md ou no AGENTS.md, revisada em pull request. Um estado ou uma decisão com data, como um sandbox que fica só leitura até certo dia, vai para uma memória que todo repositório, ferramenta e máquina lê. A auto memory fica com preferências pessoais e o setup local."
 ---
@@ -183,7 +183,7 @@ As primeiras 200 linhas ou 25.000 caracteres, o que vier antes. A documentação
 
 ### O Claude Code avisa quando o MEMORY.md é cortado?
 
-Ele acrescenta um aviso, mas o aviso vai para o modelo, não para o terminal. No claude -p nada foi impresso. As linhas do fim do índice são as que caem, e ninguém que acompanha um job agendado vê isso.
+Ele acrescenta um aviso, mas o aviso vai para o modelo, não para o terminal. No claude -p nada foi impresso. As linhas do fim do índice são as que caem, e ninguém que acompanha um job agendado vê o aviso.
 
 ### O autoMemoryDirectory faz o time compartilhar uma memória só?
 
@@ -191,11 +191,12 @@ Ele muda a memória de lugar, não compartilha. Qualquer caminho absoluto funcio
 
 ### Job de CI deve rodar com a auto memory desligada?
 
-Deve. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare e autoMemoryEnabled em false nas configurações versionadas deixaram o índice de fora. Num runner próprio que mantém a pasta home e faz checkout no mesmo caminho, o que um job anterior deixou carregaria no seguinte, pela mesma regra.
+Deve. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1, --bare e autoMemoryEnabled em false nas configurações versionadas deixaram o índice de fora. Num runner próprio que mantém a pasta home e faz checkout no mesmo caminho, o que um job anterior deixou carregaria no seguinte, pela mesma regra. Não rodamos um job de CI para confirmar.
 
 ### Onde deve ficar o que os colegas também precisam saber?
 
 Instrução de build e teste vai no CLAUDE.md ou no AGENTS.md, revisada em pull request. Um estado ou uma decisão com data, como um sandbox que fica só leitura até certo dia, vai para uma memória que todo repositório, ferramenta e máquina lê. A auto memory fica com preferências pessoais e o setup local.
+
 ## Checklist
 
 - Você sabe onde cada agente seu guarda a própria memória, e que a máquina de um colega e o CI não têm essa memória.
