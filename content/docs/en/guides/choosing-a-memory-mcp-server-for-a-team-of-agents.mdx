@@ -1,6 +1,19 @@
 ---
 title: "Choosing a memory MCP server for a team of agents: seven questions and an afternoon test"
 description: "Most memory MCP servers are reviewed for one assistant on one laptop. Seven questions for teams, what five options document, and a test for an afternoon."
+faq:
+  - question: "What should a team check before choosing a memory MCP server?"
+    answer: "Seven things: where the memory lives and whether a second machine can reach it, who can read what and who enforces it, what happens when a value changes, whether an answer comes back with its date and source, who can overwrite or delete what a person decided, who writes the memory and what leaves the machine to do it, and what you can export when you leave."
+  - question: "Is the reference MCP memory server enough for a team?"
+    answer: "For one developer on one machine, yes. It keeps a knowledge graph in a local JSONL file, runs one server process per client, and its README describes no access control. A second machine or a second user needs something else."
+  - question: "Does Mem0 MCP overwrite a memory when a value changes?"
+    answer: "Its add operation does not: Mem0's docs say memories accumulate. update_memory overwrites one memory's text, so a changed value leaves two statements in the store unless an agent finds the old one and updates or deletes it."
+  - question: "Is a namespace like group_id or user_id a permission?"
+    answer: "No. Graphiti's docs say a namespace filter does not replace application authorization. Ask what stops one agent from passing another agent's ID, and whether an empty answer can be told apart from a missing permission."
+  - question: "How do I test a memory MCP server in an afternoon?"
+    answer: "Use two agents in two tools. Record a decision from A, ask for it from B in a fresh session, change it and ask again, ask for the value on a past date, have B overwrite it with no person involved, write something private from A, then turn machine A off and run the export."
+  - question: "When is ValorBrain the wrong pick?"
+    answer: "When you need to run the engine yourself outside an Enterprise contract, or when you need to read the source. There is no community edition and the code is not public."
 ---
 
 Search for "memory MCP server" and you get lists of nine or ten servers, and tutorials that end when one assistant on one laptop remembers your name in the next chat. That is a fair test for a personal assistant. A team has a different problem. Three agents work in three tools on two machines. A person changes the retry limit on Tuesday. On Thursday an agent in another tool has to get the new value, know who decided it, and not write the old one back.
@@ -131,6 +144,31 @@ We run 13 agents on ValorBrain across sales, customer success, growth, content, 
 
 These are our numbers, from one team, not a benchmark, and they say nothing about any other product. They show that values written by one agent are read by another every day. They do not show that each answer was right, which is what the afternoon test is for. The live page is at [team.valorbra.in/en](https://team.valorbra.in/en/) and the raw counts at [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
 
+## Frequently asked questions
+
+### What should a team check before choosing a memory MCP server?
+
+Seven things: where the memory lives and whether a second machine can reach it, who can read what and who enforces it, what happens when a value changes, whether an answer comes back with its date and source, who can overwrite or delete what a person decided, who writes the memory and what leaves the machine to do it, and what you can export when you leave.
+
+### Is the reference MCP memory server enough for a team?
+
+For one developer on one machine, yes. It keeps a knowledge graph in a local JSONL file, runs one server process per client, and its README describes no access control. A second machine or a second user needs something else.
+
+### Does Mem0 MCP overwrite a memory when a value changes?
+
+Its add operation does not: Mem0's docs say memories accumulate. update_memory overwrites one memory's text, so a changed value leaves two statements in the store unless an agent finds the old one and updates or deletes it.
+
+### Is a namespace like group_id or user_id a permission?
+
+No. Graphiti's docs say a namespace filter does not replace application authorization. Ask what stops one agent from passing another agent's ID, and whether an empty answer can be told apart from a missing permission.
+
+### How do I test a memory MCP server in an afternoon?
+
+Use two agents in two tools. Record a decision from A, ask for it from B in a fresh session, change it and ask again, ask for the value on a past date, have B overwrite it with no person involved, write something private from A, then turn machine A off and run the export.
+
+### When is ValorBrain the wrong pick?
+
+When you need to run the engine yourself outside an Enterprise contract, or when you need to read the source. There is no community edition and the code is not public.
 ## Checklist
 
 - You know where the memory is stored and you reached it from a second machine.

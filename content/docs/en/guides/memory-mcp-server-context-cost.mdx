@@ -1,6 +1,19 @@
 ---
 title: "What a memory MCP server costs in context"
 description: "Its tool definitions ride in every session of every agent. An 89-line script that measures tools/list on any MCP server, plus ValorBrain's own numbers."
+faq:
+  - question: "How many tokens does a memory MCP server add to each session?"
+    answer: "Measured on November 28, 2026: ValorBrain's default toolset has 36 tools whose definitions come to about 6,767 estimated tokens, plus about 670 for the server instructions. The reference memory server has 9 tools at about 2,012. The estimates are characters divided by four; in Claude Code, /context gives the real number."
+  - question: "Does Claude Code load every MCP tool definition at session start?"
+    answer: "Not by default. Claude Code defers MCP tools: only tool names and server instructions load at session start, and a definition loads through tool search when a task needs it. ENABLE_TOOL_SEARCH changes this, and some models and deployments load everything upfront."
+  - question: "How do I make Claude Code always load a memory server's tools?"
+    answer: "Set alwaysLoad to true on that server in its MCP configuration. Startup then waits for the server, up to the 5-second connect timeout, and the whole tool set sits in the context window of every session."
+  - question: "How do I trim a memory server's tools in Codex?"
+    answer: "List the tools you want in enabled_tools under the server's entry in config.toml. Nine ValorBrain tools measure about 2,284 estimated tokens, a third of the full set, but the agent cannot call what you leave out."
+  - question: "Why can deferred tools make an agent skip the memory?"
+    answer: "With definitions deferred, the agent sees only tool names and the server instructions, which Claude Code cuts at 4,096 characters. Nobody asks it to consult the memory, so the call-first rule has to sit early in the instructions, in the rules file, or in a hook that runs at session start."
+  - question: "How do I measure my own MCP server's context cost?"
+    answer: "Run mcp-tools-cost.mjs, the single-file script with no dependencies linked in this guide, against the server's URL or its stdio command. It calls initialize and tools/list and prints the tool count, the definitions size, the names size and the instructions size."
 ---
 
 Most MCP servers earn their place in a session now and then. The browser server matters when the task has a page in it, and the tracker server when there is a ticket. A memory server is different: you connect it to every agent, in every tool, and you want it called before the first answer of every session. Whatever its tool definitions cost, the team pays that on all of its sessions.
@@ -151,6 +164,31 @@ On a working connection the text is longer. After the rules, the server adds up 
 - **We did not measure real tokens inside a harness.** Every token figure on this page is characters divided by four. Your `/context` is the number to trust.
 - **We did not measure how often an agent calls the memory with deferral on and off.** The five-and-five test above is yours to run on your own setup. If the call does not happen there, report it with the `feedback` tool.
 
+## Frequently asked questions
+
+### How many tokens does a memory MCP server add to each session?
+
+Measured on November 28, 2026: ValorBrain's default toolset has 36 tools whose definitions come to about 6,767 estimated tokens, plus about 670 for the server instructions. The reference memory server has 9 tools at about 2,012. The estimates are characters divided by four; in Claude Code, /context gives the real number.
+
+### Does Claude Code load every MCP tool definition at session start?
+
+Not by default. Claude Code defers MCP tools: only tool names and server instructions load at session start, and a definition loads through tool search when a task needs it. ENABLE_TOOL_SEARCH changes this, and some models and deployments load everything upfront.
+
+### How do I make Claude Code always load a memory server's tools?
+
+Set alwaysLoad to true on that server in its MCP configuration. Startup then waits for the server, up to the 5-second connect timeout, and the whole tool set sits in the context window of every session.
+
+### How do I trim a memory server's tools in Codex?
+
+List the tools you want in enabled_tools under the server's entry in config.toml. Nine ValorBrain tools measure about 2,284 estimated tokens, a third of the full set, but the agent cannot call what you leave out.
+
+### Why can deferred tools make an agent skip the memory?
+
+With definitions deferred, the agent sees only tool names and the server instructions, which Claude Code cuts at 4,096 characters. Nobody asks it to consult the memory, so the call-first rule has to sit early in the instructions, in the rules file, or in a hook that runs at session start.
+
+### How do I measure my own MCP server's context cost?
+
+Run mcp-tools-cost.mjs, the single-file script with no dependencies linked in this guide, against the server's URL or its stdio command. It calls initialize and tools/list and prints the tool count, the definitions size, the names size and the instructions size.
 ## Checklist
 
 - You ran the script against your memory server and wrote down tools, definition size, names size and instructions size.

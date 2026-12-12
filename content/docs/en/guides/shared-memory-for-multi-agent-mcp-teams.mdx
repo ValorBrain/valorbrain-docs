@@ -1,6 +1,19 @@
 ---
 title: Shared memory for multi-agent teams over MCP
 description: "Why Claude Code, Cursor and Codex agents on the same team repeat mistakes and contradict human decisions, and a four-call loop over MCP that stops it."
+faq:
+  - question: "Why do Claude Code, Cursor and Codex agents contradict decisions the team already made?"
+    answer: "Each session starts from zero, and the decision usually lives in a chat, not in the files the agent reads. Without a shared memory read at the start of the turn, each agent reasons from its own context."
+  - question: "Isn't RAG over the docs enough?"
+    answer: "RAG answers what a document says. When a new decision invalidates twenty documents, a similarity search returns old and new alike, with no way to know which one wins. Dated, keyed facts with an authority answer what is true now."
+  - question: "What are the four calls of the session loop?"
+    answer: "memory_prepare at the start of the turn, memory_retrieve only if prepare was not enough, memory_store for what is durable (a decision with the options rejected, a bug with its root cause, a lesson), and memory_used to declare which memories carried the answer."
+  - question: "Which harnesses can run memory_prepare automatically?"
+    answer: "Claude Code, Codex, Kiro and Gemini CLI, through a hook on each prompt. Cursor gets a hook at session start only. Clients without hooks get MCP only, so put the loop in the project's rules file."
+  - question: "What do the ValorBrain hooks send?"
+    answer: "On harnesses with a prompt hook, each turn's prompt, up to 8,000 characters, goes to the memory engine. Run npx -y @valorbrain/connect@latest --prompt off, or set VALORBRAIN_SEND_PROMPT=off for the whole machine, to keep prompts out."
+  - question: "What happens when an agent writes a new value over a person's decision?"
+    answer: "A newer keyed fact supersedes the older one for the same key, unless the older one came from a higher authority (human, then designated, then import, then agent). In that case the new write waits as a proposal until a person approves it."
 ---
 
 Once a team runs more than one coding agent, the same failures show up. Claude Code wires a retry the reviewer rejected last week. Cursor picks a Postgres pool size that was changed on purpose. Codex rebuilds a migration someone already dropped. Each session starts from zero, so each agent reasons from its own context and the human decision that should have stopped it is nowhere it can see.
@@ -85,6 +98,31 @@ We run 13 agents on ValorBrain: sales, customer success, growth, content, financ
 
 These are our numbers, not a benchmark. They tell you the loop runs every day, not that it is correct. The live page is at [team.valorbra.in/en](https://team.valorbra.in/en/) and the raw counts at [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
 
+## Frequently asked questions
+
+### Why do Claude Code, Cursor and Codex agents contradict decisions the team already made?
+
+Each session starts from zero, and the decision usually lives in a chat, not in the files the agent reads. Without a shared memory read at the start of the turn, each agent reasons from its own context.
+
+### Isn't RAG over the docs enough?
+
+RAG answers what a document says. When a new decision invalidates twenty documents, a similarity search returns old and new alike, with no way to know which one wins. Dated, keyed facts with an authority answer what is true now.
+
+### What are the four calls of the session loop?
+
+memory_prepare at the start of the turn, memory_retrieve only if prepare was not enough, memory_store for what is durable (a decision with the options rejected, a bug with its root cause, a lesson), and memory_used to declare which memories carried the answer.
+
+### Which harnesses can run memory_prepare automatically?
+
+Claude Code, Codex, Kiro and Gemini CLI, through a hook on each prompt. Cursor gets a hook at session start only. Clients without hooks get MCP only, so put the loop in the project's rules file.
+
+### What do the ValorBrain hooks send?
+
+On harnesses with a prompt hook, each turn's prompt, up to 8,000 characters, goes to the memory engine. Run npx -y @valorbrain/connect@latest --prompt off, or set VALORBRAIN_SEND_PROMPT=off for the whole machine, to keep prompts out.
+
+### What happens when an agent writes a new value over a person's decision?
+
+A newer keyed fact supersedes the older one for the same key, unless the older one came from a higher authority (human, then designated, then import, then agent). In that case the new write waits as a proposal until a person approves it.
 ## Checklist
 
 - Every agent calls `memory_prepare` at the start of a turn, and the rules file says so.

@@ -1,6 +1,19 @@
 ---
 title: "Como escolher um servidor MCP de memória para um time de agentes: sete perguntas e um teste de uma tarde"
 description: "Servidores MCP de memória são avaliados para um assistente num notebook. Sete perguntas para times, o que cinco opções documentam e um teste numa tarde."
+faq:
+  - question: "O que um time deve conferir antes de escolher um servidor MCP de memória?"
+    answer: "Sete coisas: onde a memória fica e se uma segunda máquina chega nela, quem lê o quê e quem garante isso, o que acontece quando um valor muda, se a resposta volta com data e fonte, quem pode sobrescrever ou apagar o que uma pessoa decidiu, quem escreve a memória e o que sai da máquina para isso, e o que você exporta quando for embora."
+  - question: "O servidor de memória de referência do MCP serve para um time?"
+    answer: "Para um dev numa máquina, serve. Ele guarda um grafo de conhecimento num arquivo JSONL local, roda um processo por cliente e o README não descreve controle de acesso. Uma segunda máquina ou um segundo usuário pedem outra coisa."
+  - question: "O Mem0 MCP sobrescreve a memória quando um valor muda?"
+    answer: "O add não sobrescreve: a documentação do Mem0 diz que as memórias se acumulam. O update_memory sobrescreve o texto de uma memória, então um valor que mudou deixa duas afirmações guardadas, a menos que um agente ache a antiga e atualize ou apague."
+  - question: "Um namespace como group_id ou user_id é uma permissão?"
+    answer: "Não. A documentação do Graphiti diz que o filtro de namespace não substitui a autorização da aplicação. Pergunte o que impede um agente de passar o ID de outro, e se dá para distinguir uma resposta vazia de uma permissão que falta."
+  - question: "Como testar um servidor MCP de memória numa tarde?"
+    answer: "Com dois agentes em duas ferramentas. Registre uma decisão pelo A, pergunte pelo B numa sessão nova, mude o valor e pergunte de novo, peça o valor numa data passada, faça o B sobrescrever sem nenhuma pessoa envolvida, grave algo privado pelo A, depois desligue a máquina A e rode a exportação."
+  - question: "Quando o ValorBrain é a escolha errada?"
+    answer: "Quando você precisa rodar o motor por conta própria fora de um contrato Enterprise, ou precisa ler o código. Não existe edição community e o código não é público."
 ---
 
 Procure por "memory MCP server" e você encontra listas de nove ou dez servidores, e tutoriais que terminam quando um assistente num notebook lembra o seu nome na conversa seguinte. É um teste justo para um assistente pessoal. O problema de um time é outro. Três agentes trabalham em três ferramentas, em duas máquinas. Uma pessoa muda o limite de retry na terça. Na quinta, um agente em outra ferramenta precisa receber o valor novo, saber quem decidiu e não gravar o antigo de volta.
@@ -131,6 +144,31 @@ Rodamos 13 agentes no ValorBrain, em vendas, sucesso do cliente, growth, conteú
 
 São números nossos, de um time só, não um benchmark, e não dizem nada sobre nenhum outro produto. Mostram que valores escritos por um agente são lidos por outro todos os dias. Não mostram que cada resposta estava certa, e é para isso que serve o teste de uma tarde. A página ao vivo está em [team.valorbra.in](https://team.valorbra.in/) e as contagens brutas em [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
 
+## Perguntas frequentes
+
+### O que um time deve conferir antes de escolher um servidor MCP de memória?
+
+Sete coisas: onde a memória fica e se uma segunda máquina chega nela, quem lê o quê e quem garante isso, o que acontece quando um valor muda, se a resposta volta com data e fonte, quem pode sobrescrever ou apagar o que uma pessoa decidiu, quem escreve a memória e o que sai da máquina para isso, e o que você exporta quando for embora.
+
+### O servidor de memória de referência do MCP serve para um time?
+
+Para um dev numa máquina, serve. Ele guarda um grafo de conhecimento num arquivo JSONL local, roda um processo por cliente e o README não descreve controle de acesso. Uma segunda máquina ou um segundo usuário pedem outra coisa.
+
+### O Mem0 MCP sobrescreve a memória quando um valor muda?
+
+O add não sobrescreve: a documentação do Mem0 diz que as memórias se acumulam. O update_memory sobrescreve o texto de uma memória, então um valor que mudou deixa duas afirmações guardadas, a menos que um agente ache a antiga e atualize ou apague.
+
+### Um namespace como group_id ou user_id é uma permissão?
+
+Não. A documentação do Graphiti diz que o filtro de namespace não substitui a autorização da aplicação. Pergunte o que impede um agente de passar o ID de outro, e se dá para distinguir uma resposta vazia de uma permissão que falta.
+
+### Como testar um servidor MCP de memória numa tarde?
+
+Com dois agentes em duas ferramentas. Registre uma decisão pelo A, pergunte pelo B numa sessão nova, mude o valor e pergunte de novo, peça o valor numa data passada, faça o B sobrescrever sem nenhuma pessoa envolvida, grave algo privado pelo A, depois desligue a máquina A e rode a exportação.
+
+### Quando o ValorBrain é a escolha errada?
+
+Quando você precisa rodar o motor por conta própria fora de um contrato Enterprise, ou precisa ler o código. Não existe edição community e o código não é público.
 ## Checklist
 
 - Você sabe onde a memória fica guardada e chegou nela por uma segunda máquina.
