@@ -1,6 +1,19 @@
 ---
 title: "O run saiu com 0 e nada foi salvo: MCP lento ou fora do ar"
 description: "O que Claude Code e Codex fazem quando o servidor MCP dá 500, trava ou cai no meio do run, medido em 23 runs, e a trava que faz a perda falhar o job."
+faq:
+  - question: "O claude -p sai com erro quando uma chamada de ferramenta MCP falha?"
+    answer: "Não. No nosso laboratório, em 30 de novembro de 2026, com o Claude Code 2.1.329, o código de saída foi 0 nos dez runs em que a nota não foi salva: HTTP 500, 429 e 401, socket fechado, gravação rejeitada, timeout e servidor que nunca conectou. O modelo disse isso na última frase todas as vezes. Um job que confere só o código de saída registra os dez como sucesso."
+  - question: "O que acontece quando o servidor MCP demora para iniciar no Claude Code?"
+    answer: "O MCP_TIMEOUT padrão é 30.000 ms. Nos nossos runs, um servidor que precisou de 20 segundos foi esperado, e um que precisou de 45 não foi: o run seguiu com status failed e nenhuma ferramenta de memória. Com MCP_TIMEOUT=60000 o mesmo servidor de 45 segundos conectou e a nota foi salva. Nos nossos runs com claude -p, um servidor que perdeu a janela ficou fora do run inteiro."
+  - question: "Quanto tempo o Claude Code espera uma chamada MCP que nunca responde?"
+    answer: "Com a configuração padrão, a nossa chamada muda foi abortada depois de 300 segundos, a janela de inatividade de cinco minutos para servidores HTTP. Com timeout de 5000 na entrada do servidor, a mesma chamada terminou em 5 segundos. Esse timeout é um teto rígido por chamada, valores abaixo de 1000 são ignorados e ele vale para todas as ferramentas daquele servidor, então ponha acima da sua chamada legítima mais lenta."
+  - question: "O Claude Code tenta de novo uma chamada MCP que falhou?"
+    answer: "Não nos nossos runs. Num 500, num 429 e num socket fechado o servidor recebeu exatamente uma requisição, e o Retry-After: 30 do 429 não foi esperado. A exceção foi o 401: a cada tentativa do modelo, o Claude Code abriu uma sessão nova e mandou a chamada mais uma vez. Em quatro runs o modelo preferiu não mandar a gravação de novo, porque uma nova tentativa poderia salvar a nota duas vezes."
+  - question: "Como fazer um job agendado falhar quando a gravação na memória falhou?"
+    answer: "Rode o claude -p com --output-format stream-json --verbose e leia o stream: o evento init traz o status de cada servidor e todo resultado de ferramenta diz se foi erro. A trava check-memory-run.sh do guia, escrita com jq, sai com 2 quando o servidor não estava conectado no início e com 3 quando a última chamada a uma ferramenta dele falhou. Ela não pega um run que nunca chamou o servidor, nem um servidor que responde sucesso e não grava nada."
+  - question: "O que fazem required e startup_timeout_sec no Codex?"
+    answer: "Com o codex-cli 0.156.1, required = true fez o run parar antes de qualquer chamada ao modelo quando o servidor não estava pronto. Sem isso, o Codex não esperou um handshake de 15 segundos. Com isso, um handshake de 15 segundos foi esperado e um de 40 falhou depois de 30 segundos, onde a página dá padrão de 10. Com startup_timeout_sec = 5 falhou depois de 5. Se o número importa, defina o número."
 ---
 
 Um job noturno roda um agente sobre os pull requests mergeados no dia e pede que ele salve as decisões no servidor de memória do time. Às 02:10 o servidor tem um minuto ruim: um deploy, uma partida a frio, um banco que responde atrasado. A gravação do agente volta com erro. O agente avisa, numa frase educada, para ninguém. O job sai com 0 e o painel fica verde.
@@ -272,6 +285,50 @@ O que o produto faz sobre o resto deste guia:
 - **Não junta notas que dizem a mesma coisa com outras palavras.** A junção de 30 minutos compara o texto, não o sentido. Um modelo que reescreve a nota na segunda tentativa deixa dois documentos, então mantenha a busca antes de repetir e grave por chave tudo que tem nome.
 - **Não define os seus timeouts.** `timeout`, `MCP_TIMEOUT`, `startup_timeout_sec` e `tool_timeout_sec` moram na sua config e no seu ambiente.
 - **O que rodamos e o que não rodamos.** Todas as linhas das três tabelas do laboratório, a trava sobre quinze saídas do Claude Code e a nova rodada com o `CLAUDE.md`, numa máquina Linux, contra um servidor local com dados fictícios, um run por caso. As palavras do modelo variam entre runs e entre modelos; os códigos de saída, as contagens de requisições e os textos de erro do harness são o que esperamos que se repita. O nosso Codex não estava logado: as linhas dele mostram o começo da conexão, e nenhuma chamada de ferramenta rodou, então o `tool_timeout_sec` é só documentação. Não rodamos o Grok Build; a coluna dele é só documentação. Não testamos servidor stdio, conexão que cai entre uma chamada e outra, nem servidor que manda notificações de progresso. Não rodamos nada disso contra o endpoint de produção do ValorBrain: ninguém deve injetar falha ali, e a seção do produto vem da documentação dele, do código do motor para a junção de 30 minutos e de uma chamada à rota pública de health.
+
+## Perguntas frequentes
+
+<details>
+<summary>O claude -p sai com erro quando uma chamada de ferramenta MCP falha?</summary>
+
+Não. No nosso laboratório, em 30 de novembro de 2026, com o Claude Code 2.1.329, o código de saída foi 0 nos dez runs em que a nota não foi salva: HTTP 500, 429 e 401, socket fechado, gravação rejeitada, timeout e servidor que nunca conectou. O modelo disse isso na última frase todas as vezes. Um job que confere só o código de saída registra os dez como sucesso.
+
+</details>
+
+<details>
+<summary>O que acontece quando o servidor MCP demora para iniciar no Claude Code?</summary>
+
+O MCP_TIMEOUT padrão é 30.000 ms. Nos nossos runs, um servidor que precisou de 20 segundos foi esperado, e um que precisou de 45 não foi: o run seguiu com status failed e nenhuma ferramenta de memória. Com MCP_TIMEOUT=60000 o mesmo servidor de 45 segundos conectou e a nota foi salva. Nos nossos runs com claude -p, um servidor que perdeu a janela ficou fora do run inteiro.
+
+</details>
+
+<details>
+<summary>Quanto tempo o Claude Code espera uma chamada MCP que nunca responde?</summary>
+
+Com a configuração padrão, a nossa chamada muda foi abortada depois de 300 segundos, a janela de inatividade de cinco minutos para servidores HTTP. Com timeout de 5000 na entrada do servidor, a mesma chamada terminou em 5 segundos. Esse timeout é um teto rígido por chamada, valores abaixo de 1000 são ignorados e ele vale para todas as ferramentas daquele servidor, então ponha acima da sua chamada legítima mais lenta.
+
+</details>
+
+<details>
+<summary>O Claude Code tenta de novo uma chamada MCP que falhou?</summary>
+
+Não nos nossos runs. Num 500, num 429 e num socket fechado o servidor recebeu exatamente uma requisição, e o Retry-After: 30 do 429 não foi esperado. A exceção foi o 401: a cada tentativa do modelo, o Claude Code abriu uma sessão nova e mandou a chamada mais uma vez. Em quatro runs o modelo preferiu não mandar a gravação de novo, porque uma nova tentativa poderia salvar a nota duas vezes.
+
+</details>
+
+<details>
+<summary>Como fazer um job agendado falhar quando a gravação na memória falhou?</summary>
+
+Rode o claude -p com --output-format stream-json --verbose e leia o stream: o evento init traz o status de cada servidor e todo resultado de ferramenta diz se foi erro. A trava check-memory-run.sh do guia, escrita com jq, sai com 2 quando o servidor não estava conectado no início e com 3 quando a última chamada a uma ferramenta dele falhou. Ela não pega um run que nunca chamou o servidor, nem um servidor que responde sucesso e não grava nada.
+
+</details>
+
+<details>
+<summary>O que fazem required e startup_timeout_sec no Codex?</summary>
+
+Com o codex-cli 0.156.1, required = true fez o run parar antes de qualquer chamada ao modelo quando o servidor não estava pronto. Sem isso, o Codex não esperou um handshake de 15 segundos. Com isso, um handshake de 15 segundos foi esperado e um de 40 falhou depois de 30 segundos, onde a página dá padrão de 10. Com startup_timeout_sec = 5 falhou depois de 5. Se o número importa, defina o número.
+
+</details>
 
 ## Checklist
 

@@ -1,6 +1,19 @@
 ---
 title: "The run exited 0 and nothing was saved: MCP server failures"
 description: "What Claude Code and Codex do when an MCP server returns 500, hangs or drops mid-run, measured in 23 runs, and the gate that makes a silent miss fail."
+faq:
+  - question: "Does claude -p exit with an error when an MCP tool call fails?"
+    answer: "No. In our lab on November 30, 2026, with Claude Code 2.1.329, the exit code was 0 in all ten runs where the note was not saved: HTTP 500, 429 and 401, a closed socket, a rejected write, a timeout and a server that never connected. The model said so in its last sentence each time. A job that checks only the exit code reports all ten as a success."
+  - question: "What happens when an MCP server is slow to start in Claude Code?"
+    answer: "MCP_TIMEOUT defaults to 30,000 ms. In our runs a server that needed 20 seconds was waited for, and one that needed 45 was not: the run went on with status failed and no memory tools at all. With MCP_TIMEOUT=60000 the same 45-second server connected and the note was saved. In our claude -p runs, a server that missed the window was gone for the whole run."
+  - question: "How long does Claude Code wait for an MCP tool call that never answers?"
+    answer: "With default settings our silent call was aborted after 300 seconds, the five-minute idle window for HTTP servers. With a timeout of 5000 on the server entry, the same call ended in 5 seconds. That timeout is a hard limit per call, values below 1000 are ignored, and it applies to every tool of that server, so set it above your slowest legitimate call."
+  - question: "Does Claude Code retry a failed MCP tool call?"
+    answer: "Not in our runs. On a 500, a 429 and a closed socket the server received exactly one request, and Retry-After: 30 on the 429 was not waited for. The exception was 401: for each attempt by the model, Claude Code opened a new session and sent the call once more. In four runs the model chose not to send the write again, because a retry could save the note twice."
+  - question: "How do I make a scheduled agent job fail when the memory write failed?"
+    answer: "Run claude -p with --output-format stream-json --verbose and read the stream: the init event carries each server's status and every tool result says whether it was an error. The guide's check-memory-run.sh gate, written with jq, exits 2 when the server was not connected at the start and 3 when the last call to one of its tools failed. It does not catch a run that never called the server, or a server that answers success and stores nothing."
+  - question: "What do required and startup_timeout_sec do in Codex?"
+    answer: "With codex-cli 0.156.1, required = true made the run stop before any model call when the server was not ready. Without it, Codex did not wait for a 15-second handshake. With it, a 15-second handshake was waited for and a 40-second one failed after 30 seconds, where the page gives a default of 10. With startup_timeout_sec = 5 it failed after 5. If the number matters, set it."
 ---
 
 A nightly job runs an agent over the day's merged pull requests and asks it to save the decisions to the team's memory server. At 02:10 the server has a bad minute: a deploy, a cold start, a database that answers late. The agent's write comes back with an error. The agent says so, in one polite sentence, to nobody. The job exits 0 and the dashboard is green.
@@ -270,6 +283,50 @@ What the product does about the rest of this guide:
 - **It does not merge notes that say the same thing in other words.** The 30-minute fold compares the text, not the meaning. A model that rephrases the note on its second try leaves two documents, so keep the search before the retry, and write anything with a name by key.
 - **It does not set your timeouts.** `timeout`, `MCP_TIMEOUT`, `startup_timeout_sec` and `tool_timeout_sec` live in your config and your environment.
 - **What we ran and what we did not.** Every row in the three lab tables, the gate over fifteen Claude Code outputs and the `CLAUDE.md` rerun, on one Linux machine, against a local server with dummy data, one run per case. The model's wording will vary between runs and models; the exit codes, the request counts and the harness's error strings are what we would expect to hold. Our Codex was not signed in: its rows show the start of the connection, and no tool call ran, so `tool_timeout_sec` is documentation only. We did not run Grok Build; its column is documentation only. We did not test a stdio server, a connection that drops between calls, or a server that sends progress notifications. We did not run any of this against ValorBrain's production endpoint: nobody should inject faults there, and the product section comes from its documentation, its engine's code for the 30-minute fold, and one call to the public health route.
+
+## Frequently asked questions
+
+<details>
+<summary>Does claude -p exit with an error when an MCP tool call fails?</summary>
+
+No. In our lab on November 30, 2026, with Claude Code 2.1.329, the exit code was 0 in all ten runs where the note was not saved: HTTP 500, 429 and 401, a closed socket, a rejected write, a timeout and a server that never connected. The model said so in its last sentence each time. A job that checks only the exit code reports all ten as a success.
+
+</details>
+
+<details>
+<summary>What happens when an MCP server is slow to start in Claude Code?</summary>
+
+MCP_TIMEOUT defaults to 30,000 ms. In our runs a server that needed 20 seconds was waited for, and one that needed 45 was not: the run went on with status failed and no memory tools at all. With MCP_TIMEOUT=60000 the same 45-second server connected and the note was saved. In our claude -p runs, a server that missed the window was gone for the whole run.
+
+</details>
+
+<details>
+<summary>How long does Claude Code wait for an MCP tool call that never answers?</summary>
+
+With default settings our silent call was aborted after 300 seconds, the five-minute idle window for HTTP servers. With a timeout of 5000 on the server entry, the same call ended in 5 seconds. That timeout is a hard limit per call, values below 1000 are ignored, and it applies to every tool of that server, so set it above your slowest legitimate call.
+
+</details>
+
+<details>
+<summary>Does Claude Code retry a failed MCP tool call?</summary>
+
+Not in our runs. On a 500, a 429 and a closed socket the server received exactly one request, and Retry-After: 30 on the 429 was not waited for. The exception was 401: for each attempt by the model, Claude Code opened a new session and sent the call once more. In four runs the model chose not to send the write again, because a retry could save the note twice.
+
+</details>
+
+<details>
+<summary>How do I make a scheduled agent job fail when the memory write failed?</summary>
+
+Run claude -p with --output-format stream-json --verbose and read the stream: the init event carries each server's status and every tool result says whether it was an error. The guide's check-memory-run.sh gate, written with jq, exits 2 when the server was not connected at the start and 3 when the last call to one of its tools failed. It does not catch a run that never called the server, or a server that answers success and stores nothing.
+
+</details>
+
+<details>
+<summary>What do required and startup_timeout_sec do in Codex?</summary>
+
+With codex-cli 0.156.1, required = true made the run stop before any model call when the server was not ready. Without it, Codex did not wait for a 15-second handshake. With it, a 15-second handshake was waited for and a 40-second one failed after 30 seconds, where the page gives a default of 10. With startup_timeout_sec = 5 it failed after 5. If the number matters, set it.
+
+</details>
 
 ## Checklist
 
