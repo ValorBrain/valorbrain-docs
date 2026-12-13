@@ -166,29 +166,47 @@ On a working connection the text is longer. After the rules, the server adds up 
 
 ## Frequently asked questions
 
-### How many tokens does a memory MCP server add to each session?
+<details>
+<summary>How many tokens does a memory MCP server add to each session?</summary>
 
 Measured on November 28, 2026: ValorBrain's default toolset has 36 tools whose definitions come to about 6,767 estimated tokens, plus about 670 for the server instructions. The reference memory server has 9 tools at about 2,012. The estimates are characters divided by four; in Claude Code, /context gives the real number.
 
-### Does Claude Code load every MCP tool definition at session start?
+</details>
+
+<details>
+<summary>Does Claude Code load every MCP tool definition at session start?</summary>
 
 Not by default. Claude Code defers MCP tools: only tool names and server instructions load at session start, and a definition loads through tool search when a task needs it. ENABLE_TOOL_SEARCH changes this, and some models and deployments load everything upfront.
 
-### How do I make Claude Code always load a memory server's tools?
+</details>
+
+<details>
+<summary>How do I make Claude Code always load a memory server's tools?</summary>
 
 Set alwaysLoad to true on that server in its MCP configuration. Startup then waits for the server, up to the 5-second connect timeout, and the whole tool set sits in the context window of every session.
 
-### How do I trim a memory server's tools in Codex?
+</details>
+
+<details>
+<summary>How do I trim a memory server's tools in Codex?</summary>
 
 List the tools you want in enabled_tools under the server's entry in config.toml. Nine ValorBrain tools measure about 2,284 estimated tokens, a third of the full set, but the agent cannot call what you leave out.
 
-### Why can deferred tools make an agent skip the memory?
+</details>
+
+<details>
+<summary>Why can deferred tools make an agent skip the memory?</summary>
 
 With definitions deferred, the agent sees only tool names and the server instructions, which Claude Code cuts at 4,096 characters. Nobody asks it to consult the memory, so the call-first rule has to sit early in the instructions, in the rules file, or in a hook that runs at session start.
 
-### How do I measure my own MCP server's context cost?
+</details>
+
+<details>
+<summary>How do I measure my own MCP server's context cost?</summary>
 
 Run mcp-tools-cost.mjs, the single-file script with no dependencies linked in this guide, against the server's URL or its stdio command. It calls initialize and tools/list and prints the tool count, the definitions size, the names size and the instructions size.
+
+</details>
 
 ## Checklist
 

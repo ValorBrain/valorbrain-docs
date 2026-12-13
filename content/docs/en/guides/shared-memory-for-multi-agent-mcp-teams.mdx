@@ -100,29 +100,47 @@ These are our numbers, not a benchmark. They tell you the loop runs every day, n
 
 ## Frequently asked questions
 
-### Why do Claude Code, Cursor and Codex agents contradict decisions the team already made?
+<details>
+<summary>Why do Claude Code, Cursor and Codex agents contradict decisions the team already made?</summary>
 
 Each session starts from zero, and the decision usually lives in a chat, not in the files the agent reads. Without a shared memory read at the start of the turn, each agent reasons from its own context.
 
-### Isn't RAG over the docs enough?
+</details>
+
+<details>
+<summary>Isn't RAG over the docs enough?</summary>
 
 RAG answers what a document says. When a new decision invalidates twenty documents, a similarity search returns old and new alike, with no way to know which one wins. Dated, keyed facts with an authority answer what is true now.
 
-### What are the four calls of the session loop?
+</details>
+
+<details>
+<summary>What are the four calls of the session loop?</summary>
 
 memory_prepare at the start of the turn, memory_retrieve only if prepare was not enough, memory_store for what is durable (a decision with the options rejected, a bug with its root cause, a lesson), and memory_used to declare which memories carried the answer.
 
-### Which harnesses can run memory_prepare automatically?
+</details>
+
+<details>
+<summary>Which harnesses can run memory_prepare automatically?</summary>
 
 Claude Code, Codex, Kiro and Gemini CLI, through a hook on each prompt. Cursor gets a hook at session start only. Clients without hooks get MCP only, so put the loop in the project's rules file.
 
-### What do the ValorBrain hooks send?
+</details>
+
+<details>
+<summary>What do the ValorBrain hooks send?</summary>
 
 On harnesses with a prompt hook, each turn's prompt, up to 8,000 characters, goes to the memory engine. Run npx -y @valorbrain/connect@latest --prompt off, or set VALORBRAIN_SEND_PROMPT=off for the whole machine, to keep prompts out.
 
-### What happens when an agent writes a new value over a person's decision?
+</details>
+
+<details>
+<summary>What happens when an agent writes a new value over a person's decision?</summary>
 
 If the person's decision is a keyed fact with human authority, the agent's write does not replace it: it waits as a proposal until a person approves it. The order is human, then designated, then import, then agent. A write from the same or a higher authority supersedes the older value for that key.
+
+</details>
 
 ## Checklist
 

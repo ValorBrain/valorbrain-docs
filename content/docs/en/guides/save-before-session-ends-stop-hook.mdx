@@ -117,25 +117,40 @@ Whatever you use, save one entry per decision with its date. "PR 42 approved aft
 
 ## FAQ
 
-### Why does Claude Code end a session without saving to memory, even when CLAUDE.md tells it to?
+<details>
+<summary>Why does Claude Code end a session without saving to memory, even when CLAUDE.md tells it to?</summary>
 
 A rule in CLAUDE.md or in a memory file is an instruction to the model, and the model decides when to follow it. Nothing in Claude Code checks that a save happened before a turn or a session ends. Issue #108351 reporting this was closed as a duplicate of #108349, which is still open, and #114641 re-raised it on December 6, 2026. To make the save a condition rather than a request, check it in a hook.
 
-### Can a Claude Code hook stop a session from ending until memory is saved?
+</details>
+
+<details>
+<summary>Can a Claude Code hook stop a session from ending until memory is saved?</summary>
 
 A Stop hook can refuse to end the turn: it returns decision block with a reason, and Claude keeps working with that reason as its next instruction. On the second try the input has `stop_hook_active` true. Claude Code ends the turn after 8 consecutive continuations, but the count resets each time Claude calls a tool, so a hook that keeps blocking while a save keeps failing can loop with no cap. The script in this guide blocks once, then lets the turn end and leaves a note for the next session.
 
-### Does the Stop hook run when I press Ctrl+C or the session hits max turns?
+</details>
+
+<details>
+<summary>Does the Stop hook run when I press Ctrl+C or the session hits max turns?</summary>
 
 No. Anthropic's hooks reference says Stop does not run after a user interrupt, and API errors fire StopFailure instead. In our test, a claude -p run that hit `--max-turns 1` ended with error_max_turns and no Stop event. SessionEnd did run in that case, but SessionEnd cannot block, so all it can do is leave a note.
 
-### How does the next Claude Code session find the work the last one did not save?
+</details>
+
+<details>
+<summary>How does the next Claude Code session find the work the last one did not save?</summary>
 
 The transcript of every session is a .jsonl file under ~/.claude/projects/. A SessionEnd hook can write that path to a note, and a SessionStart hook in the next session can return it as `additionalContext`, which Claude reads before the first prompt. In our test the next session's first model request carried the previous session's id, time and transcript path.
 
-### Does a failed save tool call count as saved?
+</details>
+
+<details>
+<summary>Does a failed save tool call count as saved?</summary>
 
 Not with this script. A tool that returns an error fires PostToolUseFailure, not PostToolUse, and the script only clears the unsaved mark on PostToolUse. In our test, an MCP save that returned isError kept the mark, the session ended after the second Stop, and the note for the next session was written.
+
+</details>
 
 ## Checklist
 

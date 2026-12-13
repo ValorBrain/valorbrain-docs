@@ -162,25 +162,40 @@ Two rows matter more than they look. A release makes the key free, and nothing r
 
 ## FAQ
 
-### Can a Claude Code scheduled task run twice?
+<details>
+<summary>Can a Claude Code scheduled task run twice?</summary>
 
 Yes, and Anthropic fixed one way it happened: the 2.1.341 changelog, released on December 9, 2026, says "Fixed scheduled tasks sometimes running in several sessions at once" and "Fixed background sessions sometimes repeating their first prompt or a tool call after a restart". 2.1.340 fixed `claude respawn --all` repeating shell commands that had already run. Updating closes those causes. A job scheduled on two machines, a retry after a timeout or a cron and a background session that overlap still run the same work twice.
 
-### How do I stop two Claude Code sessions from sending the same message?
+</details>
+
+<details>
+<summary>How do I stop two Claude Code sessions from sending the same message?</summary>
 
 Make the side effect take a claim first. The hook in this guide runs on `PreToolUse` for the calls you mark as side effects (sends, comments, new PRs, POST requests), creates a claim file with `O_CREAT|O_EXCL`, and denies the call in any other session that tries the same one. The model reads the reason as the tool result. In our run of two `claude -p` sessions started at once, one reply went out instead of two.
 
-### What happens if the session dies after the side effect and before the hook records it?
+</details>
+
+<details>
+<summary>What happens if the session dies after the side effect and before the hook records it?</summary>
 
 The claim stays in the running state. The hook does not retake it on its own, because the email may already have left. After `SIDE_EFFECT_PENDING` seconds (900 by default) it denies with a message that names the claim file and asks a person to check the destination before deleting it. A call that timed out or was interrupted is kept the same way, as `unknown`, and denied right away. Retrying automatically is exactly how the duplicate gets sent.
 
-### Does a claim file work when the same job runs on a laptop and in CI?
+</details>
+
+<details>
+<summary>Does a claim file work when the same job runs on a laptop and in CI?</summary>
 
 No. A file on one disk only stops sessions on that machine. For two machines the claim has to live somewhere both reach. The hook can take a ValorBrain lease (`POST /api/v1/leases/acquire`) next to the file; in our test against the production API, of five concurrent acquires on the same key one got 201 and four got 409 with the holder.
 
-### Is a lease the same as a record that the action was done?
+</details>
+
+<details>
+<summary>Is a lease the same as a record that the action was done?</summary>
 
 No. A lease says who holds a key until when, at most 24 hours. If the holder releases it, the next caller acquires it again and nothing says the work already happened. Keep the lease until it expires for actions that must not repeat, and record what was done, with a reference like the Message-ID or the PR URL, where the next run reads it.
+
+</details>
 
 ## Checklist
 

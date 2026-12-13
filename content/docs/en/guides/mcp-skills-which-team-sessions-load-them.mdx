@@ -150,29 +150,47 @@ A skill can still tell the agent which tool to call. A tool result is never the 
 
 ## Frequently asked questions
 
-### Does claude -p load skills from an MCP server?
+<details>
+<summary>Does claude -p load skills from an MCP server?</summary>
 
 No. Anthropic's docs list claude -p, GitHub Actions, the Agent SDK, cloud sessions and claude remote-control server mode among the sessions where MCP skills are not supported. A rule a CI job must follow belongs in the committed instruction file or in a tool result.
 
-### Why does a Team plan member see the server's tools but no skill?
+</details>
+
+<details>
+<summary>Why does a Team plan member see the server's tools but no skill?</summary>
 
 On Team and Enterprise, for members who sign in with /login, MCP skills are off until an admin turns them on: the Skills over MCP switch in Organization settings > Connectors for claude.ai connectors, and disableDirectMcpSkills set to false in managed settings for every other server.
 
-### Which Claude Code version loads skills from MCP servers?
+</details>
+
+<details>
+<summary>Which Claude Code version loads skills from MCP servers?</summary>
 
 Version 2.1.331 or later, published to npm on November 23, 2026, with a Fable model or Claude Opus 4.8, Sonnet 5, Haiku 5.5 or later, and a server that speaks MCP revision 2026-07-28 or later.
 
-### Does DISABLE_TELEMETRY=0 keep MCP skills on?
+</details>
+
+<details>
+<summary>Does DISABLE_TELEMETRY=0 keep MCP skills on?</summary>
 
 No. DISABLE_TELEMETRY turns off feature-flag fetching with any non-empty value, 0 and false included, and MCP skills need flag fetching. The same happens when an organization sets it in the env block of managed settings.
 
-### Can a team pre-approve the skills of a server shared in .mcp.json?
+</details>
+
+<details>
+<summary>Can a team pre-approve the skills of a server shared in .mcp.json?</summary>
 
 No. An allow rule for a server's skills works in user or managed settings, for servers added at user or local scope and for managed servers, but not for connectors, .mcp.json servers or plugin servers. In auto mode, the default, a changed skill loads without a prompt.
 
-### Where should a rule every agent run must follow live?
+</details>
+
+<details>
+<summary>Where should a rule every agent run must follow live?</summary>
 
 In the instruction file committed to the repository (CLAUDE.md, AGENTS.md) when it is a standing rule, and behind a tool call when it is a fact that changes, such as a dated keyed fact in ValorBrain read with memory_prepare. Tool results reach claude -p, the Agent SDK, Codex and Cursor; MCP skills do not.
+
+</details>
 
 ## Checklist
 

@@ -162,25 +162,40 @@ Duas linhas pesam mais do que parece. Um release deixa a chave livre, e nada lem
 
 ## FAQ
 
-### Uma tarefa agendada do Claude Code pode rodar duas vezes?
+<details>
+<summary>Uma tarefa agendada do Claude Code pode rodar duas vezes?</summary>
 
 Pode, e a Anthropic corrigiu um dos jeitos: o changelog da 2.1.341, lançada em 9 de dezembro de 2026, diz "Fixed scheduled tasks sometimes running in several sessions at once" e "Fixed background sessions sometimes repeating their first prompt or a tool call after a restart". A 2.1.340 corrigiu o `claude respawn --all` repetindo comandos de shell que já tinham rodado. Atualizar fecha essas causas. Um job agendado em duas máquinas, um retry depois de timeout ou um cron e uma sessão em segundo plano que se sobrepõem continuam fazendo o mesmo trabalho duas vezes.
 
-### Como impedir que duas sessões do Claude Code mandem a mesma mensagem?
+</details>
+
+<details>
+<summary>Como impedir que duas sessões do Claude Code mandem a mesma mensagem?</summary>
 
 Faça o efeito colateral reservar antes. O hook deste guia roda no `PreToolUse` nas chamadas que você marca como efeito colateral (envios, comentários, PRs novos, requisições POST), cria um arquivo de reserva com `O_CREAT|O_EXCL` e nega a chamada em qualquer outra sessão que tente a mesma. O modelo lê o motivo como resultado da ferramenta. No nosso teste com duas sessões de `claude -p` abertas ao mesmo tempo, saiu uma resposta em vez de duas.
 
-### E se a sessão morrer depois do efeito colateral e antes de o hook registrar?
+</details>
+
+<details>
+<summary>E se a sessão morrer depois do efeito colateral e antes de o hook registrar?</summary>
 
 A reserva fica no estado running. O hook não a retoma sozinho, porque o e-mail pode já ter saído. Depois de `SIDE_EFFECT_PENDING` segundos (900 por padrão), ele nega com uma mensagem que mostra o arquivo da reserva e pede que uma pessoa confira o destino antes de apagá-lo. Uma chamada que estourou o tempo ou foi interrompida fica guardada do mesmo jeito, como `unknown`, e é negada na hora. Tentar de novo automaticamente é justamente como a duplicata sai.
 
-### Um arquivo de reserva funciona quando o mesmo job roda no notebook e no CI?
+</details>
+
+<details>
+<summary>Um arquivo de reserva funciona quando o mesmo job roda no notebook e no CI?</summary>
 
 Não. Um arquivo num disco só segura as sessões daquela máquina. Para duas máquinas, a reserva precisa morar num lugar que as duas alcancem. O hook pode pegar um lease do ValorBrain (`POST /api/v1/leases/acquire`) junto com o arquivo; no nosso teste contra a API de produção, de cinco acquires simultâneos na mesma chave um recebeu 201 e quatro receberam 409 com o dono.
 
-### Um lease é o mesmo que o registro de que a ação foi feita?
+</details>
+
+<details>
+<summary>Um lease é o mesmo que o registro de que a ação foi feita?</summary>
 
 Não. Um lease diz quem segura uma chave até quando, por no máximo 24 horas. Se o dono libera, o próximo pega de novo e nada diz que o trabalho já foi feito. Para ações que não podem se repetir, deixe o lease expirar sozinho, e registre o que foi feito, com uma referência como o Message-ID ou a URL do PR, onde a próxima execução lê.
+
+</details>
 
 ## Checklist
 

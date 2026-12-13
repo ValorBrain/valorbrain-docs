@@ -127,25 +127,40 @@ Note `state.json`: it's under `agent-memory/`, but the exemption covers Markdown
 
 ## Frequently asked questions
 
-### Why can't a Claude desktop session write to the .claude folder anymore?
+<details>
+<summary>Why can't a Claude desktop session write to the .claude folder anymore?</summary>
 
 Since Claude desktop 18.19841.1 (December 1, 2026), a session started by another session in the same folder, without a worktree of its own, can't write under that folder's .claude/ or CLAUDE.md: auto and bypass mode refuse, the other modes ask, and an unattended session is refused. The check is a guard in the desktop app that runs before the CLI's permissions, so allow rules don't change it.
 
-### Does an allow rule like `Edit(.claude/**)` let Claude Code write to .claude?
+</details>
+
+<details>
+<summary>Does an allow rule like `Edit(.claude/**)` let Claude Code write to .claude?</summary>
 
 No. In our CLI test on 2.1.329, a Write to .claude/seats/ or .claude/skills/ still asked in default and acceptEdits mode with `Write(.claude/**)` and `Edit(.claude/**)` in the allow list, and dontAsk denied it even with --allowedTools Write. Only bypassPermissions wrote it.
 
-### Which paths under .claude can an agent still write?
+</details>
+
+<details>
+<summary>Which paths under .claude can an agent still write?</summary>
 
 Anthropic's permission docs exempt .claude/worktrees/ and Markdown under .claude/agent-memory/, plus plan files and auto memory outside the repo. In our CLI test, .claude/agent-memory/coord/notes.md was written in all five modes. Whether the desktop guard exempts the same paths is not confirmed.
 
-### How do I fix a workflow that writes handoffs into .claude?
+</details>
+
+<details>
+<summary>How do I fix a workflow that writes handoffs into .claude?</summary>
 
 Move every file an agent writes while it works (handoffs, ledgers, status markers, notes) out of .claude/, to a folder like agent-notes/ or to a tool call, and keep .claude/ for config that a person changes from a session they opened. The audit script in this guide lists which files to move.
 
-### Does bypassPermissions skip the .claude protection?
+</details>
+
+<details>
+<summary>Does bypassPermissions skip the .claude protection?</summary>
 
 In the CLI, yes: in our test, bypassPermissions wrote every path we tried, .claude/settings.local.json included. In the desktop app, no: the guard refuses .claude/ writes in bypass and auto mode for sessions started by another session.
+
+</details>
 
 ## Checklist
 

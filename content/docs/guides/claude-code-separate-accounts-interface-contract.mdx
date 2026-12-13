@@ -233,25 +233,40 @@ Em 9 de dezembro de 2026, lemos as páginas públicas da Anthropic de [mensagem 
 
 ## Perguntas frequentes
 
-### O Claude Code manda mensagem para a sessão de um colega em outra conta?
+<details>
+<summary>O Claude Code manda mensagem para a sessão de um colega em outra conta?</summary>
 
 Até esta data, o Claude Code documenta mensagem entre sessões da mesma pessoa, nesta máquina, em outra máquina ou na nuvem. Não documenta um canal first-class entre contas com aprovação do receptor.
 
-### O ValorBrain entrega mensagem dentro de uma sessão aberta do Claude Code?
+</details>
+
+<details>
+<summary>O ValorBrain entrega mensagem dentro de uma sessão aberta do Claude Code?</summary>
 
 Não. O ValorBrain é uma camada de memória e coordenação: fatos, decisões, handoffs e briefings. Ele não injeta mensagem numa sessão já aberta do Claude Code nem aprova trabalho interativamente.
 
-### O que deve virar keyed fact num contrato de interface?
+</details>
+
+<details>
+<summary>O que deve virar keyed fact num contrato de interface?</summary>
 
 A versão e o estado atuais: versão vigente, janela de migração, dono, próxima revisão e o que um agente precisa saber antes de editar qualquer lado. O motivo fica numa memória de decisão ligada à chave.
 
-### O que continua no issue tracker?
+</details>
+
+<details>
+<summary>O que continua no issue tracker?</summary>
 
 Para trabalho que atravessa uma fronteira de confiança, a issue ou o pull request continua sendo o sistema externo de registro. Espelhe a decisão na memória depois de aceita; não cole cada comentário na memória.
 
-### Memória substitui CI?
+</details>
+
+<details>
+<summary>Memória substitui CI?</summary>
 
 Não. A memória diz à próxima sessão o que foi decidido e por quê; a CI ainda precisa rejeitar código que implementa o frame, endpoint ou schema errado.
+
+</details>
 
 ## Checklist
 
