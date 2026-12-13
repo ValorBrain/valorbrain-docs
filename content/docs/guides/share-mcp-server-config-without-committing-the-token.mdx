@@ -5,13 +5,13 @@ faq:
   - question: "É seguro commitar o .mcp.json no git?"
     answer: "Sim, se o arquivo guarda o nome de uma variável e não o valor. O claude mcp add com o header Authorization colado mostra [REDACTED] na tela e mesmo assim grava o token em texto puro no .mcp.json. Escreva o marcador no lugar, entre aspas simples na linha de comando, deixe o valor no ambiente de cada pessoa e não dê valor padrão ao marcador de um token: valor padrão é valor commitado."
   - question: "O que acontece no Claude Code quando a variável de ambiente não está definida?"
-    answer: "A config carrega mesmo assim e a sessão começa. No nosso laboratório, com o Claude Code 2.1.329, o servidor recebeu o próprio texto do marcador como bearer e recusou, o status no evento init ficou failed e o claude -p saiu com 0. O claude mcp list cita a variável que falta; nada mais na tela cita."
+    answer: "A config carrega mesmo assim e a sessão começa. No nosso laboratório, com o Claude Code 2.1.329, o servidor recebeu o próprio texto do marcador como bearer e recusou, o status no evento init ficou failed e o claude -p saiu com 0. O claude mcp list e o /mcp citam a variável que falta; a sessão em si não mostra nada."
   - question: "Por que o servidor MCP recebe um bearer vazio com a variável definida?"
-    answer: "Para servidor remoto, o Claude Code lê como vazio um conjunto documentado de variáveis de credencial, definidas ou não, sem aviso: as chaves da própria Anthropic, as do seu provedor de nuvem e outras como NPM_TOKEN e HTTPS_PROXY. Com NPM_TOKEN o servidor do laboratório recebeu Bearer e nada depois, e o único rastro foi uma linha WARN no log de debug. Dê ao servidor um nome de variável só dele."
+    answer: "Para servidor remoto, o Claude Code lê algumas variáveis de credencial como vazias, definidas ou não, sem aviso. A documentação dá exemplos, não a lista inteira: as chaves da própria Anthropic, as do seu provedor de nuvem, NPM_TOKEN e HTTPS_PROXY. Com NPM_TOKEN o servidor do laboratório recebeu Bearer e nada depois, e o único rastro foi uma linha WARN no log de debug. Dê ao servidor um nome de variável só dele."
   - question: "Como faço o Codex falhar quando o token falta?"
-    answer: "Ponha required = true no servidor dentro do .codex/config.toml. Sem isso, o codex exec não imprimiu nada sobre o servidor e não fez requisição com a variável ausente ou vazia. Com isso, o run termina na partida com um erro que cita a variável. A config do projeto é ignorada até o projeto ser marcado como confiável, então ponha esse passo nas notas de setup também."
+    answer: "Dê o nome da variável em bearer_token_env_var e ponha required = true no servidor dentro do .codex/config.toml. Sem isso, o codex exec não imprimiu nada sobre o servidor e não fez requisição com a variável ausente ou vazia. Com isso, o run termina na partida com um erro que cita a variável. A config do projeto é ignorada até o projeto ser marcado como confiável, então ponha esse passo nas notas de setup também."
   - question: "Como paro um run de CI que começou sem o servidor de memória?"
-    answer: "Rode o claude -p com --output-format stream-json --verbose e confira com jq se todo servidor em mcp_servers do evento system init tem status connected. No laboratório essa checagem imprimiu false e saiu com 1 quando a variável faltava. O runner recebe um token próprio do cofre de segredos dele, não um emprestado de uma pessoa."
+    answer: "Rode o claude -p com --output-format stream-json --verbose e confira com jq se todo servidor em mcp_servers do evento system init tem status connected. No laboratório essa checagem imprimiu false e saiu com 1 quando a variável faltava; não rodamos isso num runner de CI. O runner recebe um token próprio do cofre de segredos dele, não um emprestado de uma pessoa."
   - question: "Um token já está no histórico do git. O que faço primeiro?"
     answer: "Revogue no servidor. É o único passo que encerra a exposição: apagar a linha, dar force-push ou reescrever o histórico não alcança os clones e forks que já têm o token. Depois emita um token novo para o ambiente, ponha o marcador no arquivo, procure o token antigo no log do servidor e só no fim decida se reescreve o histórico."
 ---
@@ -301,23 +301,24 @@ Sim, se o arquivo guarda o nome de uma variável e não o valor. O claude mcp ad
 
 ### O que acontece no Claude Code quando a variável de ambiente não está definida?
 
-A config carrega mesmo assim e a sessão começa. No nosso laboratório, com o Claude Code 2.1.329, o servidor recebeu o próprio texto do marcador como bearer e recusou, o status no evento init ficou failed e o claude -p saiu com 0. O claude mcp list cita a variável que falta; nada mais na tela cita.
+A config carrega mesmo assim e a sessão começa. No nosso laboratório, com o Claude Code 2.1.329, o servidor recebeu o próprio texto do marcador como bearer e recusou, o status no evento init ficou failed e o claude -p saiu com 0. O claude mcp list e o /mcp citam a variável que falta; a sessão em si não mostra nada.
 
 ### Por que o servidor MCP recebe um bearer vazio com a variável definida?
 
-Para servidor remoto, o Claude Code lê como vazio um conjunto documentado de variáveis de credencial, definidas ou não, sem aviso: as chaves da própria Anthropic, as do seu provedor de nuvem e outras como NPM_TOKEN e HTTPS_PROXY. Com NPM_TOKEN o servidor do laboratório recebeu Bearer e nada depois, e o único rastro foi uma linha WARN no log de debug. Dê ao servidor um nome de variável só dele.
+Para servidor remoto, o Claude Code lê algumas variáveis de credencial como vazias, definidas ou não, sem aviso. A documentação dá exemplos, não a lista inteira: as chaves da própria Anthropic, as do seu provedor de nuvem, NPM_TOKEN e HTTPS_PROXY. Com NPM_TOKEN o servidor do laboratório recebeu Bearer e nada depois, e o único rastro foi uma linha WARN no log de debug. Dê ao servidor um nome de variável só dele.
 
 ### Como faço o Codex falhar quando o token falta?
 
-Ponha required = true no servidor dentro do .codex/config.toml. Sem isso, o codex exec não imprimiu nada sobre o servidor e não fez requisição com a variável ausente ou vazia. Com isso, o run termina na partida com um erro que cita a variável. A config do projeto é ignorada até o projeto ser marcado como confiável, então ponha esse passo nas notas de setup também.
+Dê o nome da variável em bearer_token_env_var e ponha required = true no servidor dentro do .codex/config.toml. Sem isso, o codex exec não imprimiu nada sobre o servidor e não fez requisição com a variável ausente ou vazia. Com isso, o run termina na partida com um erro que cita a variável. A config do projeto é ignorada até o projeto ser marcado como confiável, então ponha esse passo nas notas de setup também.
 
 ### Como paro um run de CI que começou sem o servidor de memória?
 
-Rode o claude -p com --output-format stream-json --verbose e confira com jq se todo servidor em mcp_servers do evento system init tem status connected. No laboratório essa checagem imprimiu false e saiu com 1 quando a variável faltava. O runner recebe um token próprio do cofre de segredos dele, não um emprestado de uma pessoa.
+Rode o claude -p com --output-format stream-json --verbose e confira com jq se todo servidor em mcp_servers do evento system init tem status connected. No laboratório essa checagem imprimiu false e saiu com 1 quando a variável faltava; não rodamos isso num runner de CI. O runner recebe um token próprio do cofre de segredos dele, não um emprestado de uma pessoa.
 
 ### Um token já está no histórico do git. O que faço primeiro?
 
 Revogue no servidor. É o único passo que encerra a exposição: apagar a linha, dar force-push ou reescrever o histórico não alcança os clones e forks que já têm o token. Depois emita um token novo para o ambiente, ponha o marcador no arquivo, procure o token antigo no log do servidor e só no fim decida se reescreve o histórico.
+
 ## Checklist
 
 - Nenhum arquivo do repositório guarda o valor de um token, e nenhum marcador de token tem `:-default`.
