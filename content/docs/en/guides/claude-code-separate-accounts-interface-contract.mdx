@@ -233,25 +233,40 @@ On December 9, 2026 we read Anthropic's public pages for [cross-session messagin
 
 ## FAQ
 
-### Can Claude Code message a teammate's session on another account?
+<details>
+<summary>Can Claude Code message a teammate's session on another account?</summary>
 
 At the time of writing, Claude Code documents cross-session messaging between your own sessions, on this machine, another machine or in the cloud. It does not document a first-class cross-account channel with recipient-side approval.
 
-### Can ValorBrain deliver a message into an open Claude Code session?
+</details>
+
+<details>
+<summary>Can ValorBrain deliver a message into an open Claude Code session?</summary>
 
 No. ValorBrain is a shared memory and coordination layer: facts, decisions, handoffs and briefings. It does not inject a message into an already open Claude Code session or approve work interactively.
 
-### What should be a keyed fact in an interface contract?
+</details>
+
+<details>
+<summary>What should be a keyed fact in an interface contract?</summary>
 
 The current version and state: the version in force, migration window, owner, next review date and anything an agent must know before editing either side. The rationale belongs in a linked decision memory.
 
-### What stays in the issue tracker?
+</details>
+
+<details>
+<summary>What stays in the issue tracker?</summary>
 
 For work that crosses a trust boundary, the issue or pull request stays as the external system of record. Mirror the decision into memory after it is accepted; do not paste every comment into memory.
 
-### Does memory replace CI?
+</details>
+
+<details>
+<summary>Does memory replace CI?</summary>
 
 No. Memory tells the next session what was decided and why; CI still has to reject code that implements the wrong frame, endpoint or schema.
+
+</details>
 
 ## Checklist
 

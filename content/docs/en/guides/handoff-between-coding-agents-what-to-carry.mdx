@@ -188,29 +188,47 @@ That leaves 82 handoffs not completed. The count does not separate work that is 
 
 ## Frequently asked questions
 
-### Is resume enough to hand work from one coding agent to another?
+<details>
+<summary>Is resume enough to hand work from one coding agent to another?</summary>
 
 Only in one case: you, in the same tool, in the same directory, soon after, in a session short enough that nothing was summarized. Each resume command reopens that tool's own sessions, latest depends on the directory you are in, and a resumed long session is a summary plus recent turns.
 
-### Can Codex pick up a Claude Code session?
+</details>
+
+<details>
+<summary>Can Codex pick up a Claude Code session?</summary>
 
 None of the tools' docs describes opening a session another tool started. Claude Code keeps transcripts as JSONL whose entry format is internal and changes between versions, so a script that converts one tool's transcript for another can break on any release.
 
-### What should a handoff between coding agents carry?
+</details>
+
+<details>
+<summary>What should a handoff between coding agents carry?</summary>
 
 Six things: the goal and the check that proves it is done, the state with verified and assumed kept apart, decisions with the reason and what was rejected, open questions for the recipient, what is in flight and must not be touched, and who it is for with its status.
 
-### Is a HANDOFF.md file on the branch enough?
+</details>
+
+<details>
+<summary>Is a HANDOFF.md file on the branch enough?</summary>
 
 For one repository and a handoff to yourself or one teammate, yes. It breaks in four places: an agent on another branch does not see it, nobody closes it after the merge, nothing says who has it, and there is no list of what is waiting for you.
 
-### How does a handoff work in ValorBrain?
+</details>
+
+<details>
+<summary>How does a handoff work in ValorBrain?</summary>
 
 team_handoff creates a record with a recipient, a summary of 5 to 500 characters, an optional list of up to 20 decisions and a status, pending or blocked_on_human. The reasons and the rejected approaches go in a memory of type handoff, which stays searchable after the item closes. The recipient sees open handoffs in team_briefing at session start and consumes the item when the work is done. A pending item nobody consumes leaves the briefing after 7 days.
 
-### How do I test a handoff?
+</details>
+
+<details>
+<summary>How do I test a handoff?</summary>
 
 Open a fresh session in a different tool, give it the repository and the handoff without the old conversation, and ask five questions: the goal and how we know it is done, what is verified and what is not, what was rejected and why, the next command, and what must not be touched. A guess means that item is missing.
+
+</details>
 
 ## Checklist
 

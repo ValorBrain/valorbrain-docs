@@ -188,29 +188,47 @@ Sobram 82 handoffs não concluídos. A contagem não separa o trabalho que ainda
 
 ## Perguntas frequentes
 
-### O resume basta para passar trabalho de um agente de código para outro?
+<details>
+<summary>O resume basta para passar trabalho de um agente de código para outro?</summary>
 
 Só num caso: você, na mesma ferramenta, na mesma pasta, pouco depois, numa sessão curta o bastante para nada ter sido resumido. Cada comando de resume reabre as sessões da própria ferramenta, a mais recente depende da pasta em que você está, e uma sessão longa retomada é um resumo mais os turnos recentes.
 
-### O Codex consegue retomar uma sessão do Claude Code?
+</details>
+
+<details>
+<summary>O Codex consegue retomar uma sessão do Claude Code?</summary>
 
 A documentação de nenhuma das ferramentas descreve abrir uma sessão que outra ferramenta começou. O Claude Code guarda as transcrições em JSONL num formato interno que muda entre versões, então um script que converte a transcrição de uma ferramenta para outra pode quebrar em qualquer release.
 
-### O que um handoff entre agentes de código precisa levar?
+</details>
+
+<details>
+<summary>O que um handoff entre agentes de código precisa levar?</summary>
 
 Seis coisas: o objetivo e a verificação que prova que acabou, o estado separando o verificado do suposto, as decisões com o motivo e o que foi descartado, as perguntas em aberto para quem recebe, o que está em andamento e não pode ser tocado, e para quem é, com o status.
 
-### Um arquivo HANDOFF.md na branch basta?
+</details>
+
+<details>
+<summary>Um arquivo HANDOFF.md na branch basta?</summary>
 
 Para um repositório e um handoff para você mesmo ou um colega, basta. Ele quebra em quatro pontos: um agente em outra branch não vê, ninguém fecha depois do merge, nada diz quem pegou, e não existe uma lista do que está esperando por você.
 
-### Como funciona um handoff no ValorBrain?
+</details>
+
+<details>
+<summary>Como funciona um handoff no ValorBrain?</summary>
 
 O team_handoff cria um registro com destinatário, um resumo de 5 a 500 caracteres, uma lista opcional de até 20 decisões e um status, pending ou blocked_on_human. Os motivos e o que foi descartado vão numa memória do tipo handoff, que continua pesquisável depois que o item fecha. Quem recebe vê os handoffs abertos no team_briefing do começo da sessão e fecha o item quando o trabalho termina. Um item pending que ninguém fecha sai do briefing depois de 7 dias.
 
-### Como testo um handoff?
+</details>
+
+<details>
+<summary>Como testo um handoff?</summary>
 
 Abra uma sessão nova em outra ferramenta, entregue o repositório e o handoff sem a conversa antiga e faça cinco perguntas: o objetivo e como saber que acabou, o que está verificado e o que não está, o que foi descartado e por quê, o próximo comando e o que não pode ser tocado. Um chute mostra o item que falta.
+
+</details>
 
 ## Checklist
 

@@ -150,25 +150,40 @@ A subagent in Claude Code inherits the parent's MCP tools, Explore and Plan incl
 
 ## FAQ
 
-### Why does Claude Code pass something from memory to a subagent as a fact?
+<details>
+<summary>Why does Claude Code pass something from memory to a subagent as a fact?</summary>
 
 A subagent starts from a brief the parent model writes. Nothing in Claude Code marks which sentences of that brief came from a memory note and which were checked in the session, so the model can write a note as 'Fact: ...' and the subagent has no way to tell. Issue #97139 reported it in September 2026 and was closed as not planned by the stale bot on December 5. #114523 re-raised it on December 6 and is open.
 
-### Does a Claude Code subagent see the auto memory MEMORY.md?
+</details>
+
+<details>
+<summary>Does a Claude Code subagent see the auto memory MEMORY.md?</summary>
 
 In our runs of Claude Code 2.1.329 the general-purpose subagent received the project's `MEMORY.md` index, labelled as the user's auto-memory, next to the `CLAUDE.md` files. The Explore subagent received neither. The subagents page we read on December 8, 2026 says the main conversation's auto memory isn't loaded into a subagent, so check what your version sends before relying on either.
 
-### Can a hook check what Claude Code tells a subagent before it starts?
+</details>
+
+<details>
+<summary>Can a hook check what Claude Code tells a subagent before it starts?</summary>
 
 Yes. A `PreToolUse` hook with the matcher `Agent` receives the delegation in `tool_input`, including `prompt` and `subagent_type`, and can return `permissionDecision` deny with a reason. The parent model gets the reason as the tool result and can delegate again. The script in this guide denies a delegation whose prompt has no Premises block with every line labelled checked or memory.
 
-### How do I make Explore and Plan follow a rule from CLAUDE.md?
+</details>
+
+<details>
+<summary>How do I make Explore and Plan follow a rule from CLAUDE.md?</summary>
 
 The built-in Explore and Plan agents start without your `CLAUDE.md` files. A `SubagentStart` hook can return `additionalContext`, and that reaches the subagent before its first prompt, Explore and Plan included. The one exception in the hooks reference is the built-in `web-fetch` agent, which runs `SubagentStart` hooks only from managed settings. In our run the text from a `SubagentStart` hook reached both Explore and general-purpose.
 
-### Does labelling a premise make the subagent verify it?
+</details>
+
+<details>
+<summary>Does labelling a premise make the subagent verify it?</summary>
 
 No. The label makes the source visible and the `SubagentStart` text asks the subagent to report each memory premise as confirmed, contradicted or not checked. Whether a model does that check is not something this test measured: the model in our runs was a fixed script.
+
+</details>
 
 ## Checklist
 

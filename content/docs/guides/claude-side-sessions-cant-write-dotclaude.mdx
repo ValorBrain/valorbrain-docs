@@ -127,25 +127,40 @@ Repare no `state.json`: está dentro de `agent-memory/`, mas a isenção cobre s
 
 ## Perguntas frequentes
 
-### Por que uma sessão do Claude desktop não consegue mais gravar na pasta .claude?
+<details>
+<summary>Por que uma sessão do Claude desktop não consegue mais gravar na pasta .claude?</summary>
 
 Desde o Claude desktop 18.19841.1 (1º de dezembro de 2026), uma sessão aberta por outra sessão na mesma pasta, sem worktree própria, não grava no .claude/ nem no CLAUDE.md daquela pasta: os modos auto e bypass recusam, os outros modos pedem permissão e uma sessão sem ninguém olhando é recusada. A checagem é uma trava do app desktop que roda antes das permissões da CLI, então as regras de allow não mudam nada.
 
-### Uma regra de allow como `Edit(.claude/**)` deixa o Claude Code gravar em .claude?
+</details>
+
+<details>
+<summary>Uma regra de allow como `Edit(.claude/**)` deixa o Claude Code gravar em .claude?</summary>
 
 Não. No nosso teste da CLI 2.1.329, um Write em .claude/seats/ ou .claude/skills/ continuou pedindo permissão nos modos default e acceptEdits com `Write(.claude/**)` e `Edit(.claude/**)` na lista de allow, e o dontAsk recusou mesmo com --allowedTools Write. Só o bypassPermissions gravou.
 
-### Quais caminhos dentro de .claude um agente ainda consegue gravar?
+</details>
+
+<details>
+<summary>Quais caminhos dentro de .claude um agente ainda consegue gravar?</summary>
 
 A documentação de permissões da Anthropic isenta .claude/worktrees/ e os Markdown em .claude/agent-memory/, além dos arquivos de plano e da auto memory fora do repositório. No nosso teste da CLI, .claude/agent-memory/coord/notes.md foi gravado nos cinco modos. Não está confirmado se a trava do desktop isenta os mesmos caminhos.
 
-### Como consertar um fluxo que grava handoffs em .claude?
+</details>
+
+<details>
+<summary>Como consertar um fluxo que grava handoffs em .claude?</summary>
 
 Tire de .claude/ todo arquivo que um agente escreve enquanto trabalha (handoffs, registros, marcadores de status, notas), para uma pasta como agent-notes/ ou para uma chamada de ferramenta, e deixe .claude/ para a configuração que uma pessoa muda a partir de uma sessão que ela mesma abriu. O script deste guia lista o que mover.
 
-### O bypassPermissions passa por cima da proteção do .claude?
+</details>
+
+<details>
+<summary>O bypassPermissions passa por cima da proteção do .claude?</summary>
 
 Na CLI, sim: no nosso teste o bypassPermissions gravou todos os caminhos que tentamos, .claude/settings.local.json inclusive. No app desktop, não: a trava recusa escrita em .claude/ nos modos bypass e auto para sessões abertas por outra sessão.
+
+</details>
 
 ## Checklist
 

@@ -150,29 +150,47 @@ Uma skill ainda pode dizer ao agente qual ferramenta chamar. Um resultado de fer
 
 ## Perguntas frequentes
 
-### O claude -p carrega skills de um servidor MCP?
+<details>
+<summary>O claude -p carrega skills de um servidor MCP?</summary>
 
 Não. A documentação da Anthropic põe claude -p, GitHub Actions, Agent SDK, sessões na nuvem e claude remote-control em modo servidor entre as sessões em que skills MCP não têm suporte. Regra que um job de CI precisa seguir vai no arquivo de instruções versionado ou num resultado de ferramenta.
 
-### Por que alguém no plano Team vê as ferramentas do servidor, mas nenhuma skill?
+</details>
+
+<details>
+<summary>Por que alguém no plano Team vê as ferramentas do servidor, mas nenhuma skill?</summary>
 
 No Team e no Enterprise, para quem entra com /login, skills MCP ficam desligadas até um admin ligar: a chave Skills over MCP em Organization settings > Connectors para connectors do claude.ai, e disableDirectMcpSkills com false nas configurações gerenciadas para todos os outros servidores.
 
-### Qual versão do Claude Code carrega skills de servidores MCP?
+</details>
+
+<details>
+<summary>Qual versão do Claude Code carrega skills de servidores MCP?</summary>
 
 A 2.1.331 ou mais nova, publicada no npm em 23 de novembro de 2026, com um modelo Fable ou Claude Opus 4.8, Sonnet 5, Haiku 5.5 ou mais novo, e um servidor que fale a revisão 2026-07-28 do MCP ou mais nova.
 
-### DISABLE_TELEMETRY=0 mantém as skills MCP ligadas?
+</details>
+
+<details>
+<summary>DISABLE_TELEMETRY=0 mantém as skills MCP ligadas?</summary>
 
 Não. DISABLE_TELEMETRY desliga a busca de feature flags com qualquer valor não vazio, 0 e false inclusive, e skills MCP dependem dessa busca. O mesmo acontece quando a organização define a variável no bloco env das configurações gerenciadas.
 
-### Dá para pré-aprovar as skills de um servidor compartilhado pelo .mcp.json?
+</details>
+
+<details>
+<summary>Dá para pré-aprovar as skills de um servidor compartilhado pelo .mcp.json?</summary>
 
 Não. Uma regra allow para as skills de um servidor vale em configurações de usuário ou gerenciadas, para servidores em escopo de usuário ou local e para servidores gerenciados, mas não para connectors, servidores do .mcp.json nem servidores de plugin. No modo auto, o padrão, uma skill alterada carrega sem pergunta.
 
-### Onde deve morar uma regra que todo run de agente precisa seguir?
+</details>
+
+<details>
+<summary>Onde deve morar uma regra que todo run de agente precisa seguir?</summary>
 
 No arquivo de instruções versionado no repositório (CLAUDE.md, AGENTS.md), quando é regra permanente, e atrás de uma chamada de ferramenta, quando é fato que muda, como um fato com chave e data no ValorBrain lido pelo memory_prepare. Resultado de ferramenta chega ao claude -p, ao Agent SDK, ao Codex e ao Cursor; skill MCP não.
+
+</details>
 
 ## Checklist
 

@@ -146,29 +146,47 @@ São números nossos, de um time só, não um benchmark, e não dizem nada sobre
 
 ## Perguntas frequentes
 
-### O que um time deve conferir antes de escolher um servidor MCP de memória?
+<details>
+<summary>O que um time deve conferir antes de escolher um servidor MCP de memória?</summary>
 
 Sete coisas: onde a memória fica e se uma segunda máquina chega nela, quem lê o quê e quem garante isso, o que acontece quando um valor muda, se a resposta volta com data e fonte, quem pode sobrescrever ou apagar o que uma pessoa decidiu, quem escreve a memória e o que sai da máquina para isso, e o que você exporta quando for embora.
 
-### O servidor de memória de referência do MCP serve para um time?
+</details>
+
+<details>
+<summary>O servidor de memória de referência do MCP serve para um time?</summary>
 
 Para um dev numa máquina, serve. Ele guarda um grafo de conhecimento num arquivo JSONL local e roda um processo por cliente. Dois processos podem dividir o arquivo por meio de um lock, mas o README diz que um sistema de arquivos de rede que não respeite a criação exclusiva de arquivo não pode ser compartilhado com segurança, e não descreve controle de acesso. Confira o seu antes de pôr o arquivo num drive compartilhado para uma segunda máquina.
 
-### O Mem0 MCP sobrescreve a memória quando um valor muda?
+</details>
+
+<details>
+<summary>O Mem0 MCP sobrescreve a memória quando um valor muda?</summary>
 
 O add não sobrescreve: a documentação do Mem0 diz que as memórias se acumulam. O update_memory sobrescreve o texto de uma memória, então um valor que mudou deixa duas afirmações guardadas, a menos que um agente ache a antiga e atualize ou apague.
 
-### Um namespace como group_id ou user_id é uma permissão?
+</details>
+
+<details>
+<summary>Um namespace como group_id ou user_id é uma permissão?</summary>
 
 Não. A documentação do Graphiti diz que o filtro de namespace não substitui a autorização da aplicação. Pergunte o que impede um agente de passar o ID de outro, e se dá para distinguir uma resposta vazia de uma permissão que falta.
 
-### Como testar um servidor MCP de memória numa tarde?
+</details>
+
+<details>
+<summary>Como testar um servidor MCP de memória numa tarde?</summary>
 
 Com dois agentes em duas ferramentas. Registre uma decisão pelo A, pergunte pelo B numa sessão nova, mude o valor e pergunte de novo, peça o valor numa data passada, faça o B sobrescrever sem nenhuma pessoa envolvida, grave algo privado pelo A, depois desligue a máquina A e rode a exportação.
 
-### Quando o ValorBrain é a escolha errada?
+</details>
+
+<details>
+<summary>Quando o ValorBrain é a escolha errada?</summary>
 
 Quando você precisa rodar o motor por conta própria fora de um contrato Enterprise, ou precisa ler o código. Não existe edição community e o código não é público.
+
+</details>
 
 ## Checklist
 
