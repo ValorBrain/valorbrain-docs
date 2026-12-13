@@ -3,15 +3,15 @@ title: "CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório: uma fonte s�
 description: "Claude Code, Grok Build e Codex leem arquivos de instrução diferentes. O que cada um carrega, como usar uma fonte só e onde guardar os valores que mudam."
 faq:
   - question: "O Claude Code lê o AGENTS.md?"
-    answer: "Lê, desde a v2.1.277, mas por padrão só quando não há CLAUDE.md, .claude/CLAUDE.md nem CLAUDE.local.md na pasta de trabalho ou acima dela. Comece o CLAUDE.md com o import @AGENTS.md para os dois carregarem, ou ponha Project instructions em claude-md-and-agents-md no /config, que cada pessoa configura porque o Claude Code ignora essa opção nos arquivos de settings commitados."
+    answer: "Lê, desde a v2.1.277, mas por padrão só quando não há CLAUDE.md, .claude/CLAUDE.md nem CLAUDE.local.md na pasta de trabalho ou acima dela. Comece o CLAUDE.md com o import @AGENTS.md para os dois carregarem, ou ponha Project instructions em claude-md-and-agents-md no /config, que cada pessoa configura, ou as managed settings da organização, porque o Claude Code ignora essa opção nos arquivos de settings do projeto e nos locais."
   - question: "Preciso manter CLAUDE.md, AGENTS.md e .cursor/rules sincronizados?"
-    answer: "Mantenha uma fonte só em vez de três cópias. Claude Code, Grok Build e Codex leem o AGENTS.md, então faça do AGENTS.md da raiz o arquivo compartilhado e deixe os arquivos de cada ferramenta enxutos. Não ponha regra compartilhada no AGENTS.override.md, que só o Codex lê."
+    answer: "Mantenha uma fonte só em vez de três cópias. Claude Code, Grok Build e Codex leem o AGENTS.md, então faça do AGENTS.md da raiz o arquivo compartilhado, comece o CLAUDE.md com @AGENTS.md, porque por padrão o Claude Code pula o AGENTS.md quando existe um CLAUDE.md, e deixe os arquivos de cada ferramenta enxutos. Não ponha regra compartilhada no AGENTS.override.md, que só o Codex lê."
   - question: "Regra por caminho funciona no Claude Code, no Grok Build e no Codex?"
-    answer: "Não. O paths: do .claude/rules e o globs: dos arquivos .mdc do .cursor/rules são formatos diferentes, e as duas superfícies do Grok Build leem arquivos diferentes no .cursor/rules. Um AGENTS.md aninhado na subpasta é a forma que os três entendem, embora cada um carregue em um momento diferente."
+    answer: "Não. O paths: do .claude/rules e o globs: dos arquivos .mdc do .cursor/rules são formatos diferentes, e as duas superfícies do Grok Build leem arquivos diferentes no .cursor/rules. Um AGENTS.md aninhado na subpasta é a forma que os três entendem, embora cada um carregue em um momento diferente. O Claude Code só lê nas sessões em que está lendo o AGENTS.md diretamente; com um CLAUDE.md na raiz, a subpasta precisa do próprio CLAUDE.md com @AGENTS.md."
   - question: "Como confiro quais arquivos de instrução uma ferramenta carregou?"
     answer: "No Claude Code, rode /context all e leia a lista em Memory files. No Codex, peça um resumo das instruções atuais com as aprovações em never. Na Agents Window do Grok Build, abra Customize e depois Rules, ou peça a um chat novo que cite o primeiro título das instruções dele."
   - question: "Por que um congelamento de deploy não deve ir no AGENTS.md?"
-    answer: "O arquivo é contexto, não trava, e vale por checkout: uma branch criada na semana passada carrega o arquivo da semana passada. Cópias fora do repositório, como os arquivos de usuário e as Team Rules do Grok Build, podem ganhar num conflito, e uma linha não tem data nem autor que o agente veja. Ponha o valor num registro datado que todo agente lê e deixe só um ponteiro no arquivo."
+    answer: "O arquivo é contexto, não trava, e vale por checkout: uma branch criada na semana passada carrega o arquivo da semana passada. Cópias fora do repositório, como os arquivos de usuário e as Team Rules do Grok Build, podem contradizer o arquivo, e uma Team Rule velha ganha o conflito, e uma linha não tem data nem autor que o agente veja. Ponha o valor num registro datado que todo agente lê e deixe só um ponteiro no arquivo."
   - question: "Como o ValorBrain guarda um valor que muda?"
     answer: "Como fato com chave, gravado com upsert_keyed_fact: uma chave, um valor, uma data as_of, a evidência e a autoridade. Um valor mais novo na mesma chave substitui o antigo, uma escrita de autoridade menor espera como proposta, e o keyed_facts_as_of devolve o que valia em qualquer data passada. O que precisa ser bloqueado, e não só lembrado, ainda pede uma checagem no CI ou um hook."
 ---
@@ -180,15 +180,15 @@ Nessa medição o time tinha 443 fatos com chave vigentes. São números nossos,
 
 ### O Claude Code lê o AGENTS.md?
 
-Lê, desde a v2.1.277, mas por padrão só quando não há CLAUDE.md, .claude/CLAUDE.md nem CLAUDE.local.md na pasta de trabalho ou acima dela. Comece o CLAUDE.md com o import @AGENTS.md para os dois carregarem, ou ponha Project instructions em claude-md-and-agents-md no /config, que cada pessoa configura porque o Claude Code ignora essa opção nos arquivos de settings commitados.
+Lê, desde a v2.1.277, mas por padrão só quando não há CLAUDE.md, .claude/CLAUDE.md nem CLAUDE.local.md na pasta de trabalho ou acima dela. Comece o CLAUDE.md com o import @AGENTS.md para os dois carregarem, ou ponha Project instructions em claude-md-and-agents-md no /config, que cada pessoa configura, ou as managed settings da organização, porque o Claude Code ignora essa opção nos arquivos de settings do projeto e nos locais.
 
 ### Preciso manter CLAUDE.md, AGENTS.md e .cursor/rules sincronizados?
 
-Mantenha uma fonte só em vez de três cópias. Claude Code, Grok Build e Codex leem o AGENTS.md, então faça do AGENTS.md da raiz o arquivo compartilhado e deixe os arquivos de cada ferramenta enxutos. Não ponha regra compartilhada no AGENTS.override.md, que só o Codex lê.
+Mantenha uma fonte só em vez de três cópias. Claude Code, Grok Build e Codex leem o AGENTS.md, então faça do AGENTS.md da raiz o arquivo compartilhado, comece o CLAUDE.md com @AGENTS.md, porque por padrão o Claude Code pula o AGENTS.md quando existe um CLAUDE.md, e deixe os arquivos de cada ferramenta enxutos. Não ponha regra compartilhada no AGENTS.override.md, que só o Codex lê.
 
 ### Regra por caminho funciona no Claude Code, no Grok Build e no Codex?
 
-Não. O paths: do .claude/rules e o globs: dos arquivos .mdc do .cursor/rules são formatos diferentes, e as duas superfícies do Grok Build leem arquivos diferentes no .cursor/rules. Um AGENTS.md aninhado na subpasta é a forma que os três entendem, embora cada um carregue em um momento diferente.
+Não. O paths: do .claude/rules e o globs: dos arquivos .mdc do .cursor/rules são formatos diferentes, e as duas superfícies do Grok Build leem arquivos diferentes no .cursor/rules. Um AGENTS.md aninhado na subpasta é a forma que os três entendem, embora cada um carregue em um momento diferente. O Claude Code só lê nas sessões em que está lendo o AGENTS.md diretamente; com um CLAUDE.md na raiz, a subpasta precisa do próprio CLAUDE.md com @AGENTS.md.
 
 ### Como confiro quais arquivos de instrução uma ferramenta carregou?
 
@@ -196,11 +196,12 @@ No Claude Code, rode /context all e leia a lista em Memory files. No Codex, peç
 
 ### Por que um congelamento de deploy não deve ir no AGENTS.md?
 
-O arquivo é contexto, não trava, e vale por checkout: uma branch criada na semana passada carrega o arquivo da semana passada. Cópias fora do repositório, como os arquivos de usuário e as Team Rules do Grok Build, podem ganhar num conflito, e uma linha não tem data nem autor que o agente veja. Ponha o valor num registro datado que todo agente lê e deixe só um ponteiro no arquivo.
+O arquivo é contexto, não trava, e vale por checkout: uma branch criada na semana passada carrega o arquivo da semana passada. Cópias fora do repositório, como os arquivos de usuário e as Team Rules do Grok Build, podem contradizer o arquivo, e uma Team Rule velha ganha o conflito, e uma linha não tem data nem autor que o agente veja. Ponha o valor num registro datado que todo agente lê e deixe só um ponteiro no arquivo.
 
 ### Como o ValorBrain guarda um valor que muda?
 
 Como fato com chave, gravado com upsert_keyed_fact: uma chave, um valor, uma data as_of, a evidência e a autoridade. Um valor mais novo na mesma chave substitui o antigo, uma escrita de autoridade menor espera como proposta, e o keyed_facts_as_of devolve o que valia em qualquer data passada. O que precisa ser bloqueado, e não só lembrado, ainda pede uma checagem no CI ou um hook.
+
 ## Checklist
 
 - Um `AGENTS.md` na raiz guarda as instruções compartilhadas. O `CLAUDE.md` começa com `@AGENTS.md` e acrescenta só o que é específico do Claude Code.

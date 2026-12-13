@@ -5,7 +5,7 @@ faq:
   - question: "Qual é o limite de tamanho do AGENTS.md no Codex?"
     answer: "O project_doc_max_bytes, 32 KiB (32.768 bytes) por padrão, somando os arquivos de instrução do projeto. Nas nossas rodadas com o codex-cli 0.156.1, o AGENTS.md global da pasta do Codex chegou inteiro ao modelo e não entrou nessa conta."
   - question: "O que acontece quando o AGENTS.md passa de 32 KiB?"
-    answer: "Nas nossas rodadas o Codex manteve o arquivo que passou do limite e cortou em exatamente 32.768 bytes, no meio de uma linha e de uma palavra. Nada na tela avisou, e o texto enviado ao modelo não tinha nota de que faltava algo. Com RUST_LOG=warn, o codex exec registra uma linha de truncating com o nome do arquivo; um arquivo deixado de fora inteiro não ganha linha nenhuma."
+    answer: "Nas nossas rodadas o Codex manteve o arquivo que passou do limite e cortou o texto somado em exatamente 32.768 bytes, no meio de uma linha e de uma palavra. Nada na tela avisou, e o texto enviado ao modelo não tinha nota de que faltava algo. Com RUST_LOG=warn, o codex exec registra uma linha de truncating com o nome do arquivo; um arquivo deixado de fora inteiro não ganha linha nenhuma."
   - question: "Qual AGENTS.md perde quando o orçamento acaba?"
     answer: "O mais perto da pasta em que você trabalha. O Codex põe os arquivos aninhados por último para que ganhem nos conflitos, e isso também faz deles os primeiros a sair. Com uma raiz de 30 KB, um arquivo aninhado de 8 KB ficou com 2.068 bytes; com uma raiz de 48 KB, ele nem foi enviado. O script de orçamento deste guia mostra onde cai o corte a partir da pasta em que você o roda."
   - question: "Como aumento o limite de instruções do Codex?"
@@ -13,7 +13,7 @@ faq:
   - question: "O Claude Code corta um CLAUDE.md longo?"
     answer: "Não nas nossas rodadas: um CLAUDE.md de 200 KB foi inteiro na primeira requisição com o Claude Code 2.1.329. A documentação dele sugere menos de 200 linhas por arquivo, porque arquivo longo gasta contexto e reduz a aderência. Ele também tira os comentários HTML antes de enviar, enquanto o Codex manda como texto e conta no orçamento."
   - question: "Como evito que o AGENTS.md cresça até o limite?"
-    answer: "Tire tudo o que tem data para acabar: congelamentos, sandboxes só de leitura, migrações, decisões que serão revistas e o histórico por trás das regras. Fique com os passos de build e teste, as convenções e as regras que valem até um pull request mudar. Uma regra que precisa valer em toda requisição numa parte do código fica no AGENTS.md daquela pasta, perto do topo."
+    answer: "Tire o que tem data para acabar, como congelamentos, sandboxes só de leitura e migrações, e também as decisões que serão revistas, o que uma execução descobriu e a próxima precisa saber, e o histórico por trás das regras. Fique com os passos de build e teste, as convenções e as regras que valem até um pull request mudar. Uma regra que precisa valer em toda requisição numa parte do código fica no AGENTS.md daquela pasta, perto do topo."
 ---
 
 Durante um ano, todo incidente neste repositório terminou do mesmo jeito: "põe no AGENTS.md". O arquivo da raiz está com 30 KB. O time de pagamentos mantém o próprio `services/payments/AGENTS.md`, de 8 KB, e na linha 40 está escrito: nunca chame o endpoint de reembolso real nos testes, use o stub de reembolso.
@@ -223,7 +223,7 @@ O project_doc_max_bytes, 32 KiB (32.768 bytes) por padrão, somando os arquivos 
 
 ### O que acontece quando o AGENTS.md passa de 32 KiB?
 
-Nas nossas rodadas o Codex manteve o arquivo que passou do limite e cortou em exatamente 32.768 bytes, no meio de uma linha e de uma palavra. Nada na tela avisou, e o texto enviado ao modelo não tinha nota de que faltava algo. Com RUST_LOG=warn, o codex exec registra uma linha de truncating com o nome do arquivo; um arquivo deixado de fora inteiro não ganha linha nenhuma.
+Nas nossas rodadas o Codex manteve o arquivo que passou do limite e cortou o texto somado em exatamente 32.768 bytes, no meio de uma linha e de uma palavra. Nada na tela avisou, e o texto enviado ao modelo não tinha nota de que faltava algo. Com RUST_LOG=warn, o codex exec registra uma linha de truncating com o nome do arquivo; um arquivo deixado de fora inteiro não ganha linha nenhuma.
 
 ### Qual AGENTS.md perde quando o orçamento acaba?
 
@@ -239,7 +239,8 @@ Não nas nossas rodadas: um CLAUDE.md de 200 KB foi inteiro na primeira requisi�
 
 ### Como evito que o AGENTS.md cresça até o limite?
 
-Tire tudo o que tem data para acabar: congelamentos, sandboxes só de leitura, migrações, decisões que serão revistas e o histórico por trás das regras. Fique com os passos de build e teste, as convenções e as regras que valem até um pull request mudar. Uma regra que precisa valer em toda requisição numa parte do código fica no AGENTS.md daquela pasta, perto do topo.
+Tire o que tem data para acabar, como congelamentos, sandboxes só de leitura e migrações, e também as decisões que serão revistas, o que uma execução descobriu e a próxima precisa saber, e o histórico por trás das regras. Fique com os passos de build e teste, as convenções e as regras que valem até um pull request mudar. Uma regra que precisa valer em toda requisição numa parte do código fica no AGENTS.md daquela pasta, perto do topo.
+
 ## Checklist
 
 - Você rodou o script de orçamento em toda pasta em que o time e o CI abrem o Codex, e nenhum arquivo aparece como `CUT` ou `NOT LOADED`.
