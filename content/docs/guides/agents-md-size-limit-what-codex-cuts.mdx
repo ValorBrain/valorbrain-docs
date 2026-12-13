@@ -1,6 +1,19 @@
 ---
 title: "AGENTS.md acima de 32 KiB: as regras que o Codex não lê"
 description: "O Codex corta no meio da linha, sem nada na tela, no arquivo mais perto do seu trabalho. O que o Claude Code faz com 200 KB e um script que mostra o seu corte."
+faq:
+  - question: "Qual é o limite de tamanho do AGENTS.md no Codex?"
+    answer: "O project_doc_max_bytes, 32 KiB (32.768 bytes) por padrão, somando os arquivos de instrução do projeto. Nas nossas rodadas com o codex-cli 0.156.1, o AGENTS.md global da pasta do Codex chegou inteiro ao modelo e não entrou nessa conta."
+  - question: "O que acontece quando o AGENTS.md passa de 32 KiB?"
+    answer: "Nas nossas rodadas o Codex manteve o arquivo que passou do limite e cortou o texto somado em exatamente 32.768 bytes, no meio de uma linha e de uma palavra. Nada na tela avisou, e o texto enviado ao modelo não tinha nota de que faltava algo. Com RUST_LOG=warn, o codex exec registra uma linha de truncating com o nome do arquivo; um arquivo deixado de fora inteiro não ganha linha nenhuma."
+  - question: "Qual AGENTS.md perde quando o orçamento acaba?"
+    answer: "O mais perto da pasta em que você trabalha. O Codex põe os arquivos aninhados por último para que ganhem nos conflitos, e isso também faz deles os primeiros a sair. Com uma raiz de 30 KB, um arquivo aninhado de 8 KB ficou com 2.068 bytes; com uma raiz de 48 KB, ele nem foi enviado. O script de orçamento deste guia mostra onde cai o corte a partir da pasta em que você o roda."
+  - question: "Como aumento o limite de instruções do Codex?"
+    answer: "Ponha project_doc_max_bytes = 65536 no config.toml, ou passe -c project_doc_max_bytes=65536 no codex exec. Isso trouxe de volta todas as regras nos nossos casos de 48 KB e de 40 + 8 KB. É uma configuração de cada máquina, então todo notebook e todo runner de CI precisa dela, e um arquivo maior custa mais em toda requisição."
+  - question: "O Claude Code corta um CLAUDE.md longo?"
+    answer: "Não nas nossas rodadas: um CLAUDE.md de 200 KB foi inteiro na primeira requisição com o Claude Code 2.1.329. A documentação dele sugere menos de 200 linhas por arquivo, porque arquivo longo gasta contexto e reduz a aderência. Ele também tira os comentários HTML antes de enviar, enquanto o Codex manda como texto e conta no orçamento."
+  - question: "Como evito que o AGENTS.md cresça até o limite?"
+    answer: "Tire o que tem data para acabar, como congelamentos, sandboxes só de leitura e migrações, e também as decisões que serão revistas, o que uma execução descobriu e a próxima precisa saber, e o histórico por trás das regras. Fique com os passos de build e teste, as convenções e as regras que valem até um pull request mudar. Uma regra que precisa valer em toda requisição numa parte do código fica no AGENTS.md daquela pasta, perto do topo."
 ---
 
 Durante um ano, todo incidente neste repositório terminou do mesmo jeito: "põe no AGENTS.md". O arquivo da raiz está com 30 KB. O time de pagamentos mantém o próprio `services/payments/AGENTS.md`, de 8 KB, e na linha 40 está escrito: nunca chame o endpoint de reembolso real nos testes, use o stub de reembolso.
@@ -201,6 +214,32 @@ No Claude Code e no Codex um hook busca a memória no início da sessão e a cad
 Vinte casos, uma rodada cada, numa máquina Linux, com repositórios descartáveis, texto de enchimento e substitutos locais para as duas APIs: treze no Codex e sete no Claude Code, e dois dos casos do Codex rodados de novo com `RUST_LOG=warn`. Nenhuma chamada ao modelo aconteceu, então o laboratório mostra o que cada modelo recebe, não o que ele faz com isso, e não mede aderência em arquivo longo. Não rodamos a TUI do Codex, a extensão de IDE nem as tarefas na nuvem do Codex, nem configuração de projeto do Codex, macOS ou Windows. O Grok Build não está instalado na máquina do laboratório: a coluna dele é só documentação, e o "sem teto" dele não foi medido. Não testamos as `.claude/rules/` do Claude Code nem os arquivos de subpasta carregados sob demanda.
 
 O laboratório é um script bash, um gerador de arquivos e os dois servidores substitutos. Eles montam tudo em `/tmp` e apagam no fim.
+
+## Perguntas frequentes
+
+### Qual é o limite de tamanho do AGENTS.md no Codex?
+
+O project_doc_max_bytes, 32 KiB (32.768 bytes) por padrão, somando os arquivos de instrução do projeto. Nas nossas rodadas com o codex-cli 0.156.1, o AGENTS.md global da pasta do Codex chegou inteiro ao modelo e não entrou nessa conta.
+
+### O que acontece quando o AGENTS.md passa de 32 KiB?
+
+Nas nossas rodadas o Codex manteve o arquivo que passou do limite e cortou o texto somado em exatamente 32.768 bytes, no meio de uma linha e de uma palavra. Nada na tela avisou, e o texto enviado ao modelo não tinha nota de que faltava algo. Com RUST_LOG=warn, o codex exec registra uma linha de truncating com o nome do arquivo; um arquivo deixado de fora inteiro não ganha linha nenhuma.
+
+### Qual AGENTS.md perde quando o orçamento acaba?
+
+O mais perto da pasta em que você trabalha. O Codex põe os arquivos aninhados por último para que ganhem nos conflitos, e isso também faz deles os primeiros a sair. Com uma raiz de 30 KB, um arquivo aninhado de 8 KB ficou com 2.068 bytes; com uma raiz de 48 KB, ele nem foi enviado. O script de orçamento deste guia mostra onde cai o corte a partir da pasta em que você o roda.
+
+### Como aumento o limite de instruções do Codex?
+
+Ponha project_doc_max_bytes = 65536 no config.toml, ou passe -c project_doc_max_bytes=65536 no codex exec. Isso trouxe de volta todas as regras nos nossos casos de 48 KB e de 40 + 8 KB. É uma configuração de cada máquina, então todo notebook e todo runner de CI precisa dela, e um arquivo maior custa mais em toda requisição.
+
+### O Claude Code corta um CLAUDE.md longo?
+
+Não nas nossas rodadas: um CLAUDE.md de 200 KB foi inteiro na primeira requisição com o Claude Code 2.1.329. A documentação dele sugere menos de 200 linhas por arquivo, porque arquivo longo gasta contexto e reduz a aderência. Ele também tira os comentários HTML antes de enviar, enquanto o Codex manda como texto e conta no orçamento.
+
+### Como evito que o AGENTS.md cresça até o limite?
+
+Tire o que tem data para acabar, como congelamentos, sandboxes só de leitura e migrações, e também as decisões que serão revistas, o que uma execução descobriu e a próxima precisa saber, e o histórico por trás das regras. Fique com os passos de build e teste, as convenções e as regras que valem até um pull request mudar. Uma regra que precisa valer em toda requisição numa parte do código fica no AGENTS.md daquela pasta, perto do topo.
 
 ## Checklist
 

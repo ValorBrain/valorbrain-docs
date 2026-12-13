@@ -1,6 +1,19 @@
 ---
 title: "One MCP config in the repo, no token in git"
 description: "Share an MCP server across Claude Code, Codex and Grok Build without committing a token, what we measured, and a gate for a missing variable."
+faq:
+  - question: "Is it safe to commit .mcp.json to git?"
+    answer: "Yes, if the file holds a variable name and not a value. claude mcp add with a pasted Authorization header prints [REDACTED] on screen and still writes the token in plain text to .mcp.json. Write the placeholder instead, in single quotes on the command line, keep the value in each person's environment, and give a token placeholder no default: a default is a committed value."
+  - question: "What happens in Claude Code when the environment variable is not set?"
+    answer: "The config still loads and the session starts. In our lab with Claude Code 2.1.329, the server received the placeholder text itself as the bearer and refused it, the status in the init event was failed, and claude -p exited 0. claude mcp list and /mcp name the missing variable; the session itself shows nothing."
+  - question: "Why does my MCP server get an empty bearer when the variable is set?"
+    answer: "Toward a remote server, Claude Code reads some credential variables as empty, set or not, with no warning. Its docs give examples, not the whole list: its own Anthropic keys, your cloud provider's, NPM_TOKEN and HTTPS_PROXY. With NPM_TOKEN the lab server received Bearer and nothing after it, and the only trace was a WARN line in the debug log. Give the server a variable name of its own."
+  - question: "How do I make Codex fail when the token is missing?"
+    answer: "Name the variable with bearer_token_env_var and add required = true to the server in .codex/config.toml. Without it, codex exec printed nothing about the server and made no request when the variable was missing or empty. With it, the run ends at start with an error that names the variable. The project config is ignored until the project is trusted, so put that step in the setup notes too."
+  - question: "How do I stop a CI run that started without the memory server?"
+    answer: "Run claude -p with --output-format stream-json --verbose and check with jq that every server in mcp_servers of the system init event has status connected. In the lab that check printed false and exited 1 when the variable was missing; we did not run it on a CI runner. The runner gets its own token from its secret store, not one borrowed from a person."
+  - question: "A token is already in the git history. What do I do first?"
+    answer: "Revoke it on the server. That is the only step that ends the exposure: deleting the line, force-pushing or rewriting history does not reach the clones and forks that already have it. Then issue a new token into the environment, put the placeholder in the file, read the server log for the old token, and decide about rewriting history last."
 ---
 
 You add the team's memory server to the repository so every clone gets it:
@@ -277,6 +290,32 @@ Our own install pages paste the token on the command line for the user scope (`c
 - **It does not expire a token created in the app.** Such a token is valid until someone revokes it. Offboarding has to include the revocation.
 - **It does not decide trust or approval.** Whether a cloned repository's server loads is the harness's decision, as in the first table.
 - **What we ran and what we did not.** Every row in the two lab tables, the `claude mcp list` and `claude mcp get` output, the preflight, the `jq` gate, the two `headersHelper` runs and the three `mcp add` commands, on one Linux machine, against a local probe server with dummy values. Our Codex was not signed in: its rows show what happened to the MCP connection at start, and no model turn ran. We did not run Grok Build, in the Agents Window or the Terminal UI; its column is documentation only. We did not run a CI runner, the interactive approval prompt of Claude Code, Codex's `http_headers_helper`, a keychain command, or the three ValorBrain files with a real token: those follow from the lab (the variable name expands) and from the product's token pages.
+
+## Frequently asked questions
+
+### Is it safe to commit .mcp.json to git?
+
+Yes, if the file holds a variable name and not a value. claude mcp add with a pasted Authorization header prints [REDACTED] on screen and still writes the token in plain text to .mcp.json. Write the placeholder instead, in single quotes on the command line, keep the value in each person's environment, and give a token placeholder no default: a default is a committed value.
+
+### What happens in Claude Code when the environment variable is not set?
+
+The config still loads and the session starts. In our lab with Claude Code 2.1.329, the server received the placeholder text itself as the bearer and refused it, the status in the init event was failed, and claude -p exited 0. claude mcp list and /mcp name the missing variable; the session itself shows nothing.
+
+### Why does my MCP server get an empty bearer when the variable is set?
+
+Toward a remote server, Claude Code reads some credential variables as empty, set or not, with no warning. Its docs give examples, not the whole list: its own Anthropic keys, your cloud provider's, NPM_TOKEN and HTTPS_PROXY. With NPM_TOKEN the lab server received Bearer and nothing after it, and the only trace was a WARN line in the debug log. Give the server a variable name of its own.
+
+### How do I make Codex fail when the token is missing?
+
+Name the variable with bearer_token_env_var and add required = true to the server in .codex/config.toml. Without it, codex exec printed nothing about the server and made no request when the variable was missing or empty. With it, the run ends at start with an error that names the variable. The project config is ignored until the project is trusted, so put that step in the setup notes too.
+
+### How do I stop a CI run that started without the memory server?
+
+Run claude -p with --output-format stream-json --verbose and check with jq that every server in mcp_servers of the system init event has status connected. In the lab that check printed false and exited 1 when the variable was missing; we did not run it on a CI runner. The runner gets its own token from its secret store, not one borrowed from a person.
+
+### A token is already in the git history. What do I do first?
+
+Revoke it on the server. That is the only step that ends the exposure: deleting the line, force-pushing or rewriting history does not reach the clones and forks that already have it. Then issue a new token into the environment, put the placeholder in the file, read the server log for the old token, and decide about rewriting history last.
 
 ## Checklist
 
