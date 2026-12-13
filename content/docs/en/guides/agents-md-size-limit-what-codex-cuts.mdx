@@ -217,29 +217,47 @@ The lab is one bash script, a file generator and the two stand-in servers. They 
 
 ## Frequently asked questions
 
-### What is the AGENTS.md size limit in Codex?
+<details>
+<summary>What is the AGENTS.md size limit in Codex?</summary>
 
 project_doc_max_bytes, 32 KiB (32,768 bytes) by default, for the project instruction files combined. In our runs with codex-cli 0.156.1, the global AGENTS.md in the Codex home reached the model whole and did not count against it.
 
-### What happens when AGENTS.md is bigger than 32 KiB?
+</details>
+
+<details>
+<summary>What happens when AGENTS.md is bigger than 32 KiB?</summary>
 
 In our runs Codex kept the file that crossed the limit and cut the combined text at exactly 32,768 bytes, in the middle of a line and of a word. Nothing on screen said so, and the text sent to the model had no note that anything was missing. With RUST_LOG=warn, codex exec logs a truncating line that names the file; a file left out entirely gets no line.
 
-### Which AGENTS.md loses when the budget runs out?
+</details>
+
+<details>
+<summary>Which AGENTS.md loses when the budget runs out?</summary>
 
 The one closest to your working directory. Codex puts nested files last so they win conflicts, which also makes them the first to go. With a 30 KB root, an 8 KB nested file kept 2,068 bytes; with a 48 KB root it was not sent at all. The budget script in this guide prints where the cut falls from the directory you run it in.
 
-### How do I raise the Codex instruction limit?
+</details>
+
+<details>
+<summary>How do I raise the Codex instruction limit?</summary>
 
 Set project_doc_max_bytes = 65536 in config.toml, or pass -c project_doc_max_bytes=65536 to codex exec. That brought back every rule in our 48 KB and 40 + 8 KB cases. It is a setting of each machine, so every laptop and CI runner needs it, and a bigger file costs more on every request.
 
-### Does Claude Code truncate a long CLAUDE.md?
+</details>
+
+<details>
+<summary>Does Claude Code truncate a long CLAUDE.md?</summary>
 
 Not in our runs: a 200 KB CLAUDE.md went whole into the first request with Claude Code 2.1.329. Its documentation suggests under 200 lines per file, because longer files cost context and reduce adherence. It also strips HTML comments before sending, while Codex sends them as text and counts them against the budget.
 
-### How do I keep AGENTS.md from growing past the limit?
+</details>
+
+<details>
+<summary>How do I keep AGENTS.md from growing past the limit?</summary>
 
 Move out what has an end date, like freezes, read-only sandboxes and migrations, and also decisions that will be revisited, what one run found that the next run has to know, and the history behind the rules. Keep build and test steps, conventions and rules that hold until a pull request changes them. A rule that must hold on every request in one part of the code stays in that directory's AGENTS.md, near the top.
+
+</details>
 
 ## Checklist
 
