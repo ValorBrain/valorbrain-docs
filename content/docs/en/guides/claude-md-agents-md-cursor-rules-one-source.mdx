@@ -1,6 +1,19 @@
 ---
 title: "CLAUDE.md, AGENTS.md and .cursor/rules in one repo: one source for what is decided"
 description: "Claude Code, Grok Build and Codex read different instruction files. What each one loads, how to use one shared source, and where to keep values that change."
+faq:
+  - question: "Does Claude Code read AGENTS.md?"
+    answer: "Yes, from v2.1.277, but by default only when there is no CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md in the working directory or above it. Start CLAUDE.md with the import @AGENTS.md so both load, or set Project instructions to claude-md-and-agents-md in /config, which each person sets because Claude Code ignores it in committed settings files."
+  - question: "Should I keep CLAUDE.md, AGENTS.md and .cursor/rules in sync?"
+    answer: "Keep one source instead of three copies. Claude Code, Grok Build and Codex all read AGENTS.md, so make the root AGENTS.md the shared file and keep the tool-specific files thin. Keep shared rules out of AGENTS.override.md, which only Codex reads."
+  - question: "Do path-scoped rules work across Claude Code, Grok Build and Codex?"
+    answer: "No. paths: in .claude/rules and globs: in .cursor/rules .mdc files are two formats, and Grok Build's two surfaces read different files in .cursor/rules. A nested AGENTS.md in the subdirectory is the form all three understand, though each one loads it at a different moment."
+  - question: "How do I check which instruction files a tool loaded?"
+    answer: "In Claude Code, run /context all and read the list under Memory files. In Codex, ask it to summarize the current instructions with approvals set to never. In Grok Build's Agents Window, open Customize, then Rules, or ask a new chat to quote the first heading of its instructions."
+  - question: "Why shouldn't a deploy freeze go in AGENTS.md?"
+    answer: "The file is context, not enforcement, and it lives per checkout: a branch cut last week carries last week's file. Copies outside the repository, like user-level files and Grok Build Team Rules, can win a conflict, and a line has no date or author an agent sees. Put the value in a dated record every agent reads, and keep only a pointer in the file."
+  - question: "How does ValorBrain store a value that changes?"
+    answer: "As a keyed fact written with upsert_keyed_fact: a key, a value, an as_of date, evidence and an authority. A newer value under the same key replaces the old one, a write with lower authority waits as a proposal, and keyed_facts_as_of returns what was in force on any past date. Anything that must be blocked, not just remembered, still needs a CI check or a hook."
 ---
 
 A repository worked on by Claude Code, Grok Build and Codex ends up with three sets of instructions: `CLAUDE.md`, `.cursor/rules/` and `AGENTS.md`. On Tuesday someone decides that production deploys are frozen until 1 December and writes it in the file their own tool reads. On Wednesday another agent ships.
@@ -163,6 +176,31 @@ We run 13 agents on ValorBrain across sales, customer success, growth, content, 
 
 At that measurement the team had 443 keyed facts in force. These are our numbers, from one team, not a benchmark. They show how often agents go back to a stored fact, not that every answer was right. The live page is at [team.valorbra.in/en](https://team.valorbra.in/en/) and the raw counts at [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
 
+## Frequently asked questions
+
+### Does Claude Code read AGENTS.md?
+
+Yes, from v2.1.277, but by default only when there is no CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md in the working directory or above it. Start CLAUDE.md with the import @AGENTS.md so both load, or set Project instructions to claude-md-and-agents-md in /config, which each person sets because Claude Code ignores it in committed settings files.
+
+### Should I keep CLAUDE.md, AGENTS.md and .cursor/rules in sync?
+
+Keep one source instead of three copies. Claude Code, Grok Build and Codex all read AGENTS.md, so make the root AGENTS.md the shared file and keep the tool-specific files thin. Keep shared rules out of AGENTS.override.md, which only Codex reads.
+
+### Do path-scoped rules work across Claude Code, Grok Build and Codex?
+
+No. paths: in .claude/rules and globs: in .cursor/rules .mdc files are two formats, and Grok Build's two surfaces read different files in .cursor/rules. A nested AGENTS.md in the subdirectory is the form all three understand, though each one loads it at a different moment.
+
+### How do I check which instruction files a tool loaded?
+
+In Claude Code, run /context all and read the list under Memory files. In Codex, ask it to summarize the current instructions with approvals set to never. In Grok Build's Agents Window, open Customize, then Rules, or ask a new chat to quote the first heading of its instructions.
+
+### Why shouldn't a deploy freeze go in AGENTS.md?
+
+The file is context, not enforcement, and it lives per checkout: a branch cut last week carries last week's file. Copies outside the repository, like user-level files and Grok Build Team Rules, can win a conflict, and a line has no date or author an agent sees. Put the value in a dated record every agent reads, and keep only a pointer in the file.
+
+### How does ValorBrain store a value that changes?
+
+As a keyed fact written with upsert_keyed_fact: a key, a value, an as_of date, evidence and an authority. A newer value under the same key replaces the old one, a write with lower authority waits as a proposal, and keyed_facts_as_of returns what was in force on any past date. Anything that must be blocked, not just remembered, still needs a CI check or a hook.
 ## Checklist
 
 - One root `AGENTS.md` holds the shared instructions. `CLAUDE.md` starts with `@AGENTS.md` and adds only what is specific to Claude Code.
