@@ -1,6 +1,10 @@
 ---
 title: "Subagentes e worktrees: o que agentes paralelos compartilham"
 description: "Subagente começa com contexto limpo e worktree isola só arquivos. O que cada ferramenta passa a um worker, um teste de 20 min e onde guardar a decisão comum."
+howto:
+  name: "Testar em 20 minutos o que subagentes paralelos recebem da sessão principal"
+  section: "Um teste de 20 minutos"
+  totalTime: PT20M
 ---
 
 Você divide uma refatoração entre quatro workers. Vinte minutos antes, na sessão principal, você tinha dito: não mexe no adaptador legado de cobrança, o app mobile ainda chama ele. Três workers não mexem. O quarto reescreve. Nenhum erro apareceu e o git fez a parte dele: cada worker tinha o próprio worktree e nada colidiu. A regra estava na sua conversa, o quarto worker começou com um briefing mais curto, e a frase não estava nele.

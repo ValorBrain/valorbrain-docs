@@ -24,8 +24,22 @@ const guideFaqSchema = z.object({
   answer: z.string().min(1),
 });
 
+/**
+ * A page whose section is a procedure the reader runs, published as a HowTo
+ * (lib/howto.ts reads the steps from that section's numbered list).
+ */
+const howToSchema = z.object({
+  name: z.string().min(1),
+  section: z.string().min(1),
+  totalTime: z
+    .string()
+    .regex(/^PT(?=\d)(\d+H)?(\d+M)?$/, 'ISO 8601 duration such as PT15M or PT1H30M')
+    .optional(),
+});
+
 const docsPageSchema = pageSchema.extend({
   faq: z.array(guideFaqSchema).min(1).optional(),
+  howto: howToSchema.optional(),
 });
 
 const docs = defineDocs({

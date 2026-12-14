@@ -9,6 +9,21 @@ and the project adheres to
 
 ### Added
 
+- `HowTo` JSON-LD on the 24 docs pages (12 EN + 12 PT) whose section is a
+  procedure the reader runs: the drills and checks of eight guides, the session
+  loop of `mcp-cookbook` and `shared-memory-for-multi-agent-mcp-teams`, the
+  app path of the quickstart and the Devin setup. Opt-in with
+  `howto: { name, section, totalTime? }` in the frontmatter; `lib/howto.ts`
+  reads the steps from the numbered list under that heading at build time, so
+  the list stays the one source. A section that is missing or has fewer than
+  three steps fails the build instead of publishing an empty HowTo.
+  `check-seo.py` fails when a page has more than one HowTo, when its
+  `url`/`@id`/`inLanguage` don't match the page, when it has fewer than three
+  `HowToStep`, or when a step is not the text of an `<ol>` item shown on the
+  page. The `git grep` command of the ten-minute check in
+  `claude-md-agents-md-cursor-rules-one-source` (EN+PT) now sits inside step 2,
+  so the four steps render as one list instead of two.
+
 - `Last-Modified` response header on the home and every docs page (pt + en):
   the last commit of the page's source as an HTTP-date in GMT, the same
   instant as its JSON-LD `dateModified` and its sitemap `<lastmod>`. Set by

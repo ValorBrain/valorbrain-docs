@@ -14,6 +14,9 @@ faq:
     answer: "Rode o claude -p com --output-format stream-json --verbose e confira com jq se todo servidor em mcp_servers do evento system init tem status connected. No laboratório essa checagem imprimiu false e saiu com 1 quando a variável faltava; não rodamos isso num runner de CI. O runner recebe um token próprio do cofre de segredos dele, não um emprestado de uma pessoa."
   - question: "Um token já está no histórico do git. O que faço primeiro?"
     answer: "Revogue no servidor. É o único passo que encerra a exposição: apagar a linha, dar force-push ou reescrever o histórico não alcança os clones e forks que já têm o token. Depois emita um token novo para o ambiente, ponha o marcador no arquivo, procure o token antigo no log do servidor e só no fim decida se reescreve o histórico."
+howto:
+  name: "Conter um token MCP que foi parar no histórico do git"
+  section: "Se um token já está no histórico"
 ---
 
 Você adiciona o servidor de memória do time ao repositório para todo clone receber:

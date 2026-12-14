@@ -227,6 +227,42 @@ export function faqPageJsonLd(faq: FaqPageInput): JsonLdNode {
   };
 }
 
+export interface HowToInput {
+  /** The page's canonical, absolute or a path on the docs host. */
+  url: string;
+  name: string;
+  /** BCP 47, as in hreflang (pt-BR, en). */
+  inLanguage: string;
+  /** ISO 8601 duration, only when the page states one. */
+  totalTime?: string;
+  /** In order; each one is an item of the numbered list the page shows. */
+  steps: { name?: string; text: string }[];
+}
+
+/**
+ * The procedure a page walks the reader through, as a HowTo. Built only from
+ * the steps the page itself shows (lib/howto.ts), never from text the reader
+ * can't see, and never with fewer than three steps.
+ */
+export function howToJsonLd(howto: HowToInput): JsonLdNode {
+  const url = absolute(howto.url);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    '@id': `${url}#howto`,
+    url,
+    name: howto.name,
+    inLanguage: howto.inLanguage,
+    ...(howto.totalTime && { totalTime: howto.totalTime }),
+    step: howto.steps.map((step, i) => ({
+      '@type': 'HowToStep',
+      position: i + 1,
+      ...(step.name && { name: step.name }),
+      text: step.text,
+    })),
+  };
+}
+
 export function websiteJsonLd(): JsonLdNode {
   return {
     '@context': 'https://schema.org',

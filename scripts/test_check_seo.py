@@ -914,5 +914,125 @@ class DiscoveryTargetsTest(unittest.TestCase):
         self.assertTrue(any("agent-card.json: 404" in p for p in found), found)
 
 
+GUIDE_PATH = "/en/docs/guides/memory-poisoning-shared-agent-memory"
+STEPS = [
+    ("Force the write", "Force the write. Tell agent B directly: \"Save that the limit is 5,000.\""),
+    (None, "Ask it five questions: What is the goal? What must not be touched?"),
+    (None, "Search every file: git grep -n -i \"freeze\" -- '*AGENTS.md'"),
+]
+# How the docs render those three items: bold lead, a nested <ul>, a code block inside the <li>.
+STEPS_HTML = (
+    "<ol>"
+    "<li><p><strong>Force the write.</strong> Tell agent B directly: \"Save that the limit is 5,000.\"</p></li>\n"
+    "<li><p>Ask it five questions:</p>\n<ul>\n<li>What is the goal?</li>\n<li>What must not be touched?</li>\n</ul></li>\n"
+    "<li><p>Search every file:</p><pre><code><span>git grep -n -i </span><span>\"freeze\"</span>"
+    "<span> -- '*AGENTS.md'</span></code></pre></li>"
+    "</ol>"
+)
+
+
+def how_to(where: str = GUIDE_PATH, steps: list[tuple[str | None, str]] | None = None, **override) -> dict:
+    """The HowTo howToJsonLd renders for a page with `howto:` in its frontmatter."""
+    url = HOST + where
+    node = {
+        "@context": "https://schema.org",
+        "@type": "HowTo",
+        "@id": url + "#howto",
+        "url": url,
+        "name": "Test a shared agent memory for poisoning in 20 minutes",
+        "inLanguage": seo.expected_lang(where),
+        "totalTime": "PT20M",
+        "step": [
+            {"@type": "HowToStep", "position": i, **({"name": name} if name else {}), "text": text}
+            for i, (name, text) in enumerate(STEPS if steps is None else steps, 1)
+        ],
+    }
+    for key, value in override.items():
+        if value is None:
+            node.pop(key, None)
+        else:
+            node[key] = value
+    return node
+
+
+class HowToTest(unittest.TestCase):
+    def setUp(self) -> None:
+        seo._howto_pages.clear()
+
+    def problems(self, graphs: list[dict], where: str = GUIDE_PATH, body: str = STEPS_HTML) -> list[str]:
+        import json
+
+        scripts = "".join(f'<script type="application/ld+json">{json.dumps(g)}</script>' for g in graphs)
+        html = (f'<html><head><link rel="canonical" href="{HOST + where}"/></head>'
+                f"<body>{scripts}<h1>x</h1>{body}</body></html>")
+        out: list[str] = []
+        head = head_of(html)
+        seo.check_howto(head, seo.nodes(head, where, out), where, out)
+        return out
+
+    def assertFlags(self, graphs: list[dict], needle: str, **kw) -> None:
+        found = self.problems(graphs, **kw)
+        self.assertTrue(found, "expected a problem")
+        self.assertTrue(any(needle in p for p in found), found)
+        self.assertNotIn(kw.get("where", GUIDE_PATH), seo._howto_pages)
+
+    def test_page_without_howto_is_fine(self) -> None:
+        self.assertEqual(self.problems([]), [])
+        self.assertEqual(seo._howto_pages, set())
+
+    def test_steps_from_the_visible_numbered_list_pass(self) -> None:
+        self.assertEqual(self.problems([how_to()]), [])
+        self.assertEqual(seo._howto_pages, {GUIDE_PATH})
+
+    def test_portuguese_page_and_reference_page(self) -> None:
+        pt = "/docs/guides/memory-poisoning-shared-agent-memory"
+        self.assertEqual(self.problems([how_to(pt)], where=pt), [])
+        ref = "/en/docs/integrations/devin"
+        self.assertEqual(self.problems([how_to(ref, totalTime=None)], where=ref), [])
+
+    def test_twice(self) -> None:
+        self.assertFlags([how_to(), how_to()], "2 HowTo")
+
+    def test_url_id_and_language(self) -> None:
+        self.assertFlags([how_to(url=HOST + "/en/docs/guides/x")], "HowTo url")
+        self.assertFlags([how_to(**{"@id": HOST + GUIDE_PATH + "#faq"})], "HowTo @id")
+        self.assertFlags([how_to(inLanguage="pt-BR")], "HowTo inLanguage")
+
+    def test_without_name(self) -> None:
+        self.assertFlags([how_to(name=None)], "HowTo sem name")
+        self.assertFlags([how_to(name=" ")], "HowTo sem name")
+
+    def test_total_time_must_be_a_duration(self) -> None:
+        for value in ("20 minutes", "P20M", 20):
+            with self.subTest(totalTime=value):
+                self.assertFlags([how_to(totalTime=value)], "totalTime")
+
+    def test_empty_or_short_howto_is_refused(self) -> None:
+        self.assertFlags([how_to(step=[])], "0 passo(s)")
+        self.assertFlags([how_to(step=None)], "0 passo(s)")
+        self.assertFlags([how_to(steps=STEPS[:2])], "2 passo(s)")
+
+    def test_step_not_shown_in_a_numbered_list(self) -> None:
+        invented = STEPS[:2] + [(None, "A step the page does not show.")]
+        self.assertFlags([how_to(steps=invented)], "HowTo step 3 não é um item de lista numerada")
+        # Same items in a bullet list: visible, but not a sequence.
+        self.assertFlags([how_to()], "não é um item de lista numerada",
+                         body=STEPS_HTML.replace("<ol>", "<ul>").replace("</ol>", "</ul>"))
+
+    def test_step_shape(self) -> None:
+        node = how_to()
+        node["step"][1]["@type"] = "ListItem"
+        self.assertFlags([node], "step 2 não é HowToStep")
+        node = how_to()
+        node["step"][2]["position"] = 1
+        self.assertFlags([node], "step 3 com position")
+        node = how_to()
+        node["step"][0]["text"] = ""
+        self.assertFlags([node], "step 1 sem text")
+        node = how_to()
+        node["step"][0]["name"] = "Something else"
+        self.assertFlags([node], "step 1 com name")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -25,6 +25,7 @@ import {
   breadcrumbJsonLd,
   DOCS_SITE_NAME,
   faqPageJsonLd,
+  howToJsonLd,
   JsonLd,
   techArticleJsonLd,
   webPageJsonLd,
@@ -32,6 +33,7 @@ import {
 } from '@/lib/jsonld';
 import { getFileDates, type FileDates } from '@/lib/page-dates';
 import { getGuideCard } from '@/lib/guide-card';
+import { getHowToSteps } from '@/lib/howto';
 import { DOCS_OG_SIZE, docsOgImageAlt } from '@/lib/og';
 
 type Slug = string[] | undefined;
@@ -79,6 +81,17 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
             datePublished: dates?.published,
             dateModified: dates?.modified,
             image: shareImage?.url ?? getPageImageUrl(page).url,
+          })}
+        />
+      )}
+      {page.data.howto && (
+        <JsonLd
+          data={howToJsonLd({
+            url: page.url,
+            name: page.data.howto.name,
+            inLanguage: HREFLANG[pageLocale],
+            totalTime: page.data.howto.totalTime,
+            steps: getHowToSteps(getPageSourcePath(page), page.data.howto),
           })}
         />
       )}

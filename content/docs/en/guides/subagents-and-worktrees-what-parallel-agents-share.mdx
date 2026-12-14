@@ -1,6 +1,10 @@
 ---
 title: "Subagents and worktrees: what parallel agents share"
 description: "A subagent starts with a clean context and a worktree isolates only files. What each tool hands a worker, a 20-minute drill, and where shared decisions live."
+howto:
+  name: "Test in 20 minutes what parallel subagents get from the parent session"
+  section: "A 20-minute drill"
+  totalTime: PT20M
 ---
 
 You split a refactor across four workers. Twenty minutes earlier, in the main session, you had said: leave the legacy billing adapter alone, the mobile app still calls it. Three workers leave it alone. The fourth rewrites it. No error was printed and git did its job: every worker had its own worktree and nothing collided. The rule was in your conversation, the fourth worker was started with a shorter brief, and the sentence was not in it.

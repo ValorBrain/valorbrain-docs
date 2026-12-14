@@ -14,6 +14,10 @@ faq:
     answer: "O arquivo é contexto, não trava, e vale por checkout: uma branch criada na semana passada carrega o arquivo da semana passada. Cópias fora do repositório, como os arquivos de usuário e as Team Rules do Grok Build, podem contradizer o arquivo, e uma Team Rule velha ganha o conflito, e uma linha não tem data nem autor que o agente veja. Ponha o valor num registro datado que todo agente lê e deixe só um ponteiro no arquivo."
   - question: "Como o ValorBrain guarda um valor que muda?"
     answer: "Como fato com chave, gravado com upsert_keyed_fact: uma chave, um valor, uma data as_of, a evidência e a autoridade. Um valor mais novo na mesma chave substitui o antigo, uma escrita de autoridade menor espera como proposta, e o keyed_facts_as_of devolve o que valia em qualquer data passada. O que precisa ser bloqueado, e não só lembrado, ainda pede uma checagem no CI ou um hook."
+howto:
+  name: "Conferir em dez minutos se os arquivos de instruções dos agentes concordam"
+  section: "Um teste de dez minutos no seu repositório"
+  totalTime: PT10M
 ---
 
 Um repositório em que trabalham Claude Code, Grok Build e Codex acaba com três conjuntos de instruções: `CLAUDE.md`, `.cursor/rules/` e `AGENTS.md`. Na terça alguém decide que os deploys de produção ficam congelados até 1º de dezembro e escreve isso no arquivo que a sua própria ferramenta lê. Na quarta outro agente faz o deploy.
@@ -151,9 +155,9 @@ A segunda é uma trava de verdade para o que precisa ser bloqueado, e não lembr
 1. Escolha três valores que o time mudou neste mês: um congelamento, um responsável, um limite.
 2. Busque em todos os arquivos de instruções que o Git conhece:
 
-```bash
-git grep -n -i "freeze" -- '*AGENTS.md' '*AGENTS.override.md' '*CLAUDE.md' '.claude/rules' '.cursor/rules' '.grok/rules'
-```
+   ```bash
+   git grep -n -i "freeze" -- '*AGENTS.md' '*AGENTS.override.md' '*CLAUDE.md' '.claude/rules' '.cursor/rules' '.grok/rules'
+   ```
 
 3. Olhe onde o Git não alcança: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, qualquer `CLAUDE.local.md`, as User Rules e Team Rules do Grok Build, e as regras globais da Terminal UI em `~/.grok/`.
 4. Abra uma sessão nova em cada ferramenta e pergunte o valor atual e a data da decisão.

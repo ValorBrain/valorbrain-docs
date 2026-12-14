@@ -14,6 +14,9 @@ faq:
     answer: "Run claude -p with --output-format stream-json --verbose and check with jq that every server in mcp_servers of the system init event has status connected. In the lab that check printed false and exited 1 when the variable was missing; we did not run it on a CI runner. The runner gets its own token from its secret store, not one borrowed from a person."
   - question: "A token is already in the git history. What do I do first?"
     answer: "Revoke it on the server. That is the only step that ends the exposure: deleting the line, force-pushing or rewriting history does not reach the clones and forks that already have it. Then issue a new token into the environment, put the placeholder in the file, read the server log for the old token, and decide about rewriting history last."
+howto:
+  name: "Contain an MCP token that was committed to git history"
+  section: "If a token is already in the history"
 ---
 
 You add the team's memory server to the repository so every clone gets it:

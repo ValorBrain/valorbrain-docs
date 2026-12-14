@@ -182,6 +182,10 @@ class Head(HTMLParser):
         self.times: list[str] = []
         self.imgs: list[tuple[str, str]] = []  # (src, alt) of every <img>
         self.text_parts: list[str] = []
+        # Visible text of every <li> whose list is an <ol>, nested lists included.
+        self.ol_items: list[str] = []
+        self._lists: list[str] = []
+        self._items: list[tuple[bool, list[str]]] = []  # (in an <ol>, text) of each open <li>
         self._footer_depth = 0
         self._hidden_text_depth = 0
         self._in_ld = False
@@ -204,6 +208,10 @@ class Head(HTMLParser):
             self.h1_in_main.append(self._main_depth > 0)
         if tag == "footer":
             self._footer_depth += 1
+        if tag in ("ol", "ul"):
+            self._lists.append(tag)
+        if tag == "li":
+            self._items.append((bool(self._lists) and self._lists[-1] == "ol", []))
         if tag == "time" and a.get("datetime"):
             self.times.append(a["datetime"])
         if tag == "img" and a.get("src"):
@@ -226,6 +234,8 @@ class Head(HTMLParser):
             self._buf.append(data)
         if self._hidden_text_depth == 0:
             self.text_parts.append(data)
+            for _, text in self._items:
+                text.append(data)
             if self._footer_depth:
                 self.footer_text.append(data)
         if self._in_h1:
@@ -238,6 +248,12 @@ class Head(HTMLParser):
             self._main_depth -= 1
         if tag == "footer" and self._footer_depth:
             self._footer_depth -= 1
+        if tag == "li" and self._items:
+            in_ol, text = self._items.pop()
+            if in_ol:
+                self.ol_items.append("".join(text))
+        if tag in ("ol", "ul") and self._lists:
+            self._lists.pop()
         if tag == "script" and self._in_ld:
             self.jsonld.append("".join(self._buf))
             self._in_ld = False
@@ -489,6 +505,63 @@ def check_faq(head: Head, found: list[dict], where: str, problems: list[str]) ->
         problems.append(f"{where}: FAQPage com pergunta repetida")
     if names:
         _faq_pages.add(where)
+
+
+_howto_pages: set[str] = set()
+
+
+def check_howto(head: Head, found: list[dict], where: str, problems: list[str]) -> None:
+    """
+    A HowTo is optional (only pages that opt in with `howto:` in the
+    frontmatter publish one), but when there is one it describes the page's own
+    procedure: one node, on the canonical, in the page's language, with at
+    least three HowToStep, each the text of an item of a numbered list the
+    reader sees on the page.
+    """
+    howtos = of_type(found, "HowTo")
+    if not howtos:
+        return
+    if len(howtos) != 1:
+        problems.append(f"{where}: {len(howtos)} HowTo (esperado 1)")
+        return
+    before = len(problems)
+    howto = howtos[0]
+    canonical = head.canonicals[0] if head.canonicals else ""
+    if howto.get("url") != canonical:
+        problems.append(f"{where}: HowTo url {howto.get('url')!r} ≠ canonical {canonical or 'ausente'}")
+    if howto.get("@id") != f"{canonical}#howto":
+        problems.append(f"{where}: HowTo @id {howto.get('@id')!r} (esperado {canonical}#howto)")
+    if howto.get("inLanguage") != expected_lang(where):
+        problems.append(f"{where}: HowTo inLanguage {howto.get('inLanguage')!r} (esperado {expected_lang(where)!r})")
+    name = howto.get("name")
+    if not isinstance(name, str) or not name.strip():
+        problems.append(f"{where}: HowTo sem name")
+    total = howto.get("totalTime")
+    if total is not None and not (isinstance(total, str) and re.fullmatch(r"PT(?=\d)(\d+H)?(\d+M)?", total)):
+        problems.append(f"{where}: HowTo totalTime {total!r} não é duração ISO 8601 (PT15M)")
+    steps = howto.get("step")
+    if not isinstance(steps, list) or len(steps) < 3:
+        count = len(steps) if isinstance(steps, list) else 0
+        problems.append(f"{where}: HowTo com {count} passo(s) (mínimo 3)")
+        return
+    shown = {compact_text(text) for text in head.ol_items}
+    for pos, step in enumerate(steps, 1):
+        text = step.get("text") if isinstance(step, dict) else None
+        if not isinstance(step, dict) or step.get("@type") != "HowToStep":
+            problems.append(f"{where}: HowTo step {pos} não é HowToStep")
+            continue
+        if step.get("position") != pos:
+            problems.append(f"{where}: HowTo step {pos} com position {step.get('position')!r}")
+        if not isinstance(text, str) or not text.strip():
+            problems.append(f"{where}: HowTo step {pos} sem text")
+            continue
+        if compact_text(text) not in shown:
+            problems.append(f"{where}: HowTo step {pos} não é um item de lista numerada visível na página ({text[:60]!r})")
+        step_name = step.get("name")
+        if step_name is not None and (not isinstance(step_name, str) or compact_text(step_name) not in compact_text(text)):
+            problems.append(f"{where}: HowTo step {pos} com name {step_name!r} fora do text")
+    if len(problems) == before:
+        _howto_pages.add(where)
 
 
 def check_home(problems: list[str]) -> None:
@@ -820,6 +893,7 @@ def check_page(url: str, known: set[str]) -> list[str]:
         check_faq(head, found, where, problems)
     else:
         check_web_page(head, found, where, problems)
+    check_howto(head, found, where, problems)
     check_last_modified(head, found, where, problems)
     lists = of_type(found, "BreadcrumbList")
     if not lists:
@@ -880,6 +954,7 @@ def main() -> int:
         f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível "
         f"({len(_card_guides)} com o card e o começo do alt dele na prévia; "
         f"{len(_faq_pages)} com FAQPage e texto visível); "
+        f"{len(_howto_pages)} páginas com HowTo cujos passos são itens de lista numerada visível; "
         f"404 de /docs e /en/docs no layout e no idioma; em todas, meta author, links mcp/agent-card/service-desc "
         f"e Organization (telephone, sameAs, founder, RegisterAction) com a Person do fundador"
     )

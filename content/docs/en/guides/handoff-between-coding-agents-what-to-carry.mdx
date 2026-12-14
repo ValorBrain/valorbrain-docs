@@ -14,6 +14,10 @@ faq:
     answer: "team_handoff creates a record with a recipient, a summary of 5 to 500 characters, an optional list of up to 20 decisions and a status, pending or blocked_on_human. The reasons and the rejected approaches go in a memory of type handoff, which stays searchable after the item closes. The recipient sees open handoffs in team_briefing at session start and consumes the item when the work is done. A pending item nobody consumes leaves the briefing after 7 days."
   - question: "How do I test a handoff?"
     answer: "Open a fresh session in a different tool, give it the repository and the handoff without the old conversation, and ask five questions: the goal and how we know it is done, what is verified and what is not, what was rejected and why, the next command, and what must not be touched. A guess means that item is missing."
+howto:
+  name: "Test a handoff between coding agents with five questions"
+  section: "A five-question check"
+  totalTime: PT10M
 ---
 
 A session in Claude Code spends two hours on a webhook retry bug. It rules out two fixes, lands a third on a branch, and stops with one test still red. The next morning a teammate opens the same branch in Codex. The repository tells them what changed. It does not tell them which fixes were already tried and dropped, whether the red test is the bug or a flaky fixture, or that the migration on that branch must not run yet. So the second agent tries the first rejected fix again.

@@ -14,6 +14,10 @@ faq:
     answer: "The file is context, not enforcement, and it lives per checkout: a branch cut last week carries last week's file. Copies outside the repository, like user-level files and Grok Build Team Rules, can contradict it, and a stale Team Rule wins the conflict, and a line has no date or author an agent sees. Put the value in a dated record every agent reads, and keep only a pointer in the file."
   - question: "How does ValorBrain store a value that changes?"
     answer: "As a keyed fact written with upsert_keyed_fact: a key, a value, an as_of date, evidence and an authority. A newer value under the same key replaces the old one, a write with lower authority waits as a proposal, and keyed_facts_as_of returns what was in force on any past date. Anything that must be blocked, not just remembered, still needs a CI check or a hook."
+howto:
+  name: "Check in ten minutes whether your agents' instruction files agree"
+  section: "A ten-minute check on your repo"
+  totalTime: PT10M
 ---
 
 A repository worked on by Claude Code, Grok Build and Codex ends up with three sets of instructions: `CLAUDE.md`, `.cursor/rules/` and `AGENTS.md`. On Tuesday someone decides that production deploys are frozen until 1 December and writes it in the file their own tool reads. On Wednesday another agent ships.
@@ -151,9 +155,9 @@ The second is a real gate for anything that must be blocked, not remembered: a C
 1. Pick three values the team changed this month: a freeze, an owner, a limit.
 2. Search every instruction file git knows about:
 
-```bash
-git grep -n -i "freeze" -- '*AGENTS.md' '*AGENTS.override.md' '*CLAUDE.md' '.claude/rules' '.cursor/rules' '.grok/rules'
-```
+   ```bash
+   git grep -n -i "freeze" -- '*AGENTS.md' '*AGENTS.override.md' '*CLAUDE.md' '.claude/rules' '.cursor/rules' '.grok/rules'
+   ```
 
 3. Look where git cannot: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, any `CLAUDE.local.md`, Grok Build's User Rules and Team Rules, and the Terminal UI's global rules in `~/.grok/`.
 4. Open a fresh session in each tool and ask for the current value and the date it was decided.

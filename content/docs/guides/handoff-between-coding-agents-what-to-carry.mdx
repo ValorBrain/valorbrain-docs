@@ -14,6 +14,10 @@ faq:
     answer: "O team_handoff cria um registro com destinatário, um resumo de 5 a 500 caracteres, uma lista opcional de até 20 decisões e um status, pending ou blocked_on_human. Os motivos e o que foi descartado vão numa memória do tipo handoff, que continua pesquisável depois que o item fecha. Quem recebe vê os handoffs abertos no team_briefing do começo da sessão e fecha o item quando o trabalho termina. Um item pending que ninguém fecha sai do briefing depois de 7 dias."
   - question: "Como testo um handoff?"
     answer: "Abra uma sessão nova em outra ferramenta, entregue o repositório e o handoff sem a conversa antiga e faça cinco perguntas: o objetivo e como saber que acabou, o que está verificado e o que não está, o que foi descartado e por quê, o próximo comando e o que não pode ser tocado. Um chute mostra o item que falta."
+howto:
+  name: "Testar um handoff entre agentes de código com cinco perguntas"
+  section: "Um teste de cinco perguntas"
+  totalTime: PT10M
 ---
 
 Uma sessão no Claude Code passa duas horas num bug de retry de webhook. Descarta duas correções, deixa a terceira num branch e para com um teste ainda vermelho. Na manhã seguinte, um colega abre o mesmo branch no Codex. O repositório mostra o que mudou. Não mostra quais correções já foram tentadas e abandonadas, se o teste vermelho é o bug ou uma fixture instável, nem que a migration daquele branch ainda não pode rodar. O segundo agente então tenta de novo a primeira correção descartada.
