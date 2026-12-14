@@ -1,6 +1,19 @@
 ---
 title: "Your agent remembers the old way to call the tool: what happens when an MCP server renames a field"
 description: "An MCP server renames a field and the agent calls it the old way. What six models did, how Claude Code, Codex and the SDKs react, and a script to catch it."
+faq:
+  - question: "What happens when an MCP server renames a field and the agent sends the old name?"
+    answer: "In the case this guide follows, the server ignored the field it no longer knew, answered that the event was created, and the agent told the user it had scheduled the meeting with Paul and Maya. The event had no participants. In the Experience Rot paper, with complete documentation available, 347 of 348 failed runs reported the task as done."
+  - question: "Do Claude Code or Codex check tool arguments against the schema?"
+    answer: "Not in our runs on December 3, 2026, with Claude Code 2.1.329 and codex-cli 0.156.1. Both sent attendees to a server on the new version, even when its schema said additionalProperties: false. If the server does not reject the old field, nothing between the model and the server does."
+  - question: "Do the official MCP SDKs reject unknown arguments?"
+    answer: "Not with the default code from their examples. TypeScript SDK 1.32.2 with a zod shape and Python SDK 2.3.0 with typed arguments both dropped attendees and returned success. In TypeScript, z.strictObject rejects it with \"Unrecognized key\". In Python we found no switch for a plain function tool: keeping the old name as a parameter that raises ToolError returns your message, while a plain ValueError reaches the client without the reason."
+  - question: "Does a list_changed notification update the tool definition mid-session?"
+    answer: "In our headless runs the changed definition never reached the model. Claude Code fetched tools/list again and a new tool appeared, but the tool whose field was renamed kept its old definition in the same process; Codex did not fetch the list again. We did not test an interactive session. Plan to restart agent sessions after a server they use is deployed."
+  - question: "Why do memory files make this worse?"
+    answer: "They outlive the conversation. In the paper, notes cost less than experience kept in the conversation (0.20 to 0.30 in success rate, against 0.53), but the old field or value was in 60 to 73% of the agents' memory files and 92% of their skill notes, while the content itself, the right people and the right time, was right in 95 to 100% of runs. Notes that say what the team decided survive a rename. Notes that say how to call a tool are the ones that rot."
+  - question: "Which instruction helps the agent catch the change?"
+    answer: "Put it in the task message, not only in the system prompt. In the paper, \"check the documentation before writing\" gave 29% in the system prompt and 99% in the task message when the documentation had the answer. Runs that read back what was stored caught the old field in 94 of 97 cases, and as an instruction the read-back cost more than twice the model calls."
 ---
 
 You ask an agent to schedule a Security Review with Paul and Maya. Last week it did the same thing for another meeting, so it knows the tool: `calendar_create_event` with `title`, `start` and `attendees`. It sends that again. The calendar server answers that the event was created, and the agent tells you: "The event 'Security Review' has been scheduled ... with Paul and Maya as attendees."
@@ -169,6 +182,50 @@ Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source
 ## What we ran and what we did not
 
 Fifteen headless runs (six cases in each client, plus three with two prompts in one Claude Code process), four more Claude Code runs over stdio with tool search on and off, and four server variants built with the official SDKs, on one Linux machine, with one lab server and local stand-ins for both APIs. No model call ran: our lab shows what reaches the model and the server, not what a model decides, and the success rates in this guide are the paper's, not ours. We did not test interactive sessions, Cursor, the Codex IDE extension, stdio transport in Codex, or servers on the 2026-07-28 protocol revision over a held-open notification stream. The paper's numbers come from six models it names (none of them Claude or GPT), synthetic services and one change per task.
+
+## Frequently asked questions
+
+<details>
+<summary>What happens when an MCP server renames a field and the agent sends the old name?</summary>
+
+In the case this guide follows, the server ignored the field it no longer knew, answered that the event was created, and the agent told the user it had scheduled the meeting with Paul and Maya. The event had no participants. In the Experience Rot paper, with complete documentation available, 347 of 348 failed runs reported the task as done.
+
+</details>
+
+<details>
+<summary>Do Claude Code or Codex check tool arguments against the schema?</summary>
+
+Not in our runs on December 3, 2026, with Claude Code 2.1.329 and codex-cli 0.156.1. Both sent attendees to a server on the new version, even when its schema said additionalProperties: false. If the server does not reject the old field, nothing between the model and the server does.
+
+</details>
+
+<details>
+<summary>Do the official MCP SDKs reject unknown arguments?</summary>
+
+Not with the default code from their examples. TypeScript SDK 1.32.2 with a zod shape and Python SDK 2.3.0 with typed arguments both dropped attendees and returned success. In TypeScript, z.strictObject rejects it with "Unrecognized key". In Python we found no switch for a plain function tool: keeping the old name as a parameter that raises ToolError returns your message, while a plain ValueError reaches the client without the reason.
+
+</details>
+
+<details>
+<summary>Does a list_changed notification update the tool definition mid-session?</summary>
+
+In our headless runs the changed definition never reached the model. Claude Code fetched tools/list again and a new tool appeared, but the tool whose field was renamed kept its old definition in the same process; Codex did not fetch the list again. We did not test an interactive session. Plan to restart agent sessions after a server they use is deployed.
+
+</details>
+
+<details>
+<summary>Why do memory files make this worse?</summary>
+
+They outlive the conversation. In the paper, notes cost less than experience kept in the conversation (0.20 to 0.30 in success rate, against 0.53), but the old field or value was in 60 to 73% of the agents' memory files and 92% of their skill notes, while the content itself, the right people and the right time, was right in 95 to 100% of runs. Notes that say what the team decided survive a rename. Notes that say how to call a tool are the ones that rot.
+
+</details>
+
+<details>
+<summary>Which instruction helps the agent catch the change?</summary>
+
+Put it in the task message, not only in the system prompt. In the paper, "check the documentation before writing" gave 29% in the system prompt and 99% in the task message when the documentation had the answer. Runs that read back what was stored caught the old field in 94 of 97 cases, and as an instruction the read-back cost more than twice the model calls.
+
+</details>
 
 ## Checklist
 

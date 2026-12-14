@@ -1,6 +1,19 @@
 ---
 title: "O agente lembra do jeito velho de chamar a ferramenta: o que acontece quando um servidor MCP renomeia um campo"
 description: "Um servidor MCP renomeia um campo e o agente chama do jeito velho. Como seis modelos reagem, o que vimos em Claude Code, Codex e SDKs, e como detectar."
+faq:
+  - question: "O que acontece quando um servidor MCP renomeia um campo e o agente manda o nome velho?"
+    answer: "No caso que este guia acompanha, o servidor ignorou o campo que não conhecia mais, respondeu que o evento foi criado, e o agente disse ao usuário que tinha marcado a reunião com Paul e Maya. O evento ficou sem participantes. No artigo Experience Rot, com a documentação completa à mão, 347 de 348 execuções que falharam disseram que a tarefa estava feita."
+  - question: "O Claude Code ou o Codex conferem os argumentos contra o schema?"
+    answer: "Não nas nossas execuções de 3 de dezembro de 2026, com Claude Code 2.1.329 e codex-cli 0.156.1. Os dois mandaram attendees para o servidor já na versão nova, mesmo com o schema dizendo additionalProperties: false. Se o servidor não recusa o campo velho, nada entre o modelo e o servidor recusa."
+  - question: "Os SDKs oficiais de MCP recusam argumentos desconhecidos?"
+    answer: "Não com o código padrão dos exemplos. O SDK TypeScript 1.32.2 com shape zod e o SDK Python 2.3.0 com argumentos tipados descartaram attendees e responderam sucesso. No TypeScript, z.strictObject recusa com \"Unrecognized key\". No Python não achamos uma chave para isso numa ferramenta de função simples: manter o nome velho como parâmetro que levanta ToolError devolve a sua mensagem, e um ValueError comum chega ao cliente sem o motivo."
+  - question: "Uma notificação list_changed atualiza a definição da ferramenta no meio da sessão?"
+    answer: "Nas nossas execuções headless a definição nova nunca chegou ao modelo. O Claude Code buscou o tools/list de novo e uma ferramenta nova apareceu, mas a ferramenta cujo campo mudou de nome ficou com a definição antiga no mesmo processo; o Codex não buscou a lista de novo. Não testamos sessão interativa. Conte com reiniciar as sessões de agente depois do deploy de um servidor que elas usam."
+  - question: "Por que os arquivos de memória pioram isso?"
+    answer: "Eles duram mais que a conversa. No artigo, as notas custaram menos que a experiência guardada na conversa (0,20 a 0,30 na taxa de sucesso, contra 0,53), mas o campo ou valor velho estava em 60 a 73% dos arquivos de memória dos agentes e em 92% das notas de skill, enquanto o conteúdo, as pessoas certas e o horário certo, estava certo em 95 a 100% das execuções. Nota que diz o que o time decidiu sobrevive a uma troca de nome. Nota que diz como chamar a ferramenta é a que estraga."
+  - question: "Que instrução ajuda o agente a perceber a mudança?"
+    answer: "Coloque na mensagem da tarefa, e não só no system prompt. No artigo, \"confira a documentação antes de escrever\" deu 29% no system prompt e 99% na mensagem da tarefa quando a documentação tinha a resposta. As execuções que leram de volta o que ficou gravado pegaram o campo velho em 94 de 97 casos, e como instrução a leitura de volta custou mais que o dobro de chamadas ao modelo."
 ---
 
 Você pede a um agente para marcar uma Security Review com Paul e Maya. Na semana passada ele fez a mesma coisa para outra reunião, então já conhece a ferramenta: `calendar_create_event` com `title`, `start` e `attendees`. Ele manda igual. O servidor de agenda responde que o evento foi criado, e o agente te diz: "The event 'Security Review' has been scheduled ... with Paul and Maya as attendees."
@@ -169,6 +182,50 @@ Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_
 ## O que rodamos e o que não rodamos
 
 Quinze execuções headless (seis casos em cada cliente, mais três com dois prompts num mesmo processo do Claude Code), mais quatro execuções do Claude Code por stdio com o tool search ligado e desligado, e quatro variantes de servidor feitas com os SDKs oficiais, numa máquina Linux, com um servidor de laboratório e substitutos locais para as duas APIs. Nenhuma chamada de modelo rodou: o nosso laboratório mostra o que chega ao modelo e ao servidor, não o que um modelo decide, e as taxas de sucesso deste guia são do artigo, não nossas. Não testamos sessões interativas, Cursor, a extensão de IDE do Codex, transporte stdio no Codex nem servidores na revisão 2026-07-28 do protocolo com stream de notificação mantido aberto. Os números do artigo vêm de seis modelos que ele nomeia (nenhum deles Claude ou GPT), serviços sintéticos e uma mudança por tarefa.
+
+## Perguntas frequentes
+
+<details>
+<summary>O que acontece quando um servidor MCP renomeia um campo e o agente manda o nome velho?</summary>
+
+No caso que este guia acompanha, o servidor ignorou o campo que não conhecia mais, respondeu que o evento foi criado, e o agente disse ao usuário que tinha marcado a reunião com Paul e Maya. O evento ficou sem participantes. No artigo Experience Rot, com a documentação completa à mão, 347 de 348 execuções que falharam disseram que a tarefa estava feita.
+
+</details>
+
+<details>
+<summary>O Claude Code ou o Codex conferem os argumentos contra o schema?</summary>
+
+Não nas nossas execuções de 3 de dezembro de 2026, com Claude Code 2.1.329 e codex-cli 0.156.1. Os dois mandaram attendees para o servidor já na versão nova, mesmo com o schema dizendo additionalProperties: false. Se o servidor não recusa o campo velho, nada entre o modelo e o servidor recusa.
+
+</details>
+
+<details>
+<summary>Os SDKs oficiais de MCP recusam argumentos desconhecidos?</summary>
+
+Não com o código padrão dos exemplos. O SDK TypeScript 1.32.2 com shape zod e o SDK Python 2.3.0 com argumentos tipados descartaram attendees e responderam sucesso. No TypeScript, z.strictObject recusa com "Unrecognized key". No Python não achamos uma chave para isso numa ferramenta de função simples: manter o nome velho como parâmetro que levanta ToolError devolve a sua mensagem, e um ValueError comum chega ao cliente sem o motivo.
+
+</details>
+
+<details>
+<summary>Uma notificação list_changed atualiza a definição da ferramenta no meio da sessão?</summary>
+
+Nas nossas execuções headless a definição nova nunca chegou ao modelo. O Claude Code buscou o tools/list de novo e uma ferramenta nova apareceu, mas a ferramenta cujo campo mudou de nome ficou com a definição antiga no mesmo processo; o Codex não buscou a lista de novo. Não testamos sessão interativa. Conte com reiniciar as sessões de agente depois do deploy de um servidor que elas usam.
+
+</details>
+
+<details>
+<summary>Por que os arquivos de memória pioram isso?</summary>
+
+Eles duram mais que a conversa. No artigo, as notas custaram menos que a experiência guardada na conversa (0,20 a 0,30 na taxa de sucesso, contra 0,53), mas o campo ou valor velho estava em 60 a 73% dos arquivos de memória dos agentes e em 92% das notas de skill, enquanto o conteúdo, as pessoas certas e o horário certo, estava certo em 95 a 100% das execuções. Nota que diz o que o time decidiu sobrevive a uma troca de nome. Nota que diz como chamar a ferramenta é a que estraga.
+
+</details>
+
+<details>
+<summary>Que instrução ajuda o agente a perceber a mudança?</summary>
+
+Coloque na mensagem da tarefa, e não só no system prompt. No artigo, "confira a documentação antes de escrever" deu 29% no system prompt e 99% na mensagem da tarefa quando a documentação tinha a resposta. As execuções que leram de volta o que ficou gravado pegaram o campo velho em 94 de 97 casos, e como instrução a leitura de volta custou mais que o dobro de chamadas ao modelo.
+
+</details>
 
 ## Checklist
 

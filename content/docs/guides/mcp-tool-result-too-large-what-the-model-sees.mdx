@@ -1,6 +1,19 @@
 ---
 title: "Resultado MCP de 40.000 caracteres: o que o modelo recebe"
 description: "O Codex guarda uns 6 KB de cada ponta; o Claude Code manda para arquivo o que passa de 50.000 caracteres. Um script mede a sua ferramenta e diz o que mudar."
+faq:
+  - question: "Qual o tamanho máximo de um resultado de ferramenta MCP no Codex antes do corte?"
+    answer: "No nosso laboratório de 2 de dezembro de 2026, com o codex-cli 0.156.1 nas configurações padrão, tudo o que passou de 11.964 bytes foi cortado, qualquer que fosse o modelo. O Codex guardou os primeiros 5.982 bytes e os últimos 5.982 e jogou fora o meio. O limite conta bytes, então texto com acento, CJK ou emoji cabe em menos caracteres: um resultado de 45.000 caracteres em japonês ficou com 4.022."
+  - question: "O que acontece no Claude Code quando o resultado passa de 50.000 caracteres?"
+    answer: "O Claude Code salva o resultado num arquivo. Nas nossas execuções com a 2.1.329, o modelo recebeu uma prévia de 2 KB e o caminho do arquivo, e com 100.000 e 120.000 caracteres um erro com o caminho e a instrução de ler o arquivo em partes. Qual das duas mensagens aparece depende de uma contagem de tokens, que no nosso laboratório veio de um substituto local da API. Até 49.000 caracteres o resultado chegou inteiro."
+  - question: "O modelo fica sabendo que o Codex cortou o resultado?"
+    answer: "Só por um marcador no lugar do meio, como \"…8 tokens truncated…\". Nas nossas execuções a contagem dele não acompanhou o que saiu: dizia 8 tokens tanto quando cortamos 8.000 caracteres quanto quando cortamos 108.000. O terminal não falou do corte em nenhum caso do Codex."
+  - question: "Como faço um resultado longo passar inteiro?"
+    answer: "No Claude Code, o servidor declara anthropic/maxResultSizeChars na ferramenta: com 200.000, nosso resultado de 120.000 caracteres chegou inteiro, para todo usuário daquele servidor. Subir o MAX_MCP_OUTPUT_TOKENS não mudou a linha dos 50.000 caracteres. No Codex, output_token_limit configurado para aquela ferramenta no config.toml trouxe os 120.000 caracteres; como qualquer configuração do config.toml, precisa estar em cada notebook e em cada runner de CI, e cada chamada dessa ferramenta passa a ocupar mais contexto."
+  - question: "Qual é a correção que dura, do lado do servidor?"
+    answer: "Devolver menos, de propósito. Mande os melhores resultados com um trecho curto e um id, e dê ao agente uma segunda ferramenta que busca um item inteiro: dez resultados de 300 caracteres dão 3 KB e passam nos dois clientes. Ponha o mais importante no começo, porque o Codex guarda o início e o fim e descarta o meio."
+  - question: "O ValorBrain escapa do corte?"
+    answer: "A busca padrão dele é curta: o memory_retrieve devolve 12 resultados compactos, cada um com trecho de até 200 caracteres, e até cinco fatos com chave em cima. Isso não é um teto. Valores de fato longos, um limit de até 40 ou o include_content podem passar dos 12 KB do Codex, e o ValorBrain não muda o limite de nenhum dos clientes nem o resultado dos seus outros servidores MCP."
 ---
 
 O primeiro passo do agente de deploy é uma busca no servidor de memória do time: "deploy freeze". O servidor é generoso. Devolve quarenta resultados, 38.000 caracteres, ordenados por pontuação. O resultado 17, por volta do caractere 20.000, diz: deploys em produção congelados de 18 de dezembro a 5 de janeiro, decidido pela Ana em 1º de dezembro.
@@ -187,6 +200,50 @@ npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex
 Trinta e cinco runs numa máquina Linux, com texto de enchimento, um servidor MCP local e substitutos locais das duas APIs: dezesseis no Claude Code e dezenove no Codex, contando os que só mostraram uma chamada recusada ou uma ferramenta escondida. Nenhum modelo foi chamado, então o laboratório mostra o que cada modelo recebe, não o que ele faz com isso. A troca entre as duas mensagens de resultado grande do Claude Code depende da contagem de tokens que o nosso substituto devolveu. No Codex não medimos o `gpt-5.5`, que no codex-cli 0.156.1 esconde as ferramentas MCP atrás de um passo de `tool_search` que o nosso substituto não responde, e não rodamos a TUI do Codex, a extensão de IDE nem as tarefas na nuvem. Testamos só resultados em texto: sem imagens, sem resources, sem servidores stdio. O Grok Build não está instalado na máquina do laboratório e não foi coberto.
 
 O laboratório é um script bash, o servidor MCP e as duas APIs substitutas. Tudo é montado em `/tmp` e apagado depois de cada run.
+
+## Perguntas frequentes
+
+<details>
+<summary>Qual o tamanho máximo de um resultado de ferramenta MCP no Codex antes do corte?</summary>
+
+No nosso laboratório de 2 de dezembro de 2026, com o codex-cli 0.156.1 nas configurações padrão, tudo o que passou de 11.964 bytes foi cortado, qualquer que fosse o modelo. O Codex guardou os primeiros 5.982 bytes e os últimos 5.982 e jogou fora o meio. O limite conta bytes, então texto com acento, CJK ou emoji cabe em menos caracteres: um resultado de 45.000 caracteres em japonês ficou com 4.022.
+
+</details>
+
+<details>
+<summary>O que acontece no Claude Code quando o resultado passa de 50.000 caracteres?</summary>
+
+O Claude Code salva o resultado num arquivo. Nas nossas execuções com a 2.1.329, o modelo recebeu uma prévia de 2 KB e o caminho do arquivo, e com 100.000 e 120.000 caracteres um erro com o caminho e a instrução de ler o arquivo em partes. Qual das duas mensagens aparece depende de uma contagem de tokens, que no nosso laboratório veio de um substituto local da API. Até 49.000 caracteres o resultado chegou inteiro.
+
+</details>
+
+<details>
+<summary>O modelo fica sabendo que o Codex cortou o resultado?</summary>
+
+Só por um marcador no lugar do meio, como "…8 tokens truncated…". Nas nossas execuções a contagem dele não acompanhou o que saiu: dizia 8 tokens tanto quando cortamos 8.000 caracteres quanto quando cortamos 108.000. O terminal não falou do corte em nenhum caso do Codex.
+
+</details>
+
+<details>
+<summary>Como faço um resultado longo passar inteiro?</summary>
+
+No Claude Code, o servidor declara anthropic/maxResultSizeChars na ferramenta: com 200.000, nosso resultado de 120.000 caracteres chegou inteiro, para todo usuário daquele servidor. Subir o MAX_MCP_OUTPUT_TOKENS não mudou a linha dos 50.000 caracteres. No Codex, output_token_limit configurado para aquela ferramenta no config.toml trouxe os 120.000 caracteres; como qualquer configuração do config.toml, precisa estar em cada notebook e em cada runner de CI, e cada chamada dessa ferramenta passa a ocupar mais contexto.
+
+</details>
+
+<details>
+<summary>Qual é a correção que dura, do lado do servidor?</summary>
+
+Devolver menos, de propósito. Mande os melhores resultados com um trecho curto e um id, e dê ao agente uma segunda ferramenta que busca um item inteiro: dez resultados de 300 caracteres dão 3 KB e passam nos dois clientes. Ponha o mais importante no começo, porque o Codex guarda o início e o fim e descarta o meio.
+
+</details>
+
+<details>
+<summary>O ValorBrain escapa do corte?</summary>
+
+A busca padrão dele é curta: o memory_retrieve devolve 12 resultados compactos, cada um com trecho de até 200 caracteres, e até cinco fatos com chave em cima. Isso não é um teto. Valores de fato longos, um limit de até 40 ou o include_content podem passar dos 12 KB do Codex, e o ValorBrain não muda o limite de nenhum dos clientes nem o resultado dos seus outros servidores MCP.
+
+</details>
 
 ## Checklist
 
