@@ -3,15 +3,15 @@ title: "Subagentes e worktrees: o que agentes paralelos compartilham"
 description: "Subagente começa com contexto limpo e worktree isola só arquivos. O que cada ferramenta passa a um worker, um teste de 20 min e onde guardar a decisão comum."
 faq:
   - question: "O subagente vê a minha conversa com o agente principal?"
-    answer: "No Claude Code e no Grok Build, não. Os dois documentam que o subagente começa com contexto limpo e trabalha a partir de um resumo que o modelo principal escreve, a mensagem de delegação. Uma regra que você só disse no chat chega ao worker se o modelo principal lembrou de pôr no resumo. O Codex lista o que o subagente herda, modelo, sandbox, aprovações, skills e servidores MCP, mas não diz se ele vê a conversa. O fork do Claude Code é a exceção: herda a conversa inteira."
+    answer: "No Claude Code e no Grok Build, não. Os dois documentam que o subagente começa com contexto limpo e trabalha a partir de um briefing que o modelo principal escreve, que o Claude Code chama de mensagem de delegação. Uma regra que você só disse no chat chega ao worker se o modelo principal lembrou de pôr no briefing. O Codex lista o que o subagente herda, modelo, sandbox, aprovações, skills e servidores MCP, mas não diz se ele vê a conversa. O fork do Claude Code é a exceção: herda a conversa inteira."
   - question: "Uma worktree por agente deixa os agentes paralelos sincronizados?"
     answer: "Não. A worktree isola arquivos: cada worker tem a própria árvore de trabalho e o próprio índice do git, e o commit de um para de levar o que outro deixou no stage. Ela não diz nada sobre o que cada worker sabe. Uma decisão tomada na sessão principal, ou um beco sem saída que um worker achou, não chega aos outros pelo git."
   - question: "Por que o meu commit levou arquivos que outro agente tinha posto no stage?"
     answer: "Agentes na mesma árvore de trabalho dividem um índice do git só. Em 11 de outubro de 2026, com três agentes nossos no mesmo checkout, um deu git add no arquivo dele e commitou, e o commit levou 31 arquivos que outro agente tinha acabado de pôr no stage. Nada falhou. Faça commit por caminho, git commit -m seguido de -- e os seus arquivos, ou dê uma worktree para cada worker."
   - question: "O subagente herda os servidores MCP da sessão principal?"
-    answer: "Sim, nos três: Claude Code, Codex e Grok Build passam os servidores MCP da sessão principal para o subagente. É o único canal que chega ao worker sem alguém escrever no resumo. A exceção são os subagentes na nuvem do Grok Build: rodam numa VM e usam os servidores configurados para o time, não os da sua sessão local."
+    answer: "Sim, nos três: Claude Code, Codex e Grok Build passam os servidores MCP da sessão principal para o subagente. É o único canal que chega ao worker sem alguém escrever no briefing. A exceção são os subagentes na nuvem do Grok Build: rodam numa VM e usam os servidores configurados para o time, não os da sua sessão local."
   - question: "Como faço uma regra chegar a todo subagente, e não só aos que o modelo principal lembra?"
-    answer: "Regra que vale sempre vai no arquivo de instruções, commitado antes de distribuir o trabalho, porque uma worktree criada a partir do branch padrão só tem o arquivo commitado. Os agentes Explore e Plan do Claude Code não carregam o CLAUDE.md, então confira quais tipos de subagente seus carregam. Para o estado da tarefa atual, Claude Code e Codex deixam um hook SubagentStart pôr texto em todo subagente quando ele começa; no Grok Build o hook nesse ponto só permite ou nega."
+    answer: "Regra que vale sempre vai no arquivo de instruções, commitado antes de distribuir o trabalho, porque uma worktree criada a partir do branch padrão só tem o arquivo commitado. Os agentes Explore e Plan do Claude Code não carregam o CLAUDE.md, então confira quais tipos de subagente seus carregam. Para o estado da tarefa atual, Claude Code e Codex deixam um hook SubagentStart pôr texto em todo subagente quando ele começa; o Grok Build não documenta hook que ponha texto nesse ponto."
   - question: "O que o ValorBrain põe no subagente quando ele começa?"
     answer: "A partir do @valorbrain/connect 0.14.0, Claude Code e Codex ganham um hook SubagentStart em todo tipo de subagente que entrega um bloco de no máximo 1.500 caracteres: o registro aberto da sessão principal, até três decisões recentes sobre o assunto e como gravar. Se o motor não responde em 4 segundos, o subagente começa sem o bloco. O Grok Build não ganha hook de início de subagente. O resto o subagente só lê quando chama memory_prepare ou memory_retrieve pelas ferramentas MCP que herdou, e o ValorBrain não interrompe um worker que já está rodando."
 ---
@@ -201,7 +201,7 @@ O que os hooks enviam está listado em [O que sai da sua máquina](/docs/concept
 <details>
 <summary>O subagente vê a minha conversa com o agente principal?</summary>
 
-No Claude Code e no Grok Build, não. Os dois documentam que o subagente começa com contexto limpo e trabalha a partir de um resumo que o modelo principal escreve, a mensagem de delegação. Uma regra que você só disse no chat chega ao worker se o modelo principal lembrou de pôr no resumo. O Codex lista o que o subagente herda, modelo, sandbox, aprovações, skills e servidores MCP, mas não diz se ele vê a conversa. O fork do Claude Code é a exceção: herda a conversa inteira.
+No Claude Code e no Grok Build, não. Os dois documentam que o subagente começa com contexto limpo e trabalha a partir de um briefing que o modelo principal escreve, que o Claude Code chama de mensagem de delegação. Uma regra que você só disse no chat chega ao worker se o modelo principal lembrou de pôr no briefing. O Codex lista o que o subagente herda, modelo, sandbox, aprovações, skills e servidores MCP, mas não diz se ele vê a conversa. O fork do Claude Code é a exceção: herda a conversa inteira.
 
 </details>
 
@@ -222,14 +222,14 @@ Agentes na mesma árvore de trabalho dividem um índice do git só. Em 11 de out
 <details>
 <summary>O subagente herda os servidores MCP da sessão principal?</summary>
 
-Sim, nos três: Claude Code, Codex e Grok Build passam os servidores MCP da sessão principal para o subagente. É o único canal que chega ao worker sem alguém escrever no resumo. A exceção são os subagentes na nuvem do Grok Build: rodam numa VM e usam os servidores configurados para o time, não os da sua sessão local.
+Sim, nos três: Claude Code, Codex e Grok Build passam os servidores MCP da sessão principal para o subagente. É o único canal que chega ao worker sem alguém escrever no briefing. A exceção são os subagentes na nuvem do Grok Build: rodam numa VM e usam os servidores configurados para o time, não os da sua sessão local.
 
 </details>
 
 <details>
 <summary>Como faço uma regra chegar a todo subagente, e não só aos que o modelo principal lembra?</summary>
 
-Regra que vale sempre vai no arquivo de instruções, commitado antes de distribuir o trabalho, porque uma worktree criada a partir do branch padrão só tem o arquivo commitado. Os agentes Explore e Plan do Claude Code não carregam o CLAUDE.md, então confira quais tipos de subagente seus carregam. Para o estado da tarefa atual, Claude Code e Codex deixam um hook SubagentStart pôr texto em todo subagente quando ele começa; no Grok Build o hook nesse ponto só permite ou nega.
+Regra que vale sempre vai no arquivo de instruções, commitado antes de distribuir o trabalho, porque uma worktree criada a partir do branch padrão só tem o arquivo commitado. Os agentes Explore e Plan do Claude Code não carregam o CLAUDE.md, então confira quais tipos de subagente seus carregam. Para o estado da tarefa atual, Claude Code e Codex deixam um hook SubagentStart pôr texto em todo subagente quando ele começa; o Grok Build não documenta hook que ponha texto nesse ponto.
 
 </details>
 
@@ -239,6 +239,7 @@ Regra que vale sempre vai no arquivo de instruções, commitado antes de distrib
 A partir do @valorbrain/connect 0.14.0, Claude Code e Codex ganham um hook SubagentStart em todo tipo de subagente que entrega um bloco de no máximo 1.500 caracteres: o registro aberto da sessão principal, até três decisões recentes sobre o assunto e como gravar. Se o motor não responde em 4 segundos, o subagente começa sem o bloco. O Grok Build não ganha hook de início de subagente. O resto o subagente só lê quando chama memory_prepare ou memory_retrieve pelas ferramentas MCP que herdou, e o ValorBrain não interrompe um worker que já está rodando.
 
 </details>
+
 ## Checklist
 
 - Você leu um briefing real: a primeira mensagem que um subagente recebeu no seu harness.

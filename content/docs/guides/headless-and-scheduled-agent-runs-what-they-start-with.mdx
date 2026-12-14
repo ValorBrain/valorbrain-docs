@@ -11,7 +11,7 @@ faq:
   - question: "O que acontece com uma chamada que precisa de aprovação num run sem ninguém olhando?"
     answer: "No Claude Code, desde a v2.1.302, um run -p sem modo definido começa em Manual: a chamada que precisa de aprovação é negada e o run segue, e as negações aparecem em permission_denials no resultado final. Libere de forma explícita, com --allowedTools, as ferramentas que o job precisa chamar, as de memória incluídas, e faça o job falhar quando permission_denials não vier vazio. O codex exec roda num sandbox só de leitura, a não ser que você passe --sandbox workspace-write."
   - question: "Um run de cron ou CI consegue retomar a sessão de ontem?"
-    answer: "Só na máquina que gravou a sessão. claude --resume, codex exec resume e grok -r leem arquivos de sessão do disco daquela máquina, então um runner novo não tem o que retomar, e as tarefas agendadas dos fornecedores abrem uma sessão nova a cada run, por projeto. O que um run descobriu precisa ficar onde o próximo lê: uma issue no tracker para as pessoas, um registro com nome fora do runner para o próximo run."
+    answer: "Só na máquina que gravou a sessão. claude --resume, codex exec resume e grok -r leem arquivos de sessão do disco daquela máquina, então um runner novo não tem o que retomar, e as tarefas agendadas dos fornecedores abrem uma sessão nova a cada run, de propósito. O que um run descobriu precisa ficar onde o próximo lê: uma issue no tracker para as pessoas, um registro com nome fora do runner para o próximo run."
   - question: "Como o run de hoje sabe o que o run de ontem achou?"
     answer: "Cada run lê um registro com nome no começo e grava nele antes de terminar: o que conferiu e com o quê, o que ficou aberto com o teste que resolveria, e o próximo passo. Com o ValorBrain é um registro do task_state com o nome do job, aberto com ledger_open e atualizado com ledger_checkpoint e ledger_open_question; o memory_prepare devolve esse registro ao próximo run, de qualquer runner ou harness. Nada começa sozinho no runner: o prompt precisa mandar o agente chamar, e a entrada MCP do job precisa do token vindo de um secret do CI."
 ---
@@ -290,7 +290,7 @@ No Claude Code, desde a v2.1.302, um run -p sem modo definido começa em Manual:
 <details>
 <summary>Um run de cron ou CI consegue retomar a sessão de ontem?</summary>
 
-Só na máquina que gravou a sessão. claude --resume, codex exec resume e grok -r leem arquivos de sessão do disco daquela máquina, então um runner novo não tem o que retomar, e as tarefas agendadas dos fornecedores abrem uma sessão nova a cada run, por projeto. O que um run descobriu precisa ficar onde o próximo lê: uma issue no tracker para as pessoas, um registro com nome fora do runner para o próximo run.
+Só na máquina que gravou a sessão. claude --resume, codex exec resume e grok -r leem arquivos de sessão do disco daquela máquina, então um runner novo não tem o que retomar, e as tarefas agendadas dos fornecedores abrem uma sessão nova a cada run, de propósito. O que um run descobriu precisa ficar onde o próximo lê: uma issue no tracker para as pessoas, um registro com nome fora do runner para o próximo run.
 
 </details>
 
@@ -300,6 +300,7 @@ Só na máquina que gravou a sessão. claude --resume, codex exec resume e grok 
 Cada run lê um registro com nome no começo e grava nele antes de terminar: o que conferiu e com o quê, o que ficou aberto com o teste que resolveria, e o próximo passo. Com o ValorBrain é um registro do task_state com o nome do job, aberto com ledger_open e atualizado com ledger_checkpoint e ledger_open_question; o memory_prepare devolve esse registro ao próximo run, de qualquer runner ou harness. Nada começa sozinho no runner: o prompt precisa mandar o agente chamar, e a entrada MCP do job precisa do token vindo de um secret do CI.
 
 </details>
+
 ## Checklist
 
 - Você rodou o comando exato do job onde ele roda e leu o que ele disse que tinha.

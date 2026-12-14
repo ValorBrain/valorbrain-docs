@@ -3,7 +3,7 @@ title: "Subagents and worktrees: what parallel agents share"
 description: "A subagent starts with a clean context and a worktree isolates only files. What each tool hands a worker, a 20-minute drill, and where shared decisions live."
 faq:
   - question: "Does a subagent see my conversation with the main agent?"
-    answer: "No, in Claude Code and Grok Build. Both document that a subagent starts with a clean context and works from a brief the parent model writes, the delegation message. A rule you only said in the chat reaches the worker if the parent thought of putting it in that brief. Codex lists what a subagent inherits, model, sandbox, approval settings, skills and MCP servers, but does not say whether it sees the parent conversation. A Claude Code fork is the exception: it inherits the whole conversation."
+    answer: "No, in Claude Code and Grok Build. Both document that a subagent starts with a clean context and works from a brief the parent model writes, which Claude Code calls the delegation message. A rule you only said in the chat reaches the worker if the parent thought of putting it in that brief. Codex lists what a subagent inherits, model, sandbox, approval settings, skills and MCP servers, but does not say whether it sees the parent conversation. A Claude Code fork is the exception: it inherits the whole conversation."
   - question: "Does a git worktree per agent keep parallel agents in sync?"
     answer: "No. A worktree isolates files: each worker gets its own working tree and its own git index, so commits stop picking up another agent's staged files. It says nothing about what each worker knows. A decision made in the main session, or a dead end one worker found, does not reach the others through git."
   - question: "Why did my commit include files another agent staged?"
@@ -11,7 +11,7 @@ faq:
   - question: "Do subagents inherit MCP servers from the parent session?"
     answer: "Yes, in all three harnesses: Claude Code, Codex and Grok Build hand the parent's MCP servers to the subagent. It is the one channel that reaches a worker without anyone writing it into the brief. Grok Build cloud subagents are the exception: they run on a VM and use the servers configured for the team, not the ones from your local session."
   - question: "How do I get a rule into every subagent, not only the ones the parent remembers?"
-    answer: "Put standing rules in the instruction file and commit it before the fan-out, because a worktree created from the default branch only has the committed file. Claude Code's Explore and Plan agents skip CLAUDE.md, so check which of your subagent types load it. For the state of the current task, Claude Code and Codex let a SubagentStart hook add text to every subagent when it starts; Grok Build's hook at that point only allows or denies."
+    answer: "Put standing rules in the instruction file and commit it before the fan-out, because a worktree created from the default branch only has the committed file. Claude Code's Explore and Plan agents skip CLAUDE.md, so check which of your subagent types load it. For the state of the current task, Claude Code and Codex let a SubagentStart hook add text to every subagent when it starts; Grok Build documents no hook that adds text at that point."
   - question: "What does ValorBrain add to a subagent when it starts?"
     answer: "From @valorbrain/connect 0.14.0 on, Claude Code and Codex get a SubagentStart hook on every subagent type that hands over a block of at most 1,500 characters: the parent session's open ledger, up to three recent decisions on its subject and how to record. If the engine does not answer within 4 seconds, the subagent starts without it. Grok Build gets no subagent-start hook. Anything else a subagent reads only when it calls memory_prepare or memory_retrieve through the MCP tools it inherited, and ValorBrain does not interrupt a worker that is already running."
 ---
@@ -201,7 +201,7 @@ What the hooks send is listed in [What leaves your machine](/en/docs/concepts/wh
 <details>
 <summary>Does a subagent see my conversation with the main agent?</summary>
 
-No, in Claude Code and Grok Build. Both document that a subagent starts with a clean context and works from a brief the parent model writes, the delegation message. A rule you only said in the chat reaches the worker if the parent thought of putting it in that brief. Codex lists what a subagent inherits, model, sandbox, approval settings, skills and MCP servers, but does not say whether it sees the parent conversation. A Claude Code fork is the exception: it inherits the whole conversation.
+No, in Claude Code and Grok Build. Both document that a subagent starts with a clean context and works from a brief the parent model writes, which Claude Code calls the delegation message. A rule you only said in the chat reaches the worker if the parent thought of putting it in that brief. Codex lists what a subagent inherits, model, sandbox, approval settings, skills and MCP servers, but does not say whether it sees the parent conversation. A Claude Code fork is the exception: it inherits the whole conversation.
 
 </details>
 
@@ -229,7 +229,7 @@ Yes, in all three harnesses: Claude Code, Codex and Grok Build hand the parent's
 <details>
 <summary>How do I get a rule into every subagent, not only the ones the parent remembers?</summary>
 
-Put standing rules in the instruction file and commit it before the fan-out, because a worktree created from the default branch only has the committed file. Claude Code's Explore and Plan agents skip CLAUDE.md, so check which of your subagent types load it. For the state of the current task, Claude Code and Codex let a SubagentStart hook add text to every subagent when it starts; Grok Build's hook at that point only allows or denies.
+Put standing rules in the instruction file and commit it before the fan-out, because a worktree created from the default branch only has the committed file. Claude Code's Explore and Plan agents skip CLAUDE.md, so check which of your subagent types load it. For the state of the current task, Claude Code and Codex let a SubagentStart hook add text to every subagent when it starts; Grok Build documents no hook that adds text at that point.
 
 </details>
 
@@ -239,6 +239,7 @@ Put standing rules in the instruction file and commit it before the fan-out, bec
 From @valorbrain/connect 0.14.0 on, Claude Code and Codex get a SubagentStart hook on every subagent type that hands over a block of at most 1,500 characters: the parent session's open ledger, up to three recent decisions on its subject and how to record. If the engine does not answer within 4 seconds, the subagent starts without it. Grok Build gets no subagent-start hook. Anything else a subagent reads only when it calls memory_prepare or memory_retrieve through the MCP tools it inherited, and ValorBrain does not interrupt a worker that is already running.
 
 </details>
+
 ## Checklist
 
 - You read one real brief: the first message a subagent received in your harness.

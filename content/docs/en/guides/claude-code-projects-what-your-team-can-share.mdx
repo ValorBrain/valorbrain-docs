@@ -3,7 +3,7 @@ title: "There is no share button: what a Claude Code project keeps to itself, an
 description: "Where is the share button for a Claude Code project? What the new and classic Projects keep with the owner, what the team can share, and where team memory fits."
 faq:
   - question: "Can I share a Claude Code project with my team?"
-    answer: "Not a project of the new kind (beta). Anthropic's Claude Code docs say a project belongs to one user and can't be shared with another user, whatever tab it was created from. A classic project can be shared on Team and Enterprise, with named members, a list of emails or the whole organization, as Can view or Can edit."
+    answer: "Not a project of the new kind (beta). Anthropic's Claude Code docs say a project belongs to one user and can't be shared with another user. Nobody else in your organization sees it, whatever tab it was created from. A classic project can be shared on Team and Enterprise, with named members, a list of emails or the whole organization, as Can view or Can edit."
   - question: "How do I tell a new project from a classic one?"
     answer: "A new project has a Project coordinator, threads and an Overview pane, and its threads mostly run as cloud sessions. A classic project groups conversations with reference files and instructions in claude.ai chat and Cowork, with no threads. On Team and Enterprise the New project button in chat or Cowork creates classic projects too, so the button alone does not tell you which kind you get."
   - question: "Why did six people report a missing share button?"
@@ -13,7 +13,7 @@ faq:
   - question: "Can I upgrade a shared classic project to the new kind?"
     answer: "No. Upgrading a classic project creates a new one with copies of its instructions, files and memory and archives the original, and the docs say a shared project can't be upgraded. If the team chats over that knowledge base, keep it as a shared classic project."
   - question: "How does every teammate's project read the same team decisions?"
-    answer: "Cloud threads take their MCP tools from the connectors on each person's claude.ai account, not from the repository's .mcp.json. Each teammate adds the same memory server as a custom connector, signs in, and adds a few lines to their own project instructions saying when to read and write it. With ValorBrain the connector URL is https://mcpbrain.valor.digital/mcp and sign-in is OAuth, with no token to paste. It does not make the project shareable and does not import project memory."
+    answer: "Cloud threads take their MCP tools from the connectors on each person's claude.ai account, not from the repository's .mcp.json. Each teammate connects the same memory server as a custom connector, signs in, and adds a few lines to their own project instructions saying when to read and write it. On Team and Enterprise an Owner adds the connector once under Organization settings > Connectors, and members connect to it. With ValorBrain the connector URL is https://mcpbrain.valor.digital/mcp, and each teammate signs in over OAuth with the ValorBrain login from their invite, with no token to paste. It does not make the project shareable and does not import project memory."
 ---
 
 Between the afternoon of December 2 and the morning of December 3, 2026, six people filed the same question on the Claude Code issue tracker, all through **Report a problem**: [Where is the share button for projects?](https://github.com/anthropics/claude-code/issues/113628), [I cannot see how to share this project with other people in my company](https://github.com/anthropics/claude-code/issues/113685), [created org level project and there's no way to share it and teammates can't find it](https://github.com/anthropics/claude-code/issues/113622), [I am not able to share this project with my teammates. There is no share option](https://github.com/anthropics/claude-code/issues/113573), [How can I share a organizational project with org member?](https://github.com/anthropics/claude-code/issues/113589), and one that reads like the same thing from the other side: a project [created under Projects > Organization](https://github.com/anthropics/claude-code/issues/113565) that showed up in the Organization view first and later only under "Your projects".
@@ -136,7 +136,7 @@ We read the six issues and Anthropic's pages on December 3, 2026, and called the
 <details>
 <summary>Can I share a Claude Code project with my team?</summary>
 
-Not a project of the new kind (beta). Anthropic's Claude Code docs say a project belongs to one user and can't be shared with another user, whatever tab it was created from. A classic project can be shared on Team and Enterprise, with named members, a list of emails or the whole organization, as Can view or Can edit.
+Not a project of the new kind (beta). Anthropic's Claude Code docs say a project belongs to one user and can't be shared with another user. Nobody else in your organization sees it, whatever tab it was created from. A classic project can be shared on Team and Enterprise, with named members, a list of emails or the whole organization, as Can view or Can edit.
 
 </details>
 
@@ -171,9 +171,10 @@ No. Upgrading a classic project creates a new one with copies of its instruction
 <details>
 <summary>How does every teammate's project read the same team decisions?</summary>
 
-Cloud threads take their MCP tools from the connectors on each person's claude.ai account, not from the repository's .mcp.json. Each teammate adds the same memory server as a custom connector, signs in, and adds a few lines to their own project instructions saying when to read and write it. With ValorBrain the connector URL is https://mcpbrain.valor.digital/mcp and sign-in is OAuth, with no token to paste. It does not make the project shareable and does not import project memory.
+Cloud threads take their MCP tools from the connectors on each person's claude.ai account, not from the repository's .mcp.json. Each teammate connects the same memory server as a custom connector, signs in, and adds a few lines to their own project instructions saying when to read and write it. On Team and Enterprise an Owner adds the connector once under Organization settings > Connectors, and members connect to it. With ValorBrain the connector URL is https://mcpbrain.valor.digital/mcp, and each teammate signs in over OAuth with the ValorBrain login from their invite, with no token to paste. It does not make the project shareable and does not import project memory.
 
 </details>
+
 ## Checklist
 
 - You know whether each of your projects is the new kind (coordinator, threads, Overview) or a classic one.

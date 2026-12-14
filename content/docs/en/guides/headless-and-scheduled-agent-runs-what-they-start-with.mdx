@@ -298,6 +298,7 @@ Only on the machine that wrote it. claude --resume, codex exec resume and grok -
 Each run reads one named record at the start and writes to it before it ends: what it verified and by what, what it left open with the test that would settle it, and the next step. With ValorBrain that is a task_state ledger named after the job, opened with ledger_open and updated with ledger_checkpoint and ledger_open_question; memory_prepare returns it to the next run from any runner or harness. Nothing starts by itself on a runner: the prompt has to tell the agent to call it, and the job's MCP entry needs the token from a CI secret.
 
 </details>
+
 ## Checklist
 
 - You ran the job's exact command where it runs and read what it reported having.
