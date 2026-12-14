@@ -48,6 +48,8 @@ Com esse único token:
 - Qualquer outra coleção (por exemplo `impl-reasoning`) fica invisível nas buscas e leituras diretas — padrão nativo de **revisão cega** sem precisar emitir dois tokens.
 - Ferramentas fora da família de coleções (como `upsert_keyed_fact`, `assert_authority_correction`, `secrets`) permanecem bloqueadas, a menos que o token também tenha escopo explícito para elas.
 
+Passo a passo, pelo app e por REST, com validade, vínculo a projeto e a resposta exata do `collection_write_forbidden`: [Um token que lê uma coleção e grava em outra](/docs/guides/scoped-token-one-collection-read-another-write).
+
 ---
 
 ## 2. Fatos aprovados, `human_order` verificado e fatos medidos

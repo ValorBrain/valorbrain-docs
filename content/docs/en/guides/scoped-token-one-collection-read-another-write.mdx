@@ -1,0 +1,107 @@
+---
+title: A token that reads one collection and writes another
+description: "Mint a vbm_ token with per-collection scopes, an expiry and project pinning, in the app or over REST, and what the agent gets back as collection_write_forbidden when it hits the limit."
+---
+
+A freelancer's agent, a QA reviewer, a contractor's bot: you want one credential that reads `specs`, writes only to `qa-reviews`, sees no other collection, stops working on a date and stays inside one project. Three settings make that token: per-collection scopes, an expiry, and project pinning. This page shows where each one is set today, and what the agent receives when it reaches the edge.
+
+## Where each setting lives
+
+| Setting | Where you set it | Who can set it |
+|---|---|---|
+| Per-collection scopes (`collection:<name>:read`, `:write`, `:*`) | App, **Settings → MCP tokens → Generate token**, or `POST /api/v1/mcp/tokens` | Workspace admin |
+| Expiry (`expires_in`) | `POST /api/v1/mcp/tokens` only | Whoever mints the token |
+| Projects (`project_ids`) | App, **Settings → Projects** | Workspace admin |
+
+The CLI (`@valorbrain/cli`) does not mint tokens with these settings. Use the app or REST.
+
+## Four rules that decide whether the token is really confined
+
+1. **No coarse verb next to collection scopes.** `["collection:specs:read", "collection:qa-reviews:write"]` confines the token. Add `read` and it reads every collection again; add `write` and it writes anywhere. The app warns about this when both are checked.
+2. **`write` includes read.** `collection:qa-reviews:write` reads and writes `qa-reviews`; `collection:specs:read` only reads `specs`; `:*` is the same as `:write`.
+3. **`admin` or `*` ignores collection scopes.** A token carrying either one is never confined.
+4. **Collection names match `[A-Za-z0-9._-]+`.** Anything else is refused in the app and ignored by the engine.
+
+## In the app
+
+1. Open [Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens) as a workspace admin and click **Generate token**.
+2. Under **Scopes**, uncheck `read` and `write`. They come checked by default.
+3. Under **Per collection** (`collection:<name>:read|write`), add `specs` with `read`, then `qa-reviews` with `write`.
+4. Create the token and copy it now. The full `vbm_` value is shown once.
+5. Open [Settings → Projects](https://valorbrain.valor.digital/settings/projects). Under **Agent token project pinning**, find the token and check the project it belongs to. **Unrestricted** means it sees the whole workspace.
+
+The dialog has no expiry field. For a token that must end on its own, mint it over REST (below), or revoke it with **Revoke** when the work ends.
+
+## Over REST
+
+The calling credential needs the `admin` or `*` scope: the token routes are a sensitive family that `read` and `write` never reach, and only an admin grants scopes other than `read` and `write`. The tenant comes from the credential.
+
+```bash
+curl -sS -X POST https://valorbrain-api.valor.digital/api/v1/mcp/tokens \
+  -H "Authorization: Bearer $VALORBRAIN_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "qa-reviewer",
+    "scopes": ["collection:specs:read", "collection:qa-reviews:write"],
+    "expires_in": "30d"
+  }'
+```
+
+`201 Created`:
+
+```json
+{
+  "ok": true,
+  "id": "6f1c…",
+  "token": "vbm_…",
+  "name": "qa-reviewer",
+  "expires_at": "2027-01-13T21:00:00.000Z",
+  "credential_kind": "personal",
+  "acts_for_users": false,
+  "note": "Raw token shown ONCE. Store it now — cannot be retrieved later."
+}
+```
+
+| Field | What it takes |
+|---|---|
+| `scopes` | Non-empty list. Default `["read"]`. An empty list is refused. |
+| `expires_in` | A number and a unit from now: `30d`, `24h`, `90m`. Omitted means no expiry. A value outside that pattern currently becomes 30 days, so check `expires_at` in the response. The field is `expires_in`; an `expires_at` in the body is ignored. |
+| `user_id` | Owner of the token. Omitted means the person who owns the calling token; naming another member is admin only. |
+| `toolset` | `agent` by default. `all` is admin only. |
+
+`project_ids` is not a field of this route. Pin the token in **Settings → Projects** after you create it.
+
+To confirm what you minted, read it back: `GET /api/v1/mcp/tokens/{id}` returns `scopes`, `project_ids` and `expires_at` (never the raw token).
+
+### Errors when minting
+
+| Status | Message | Cause |
+|---|---|---|
+| 400 | `scopes must be a non-empty list of scope names (an empty list grants nothing)` | `scopes: []` or a blank name |
+| 403 | `Forbidden: only an admin can grant scopes beyond read/write` | Collection scopes from a credential without `admin` or `*` |
+| 400 | `scoped_access requires a non-empty allowed_collections list` | `scoped_access: true` with no collection listed |
+
+## What the agent sees at the limit
+
+Reads: `specs` and `qa-reviews` show up in search and direct reads; every other collection is invisible, as if it did not exist.
+
+Writes to `specs` (or anywhere except `qa-reviews`) through `memory_store`, `memory_draft`, `memory_forget`, `memory_curate` or `import_docs` return a tool error, not an HTTP error:
+
+```text
+Forbidden: token collection scopes do not grant write access to collection 'specs' (writable: [qa-reviews]). Grant 'collection:specs:write' or 'write'.
+```
+
+with this structured content:
+
+```json
+{ "applied": false, "collection": "specs", "error": { "code": "collection_write_forbidden" } }
+```
+
+Nothing was written. The agent should retry in one of the collections listed under `writable`, not on the same one. The code is in the [error catalog](/en/docs/api/errors).
+
+Tools outside the collection family, such as `upsert_keyed_fact`, `assert_authority_correction` and `secrets`, stay blocked unless the token is granted them by name.
+
+## Related
+
+- [Agent governance checklist](/en/docs/guides/agent-governance-checklist): blind review, project isolation and the other controls around a shared memory.
+- [Tokens](/en/docs/concepts/tokens): every credential type, how it is issued and how it is revoked.

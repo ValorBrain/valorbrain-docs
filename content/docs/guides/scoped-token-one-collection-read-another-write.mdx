@@ -1,0 +1,107 @@
+---
+title: Um token que lê uma coleção e grava em outra
+description: "Crie um token vbm_ com escopos por coleção, prazo de validade e vínculo a projeto, pelo app ou por REST, e veja o que o agente recebe como collection_write_forbidden quando bate no limite."
+---
+
+O agente de um freelancer, um revisor de QA, o bot de um terceirizado: você quer uma credencial só que leia `specs`, grave apenas em `qa-reviews`, não enxergue nenhuma outra coleção, pare de funcionar numa data e fique dentro de um projeto. Três ajustes fazem esse token: escopos por coleção, validade e vínculo a projeto. Esta página mostra onde cada um se configura hoje e o que o agente recebe quando chega no limite.
+
+## Onde fica cada ajuste
+
+| Ajuste | Onde se configura | Quem pode |
+|---|---|---|
+| Escopos por coleção (`collection:<nome>:read`, `:write`, `:*`) | App, **Configurações → Tokens MCP → Gerar token**, ou `POST /api/v1/mcp/tokens` | Admin do workspace |
+| Validade (`expires_in`) | Só `POST /api/v1/mcp/tokens` | Quem cria o token |
+| Projetos (`project_ids`) | App, **Configurações → Projetos** | Admin do workspace |
+
+A CLI (`@valorbrain/cli`) não cria token com esses ajustes. Use o app ou o REST.
+
+## Quatro regras que decidem se o token fica mesmo restrito
+
+1. **Nada de verbo global junto com escopo de coleção.** `["collection:specs:read", "collection:qa-reviews:write"]` restringe o token. Acrescente `read` e ele volta a ler todas as coleções; acrescente `write` e ele grava em qualquer uma. O app avisa quando os dois estão marcados.
+2. **`write` inclui leitura.** `collection:qa-reviews:write` lê e grava em `qa-reviews`; `collection:specs:read` só lê `specs`; `:*` vale o mesmo que `:write`.
+3. **`admin` ou `*` ignoram os escopos de coleção.** Token com qualquer um dos dois nunca fica restrito.
+4. **Nome de coleção segue `[A-Za-z0-9._-]+`.** Fora disso, o app recusa e o engine ignora.
+
+## Pelo app
+
+1. Abra [Configurações → Tokens MCP](https://valorbrain.valor.digital/settings/mcp-tokens) como admin do workspace e clique em **Gerar token**.
+2. Em **Escopos**, desmarque `read` e `write`. Eles já vêm marcados.
+3. Em **Por coleção** (`collection:<nome>:read|write`), adicione `specs` com `read` e depois `qa-reviews` com `write`.
+4. Crie o token e copie na hora. O valor completo do `vbm_` aparece uma vez só.
+5. Abra [Configurações → Projetos](https://valorbrain.valor.digital/settings/projects). Em **Vínculo de tokens MCP a projetos**, ache o token e marque o projeto dele. **Irrestrito** quer dizer que ele vê o workspace inteiro.
+
+O diálogo não tem campo de validade. Para um token que precisa acabar sozinho, crie pelo REST (abaixo) ou revogue com **Revogar** quando o trabalho terminar.
+
+## Pelo REST
+
+A credencial que chama precisa do escopo `admin` ou `*`: as rotas de token são uma família sensível que `read` e `write` não alcançam, e só um admin concede escopo além de `read` e `write`. O tenant vem da própria credencial.
+
+```bash
+curl -sS -X POST https://valorbrain-api.valor.digital/api/v1/mcp/tokens \
+  -H "Authorization: Bearer $VALORBRAIN_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "qa-reviewer",
+    "scopes": ["collection:specs:read", "collection:qa-reviews:write"],
+    "expires_in": "30d"
+  }'
+```
+
+`201 Created`:
+
+```json
+{
+  "ok": true,
+  "id": "6f1c…",
+  "token": "vbm_…",
+  "name": "qa-reviewer",
+  "expires_at": "2027-01-13T21:00:00.000Z",
+  "credential_kind": "personal",
+  "acts_for_users": false,
+  "note": "Raw token shown ONCE. Store it now — cannot be retrieved later."
+}
+```
+
+| Campo | O que aceita |
+|---|---|
+| `scopes` | Lista não vazia. Padrão `["read"]`. Lista vazia é recusada. |
+| `expires_in` | Número e unidade a partir de agora: `30d`, `24h`, `90m`. Sem o campo, não expira. Valor fora desse formato hoje vira 30 dias, então confira o `expires_at` da resposta. O campo é `expires_in`; um `expires_at` no corpo é ignorado. |
+| `user_id` | Dono do token. Sem o campo, é a pessoa dona do token que chama; apontar outro membro é só para admin. |
+| `toolset` | `agent` por padrão. `all` só para admin. |
+
+`project_ids` não é campo desta rota. Vincule o token em **Configurações → Projetos** depois de criar.
+
+Para conferir o que saiu, leia de volta: `GET /api/v1/mcp/tokens/{id}` devolve `scopes`, `project_ids` e `expires_at` (nunca o token em si).
+
+### Erros na criação
+
+| Status | Mensagem | Causa |
+|---|---|---|
+| 400 | `scopes must be a non-empty list of scope names (an empty list grants nothing)` | `scopes: []` ou nome em branco |
+| 403 | `Forbidden: only an admin can grant scopes beyond read/write` | Escopo de coleção pedido por credencial sem `admin` ou `*` |
+| 400 | `scoped_access requires a non-empty allowed_collections list` | `scoped_access: true` sem nenhuma coleção na lista |
+
+## O que o agente vê no limite
+
+Leitura: `specs` e `qa-reviews` aparecem na busca e na leitura direta; qualquer outra coleção fica invisível, como se não existisse.
+
+Escrita em `specs` (ou em qualquer coleção que não seja `qa-reviews`) por `memory_store`, `memory_draft`, `memory_forget`, `memory_curate` ou `import_docs` volta como erro da ferramenta, não como erro HTTP:
+
+```text
+Forbidden: token collection scopes do not grant write access to collection 'specs' (writable: [qa-reviews]). Grant 'collection:specs:write' or 'write'.
+```
+
+com este conteúdo estruturado:
+
+```json
+{ "applied": false, "collection": "specs", "error": { "code": "collection_write_forbidden" } }
+```
+
+Nada foi gravado. O agente deve tentar de novo numa das coleções listadas em `writable`, não na mesma. O código está no [catálogo de erros](/docs/api/errors).
+
+Ferramentas fora da família de coleções, como `upsert_keyed_fact`, `assert_authority_correction` e `secrets`, continuam bloqueadas, a menos que o token receba escopo para elas pelo nome.
+
+## Veja também
+
+- [Checklist de governança de agentes](/docs/guides/agent-governance-checklist): revisão cega, isolamento entre projetos e os outros controles de uma memória compartilhada.
+- [Tokens](/docs/concepts/tokens): cada tipo de credencial, como é emitida e como se revoga.
