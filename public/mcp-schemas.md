@@ -798,6 +798,8 @@ z.object({
               human_order: z.string().optional(),
               note: z.string().optional(),
               release_lock: z.boolean().optional(),
+              confirm: z.boolean().optional(),
+              dry_run: z.boolean().optional(),
               vault: z.string().optional(),
             }),
     }
