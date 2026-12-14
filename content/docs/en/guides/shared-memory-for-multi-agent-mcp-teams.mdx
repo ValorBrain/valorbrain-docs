@@ -1,6 +1,9 @@
 ---
 title: Shared memory for multi-agent teams over MCP
 description: "Why Claude Code, Cursor and Codex agents on the same team repeat mistakes and contradict human decisions, and a four-call loop over MCP that stops it."
+howto:
+  name: "Run the four-call session loop on shared agent memory"
+  section: "The session loop: four calls"
 faq:
   - question: "Why do Claude Code, Cursor and Codex agents contradict decisions the team already made?"
     answer: "Each session starts from zero, and the decision usually lives in a chat, not in the files the agent reads. Without a shared memory read at the start of the turn, each agent reasons from its own context."

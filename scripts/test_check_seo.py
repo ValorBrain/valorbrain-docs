@@ -914,5 +914,120 @@ class DiscoveryTargetsTest(unittest.TestCase):
         self.assertTrue(any("agent-card.json: 404" in p for p in found), found)
 
 
+STEPS = ["Make a key from the thing being done.", "Take the claim atomically.", "Mark the claim done."]
+
+
+def howto(where: str, steps: list[str] | None = None, **override) -> dict:
+    """A HowTo as lib/jsonld.tsx writes it, for the page at `where`."""
+    url = HOST + where
+    node = {
+        "@context": "https://schema.org",
+        "@type": "HowTo",
+        "@id": f"{url}#howto",
+        "name": "Claim an action before a scheduled agent runs it",
+        "url": url,
+        "inLanguage": seo.expected_lang(where),
+        "step": [{"@type": "HowToStep", "position": i, "text": text} for i, text in enumerate(STEPS if steps is None else steps, 1)],
+    }
+    node.update(override)
+    return {k: v for k, v in node.items() if v is not None}
+
+
+def howto_page(where: str, graphs: list[dict], visible: list[str] | None = None) -> str:
+    """A page with `graphs` as JSON-LD and `visible` (the steps by default) as an ordered list."""
+    items = "".join(f"<li>{text}</li>" for text in (STEPS if visible is None else visible))
+    return jsonld_page(where, graphs).replace("<h1>x</h1>", f"<h1>x</h1><ol>{items}</ol>")
+
+
+class HowToTest(unittest.TestCase):
+    def problems(self, where: str, graphs: list[dict], visible: list[str] | None = None) -> list[str]:
+        out: list[str] = []
+        head = head_of(howto_page(where, graphs, visible))
+        seo.check_howto(head, seo.nodes(head, where, out), where, out)
+        return out
+
+    def assertFlags(self, where: str, graphs: list[dict], needle: str, visible: list[str] | None = None) -> None:
+        found = self.problems(where, graphs, visible)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn(needle, found[0])
+
+    def test_good_page_passes_in_both_languages(self) -> None:
+        for where in ("/docs/guides/claim", "/en/docs/guides/claim", "/en/docs/integrations/x"):
+            with self.subTest(where=where):
+                self.assertEqual(self.problems(where, [howto(where)]), [])
+
+    def test_page_without_howto_passes(self) -> None:
+        self.assertEqual(self.problems("/en/docs/guides/claim", []), [])
+
+    def test_required_page_without_howto(self) -> None:
+        where = "/en/docs/quickstart"
+        self.assertEqual(self.problems(where, []), [f"{where}: sem HowTo (esperado 1, com 4 passos)"])
+
+    def test_required_page_with_other_step_count(self) -> None:
+        self.assertFlags("/en/docs/quickstart", [howto("/en/docs/quickstart")], "HowTo com 3 passos (esperado 4)")
+
+    def test_page_without_steps_must_not_carry_one(self) -> None:
+        where = "/en/docs/guides/claude-side-sessions-cant-write-dotclaude"
+        self.assertEqual(self.problems(where, [howto(where)]), [f"{where}: HowTo numa página sem passos"])
+
+    def test_fewer_than_three_steps(self) -> None:
+        where = "/en/docs/guides/claim"
+        self.assertFlags(where, [howto(where, STEPS[:2])], "HowTo com 2 passos (mínimo 3)")
+        self.assertFlags(where, [howto(where, step=None)], "HowTo com 0 passos (mínimo 3)")
+
+    def test_two_howtos(self) -> None:
+        where = "/en/docs/guides/claim"
+        self.assertFlags(where, [howto(where), howto(where)], "2 HowTo (esperado 1)")
+
+    def test_id_url_language_and_name(self) -> None:
+        where = "/en/docs/guides/claim"
+        self.assertFlags(where, [howto(where, **{"@id": HOST + where})], "HowTo @id")
+        self.assertFlags(where, [howto(where, url=HOST + "/en/docs/guides/other")], "HowTo url")
+        self.assertFlags(where, [howto(where, inLanguage="pt-BR")], "HowTo inLanguage 'pt-BR' (esperado 'en')")
+        self.assertFlags(where, [howto(where, name=" ")], "HowTo sem name")
+
+    def test_step_type_position_and_text(self) -> None:
+        where = "/en/docs/guides/claim"
+        node = howto(where)
+        node["step"][1]["position"] = 3
+        self.assertFlags(where, [node], "HowToStep 2 com position 3")
+        node = howto(where)
+        node["step"][0]["@type"] = "ListItem"
+        self.assertFlags(where, [node], "HowTo step 1 não é HowToStep")
+        node = howto(where)
+        node["step"][2]["text"] = ""
+        self.assertFlags(where, [node], "HowToStep 3 sem text")
+
+    def test_step_text_must_be_visible(self) -> None:
+        where = "/en/docs/guides/claim"
+        self.assertFlags(where, [howto(where)], "texto do HowToStep 3 não aparece visível", visible=STEPS[:2])
+
+    def test_step_text_compared_without_whitespace(self) -> None:
+        where = "/en/docs/guides/claim"
+        visible = [STEPS[0].replace(" ", "\n  "), STEPS[1], STEPS[2]]
+        self.assertEqual(self.problems(where, [howto(where)], visible), [])
+
+    def test_step_name_and_url(self) -> None:
+        where = "/en/docs/guides/claim"
+        node = howto(where)
+        node["step"][0].update(name="Build the claim key", url=f"{HOST + where}#1-build-the-claim-key")
+        self.assertEqual(self.problems(where, [node], ["Build the claim key"] + STEPS), [])
+        self.assertFlags(where, [node], "name do HowToStep 1 não aparece visível", visible=STEPS)
+        node["step"][0]["url"] = HOST + "/en/docs/guides/other#1-build-the-claim-key"
+        self.assertFlags(where, [node], "HowToStep 1 url", visible=["Build the claim key"] + STEPS)
+
+    def test_check_page_runs_it_on_every_docs_page(self) -> None:
+        parse = seo.parse
+        try:
+            for where in ("/en/docs/guides/claude-side-sessions-cant-write-dotclaude", "/docs/integrations/x"):
+                with self.subTest(where=where):
+                    html = howto_page(where, [howto(where, STEPS[:2])])
+                    seo.parse = lambda url, html=html: (head_of(html), "")
+                    found = [p for p in seo.check_page(HOST + where, set()) if "HowTo" in p]
+                    self.assertEqual(len(found), 1, found)
+        finally:
+            seo.parse = parse
+
+
 if __name__ == "__main__":
     unittest.main()

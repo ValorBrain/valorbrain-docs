@@ -24,8 +24,15 @@ const guideFaqSchema = z.object({
   answer: z.string().min(1),
 });
 
+/** The procedure of a page, for its HowTo JSON-LD; the steps come from the page itself (lib/howto.ts). */
+const howToSchema = z.object({
+  name: z.string().min(1),
+  section: z.string().min(1).optional(),
+});
+
 const docsPageSchema = pageSchema.extend({
   faq: z.array(guideFaqSchema).min(1).optional(),
+  howto: howToSchema.optional(),
 });
 
 const docs = defineDocs({

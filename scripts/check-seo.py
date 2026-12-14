@@ -156,6 +156,26 @@ FAQ_REQUIRED = {
     "/docs/guides/mcp-skills-which-team-sessions-load-them": 6,
     "/en/docs/guides/mcp-skills-which-team-sessions-load-them": 6,
 }
+# Pages whose procedure must be published as a HowTo (`howto` in the frontmatter, steps read from
+# the page by lib/howto.ts), with their number of steps, and pages that hold no procedure and must
+# not carry one: a HowTo with no real steps behind it is worse than none.
+HOWTO_REQUIRED = {
+    "/docs/guides/scheduled-agent-ran-twice-claim-before-side-effects": 6,
+    "/en/docs/guides/scheduled-agent-ran-twice-claim-before-side-effects": 6,
+    "/docs/guides/size-memory-layer-for-agent-team": 5,
+    "/en/docs/guides/size-memory-layer-for-agent-team": 5,
+    "/docs/integrations/claude-code": 4,
+    "/en/docs/integrations/claude-code": 4,
+    "/docs/quickstart": 4,
+    "/en/docs/quickstart": 4,
+}
+HOWTO_FORBIDDEN = {
+    "/docs/guides/claude-side-sessions-cant-write-dotclaude",
+    "/en/docs/guides/claude-side-sessions-cant-write-dotclaude",
+    "/docs/guides/agent-governance-checklist",
+    "/en/docs/guides/agent-governance-checklist",
+}
+HOWTO_MIN_STEPS = 3  # MIN_STEPS in lib/howto.ts
 
 
 class Head(HTMLParser):
@@ -491,6 +511,66 @@ def check_faq(head: Head, found: list[dict], where: str, problems: list[str]) ->
         _faq_pages.add(where)
 
 
+_howto_pages: set[str] = set()
+
+
+def check_howto(head: Head, found: list[dict], where: str, problems: list[str]) -> None:
+    """A HowTo, when the page has one, is the page's own procedure: at least 3 steps in order, each visible on the page."""
+    howtos = of_type(found, "HowTo")
+    required = HOWTO_REQUIRED.get(where)
+    if howtos and where in HOWTO_FORBIDDEN:
+        problems.append(f"{where}: HowTo numa página sem passos")
+        return
+    if required and not howtos:
+        problems.append(f"{where}: sem HowTo (esperado 1, com {required} passos)")
+        return
+    if not howtos:
+        return
+    if len(howtos) != 1:
+        problems.append(f"{where}: {len(howtos)} HowTo (esperado 1)")
+        return
+    howto = howtos[0]
+    before = len(problems)
+    canonical = head.canonicals[0] if head.canonicals else ""
+    if howto.get("url") != canonical:
+        problems.append(f"{where}: HowTo url {howto.get('url')!r} ≠ canonical {canonical or 'ausente'}")
+    if howto.get("@id") != f"{canonical}#howto":
+        problems.append(f"{where}: HowTo @id {howto.get('@id')!r} (esperado {canonical}#howto)")
+    if howto.get("inLanguage") != expected_lang(where):
+        problems.append(f"{where}: HowTo inLanguage {howto.get('inLanguage')!r} (esperado {expected_lang(where)!r})")
+    name = howto.get("name")
+    if not isinstance(name, str) or not name.strip():
+        problems.append(f"{where}: HowTo sem name")
+    steps = howto.get("step")
+    if not isinstance(steps, list) or len(steps) < HOWTO_MIN_STEPS:
+        count = len(steps) if isinstance(steps, list) else 0
+        problems.append(f"{where}: HowTo com {count} passos (mínimo {HOWTO_MIN_STEPS})")
+        return
+    if required and len(steps) != required:
+        problems.append(f"{where}: HowTo com {len(steps)} passos (esperado {required})")
+
+    visible = compact_text(" ".join(head.text_parts))
+    for pos, step in enumerate(steps, 1):
+        if not isinstance(step, dict) or step.get("@type") != "HowToStep":
+            problems.append(f"{where}: HowTo step {pos} não é HowToStep")
+            continue
+        if step.get("position") != pos:
+            problems.append(f"{where}: HowToStep {pos} com position {step.get('position')!r}")
+        text = step.get("text")
+        if not isinstance(text, str) or not text.strip():
+            problems.append(f"{where}: HowToStep {pos} sem text")
+        elif compact_text(text) not in visible:
+            problems.append(f"{where}: texto do HowToStep {pos} não aparece visível na página ({text[:60]!r})")
+        step_name = step.get("name")
+        if step_name is not None and (not isinstance(step_name, str) or compact_text(step_name) not in visible):
+            problems.append(f"{where}: name do HowToStep {pos} não aparece visível na página ({step_name!r})")
+        step_url = step.get("url")
+        if step_url is not None and (not isinstance(step_url, str) or not step_url.startswith(f"{canonical}#")):
+            problems.append(f"{where}: HowToStep {pos} url {step_url!r} fora da página {canonical or 'ausente'}")
+    if len(problems) == before:
+        _howto_pages.add(where)
+
+
 def check_home(problems: list[str]) -> None:
     head, err = parse(CANONICAL + "/")
     if head is None:
@@ -820,6 +900,7 @@ def check_page(url: str, known: set[str]) -> list[str]:
         check_faq(head, found, where, problems)
     else:
         check_web_page(head, found, where, problems)
+    check_howto(head, found, where, problems)
     check_last_modified(head, found, where, problems)
     lists = of_type(found, "BreadcrumbList")
     if not lists:
@@ -880,6 +961,7 @@ def main() -> int:
         f"{guides} guias com TechArticle datado, Open Graph de artigo e data visível "
         f"({len(_card_guides)} com o card e o começo do alt dele na prévia; "
         f"{len(_faq_pages)} com FAQPage e texto visível); "
+        f"{len(_howto_pages)} páginas com HowTo e cada passo visível; "
         f"404 de /docs e /en/docs no layout e no idioma; em todas, meta author, links mcp/agent-card/service-desc "
         f"e Organization (telephone, sameAs, founder, RegisterAction) com a Person do fundador"
     )

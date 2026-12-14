@@ -9,6 +9,22 @@ and the project adheres to
 
 ### Added
 
+- `HowTo` JSON-LD on the 48 pages (24 pt + 24 en) that walk through a real
+  procedure: 16 guides whose solution is an ordered list or numbered steps,
+  the seven integration pages and the quickstart.
+  A page opts in with `howto: { name, section? }` in its frontmatter;
+  `lib/howto.ts` reads the steps from the page itself (numbered headings
+  first, then the first ordered list with 3 or more items), so the structured
+  data can't drift from what the reader sees, and the build fails when a page
+  declares a procedure with fewer than 3 steps. Pages without steps have no
+  HowTo. `check-seo.py` checks every docs page: one HowTo at most, `@id`
+  `<canonical>#howto`, `url`, `inLanguage`, at least 3 `HowToStep` in order,
+  each step's text (and name) visible on the page, a required step count on a
+  few pages and no HowTo on pages that hold no procedure. Three procedures
+  split by a code block or a paragraph now render as one `<ol>`
+  (`correct-a-fact`, the ten-minute check of
+  `claude-md-agents-md-cursor-rules-one-source`, the 15-minute drill of
+  `headless-and-scheduled-agent-runs-what-they-start-with`).
 - `Last-Modified` response header on the home and every docs page (pt + en):
   the last commit of the page's source as an HTTP-date in GMT, the same
   instant as its JSON-LD `dateModified` and its sitemap `<lastmod>`. Set by

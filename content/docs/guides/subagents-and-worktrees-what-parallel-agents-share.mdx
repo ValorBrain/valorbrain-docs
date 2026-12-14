@@ -1,6 +1,9 @@
 ---
 title: "Subagentes e worktrees: o que agentes paralelos compartilham"
 description: "Subagente começa com contexto limpo e worktree isola só arquivos. O que cada ferramenta passa a um worker, um teste de 20 min e onde guardar a decisão comum."
+howto:
+  name: "Testar o que subagentes recebem da sessão pai"
+  section: "Um teste de 20 minutos"
 faq:
   - question: "O subagente vê a minha conversa com o agente principal?"
     answer: "No Claude Code e no Grok Build, não. Os dois documentam que o subagente começa com contexto limpo e trabalha a partir de um briefing que o modelo principal escreve, que o Claude Code chama de mensagem de delegação. Uma regra que você só disse no chat chega ao worker se o modelo principal lembrou de pôr no briefing. O Codex lista o que o subagente herda, modelo, sandbox, aprovações, skills e servidores MCP, mas não diz se ele vê a conversa. O fork do Claude Code é a exceção: herda a conversa inteira."

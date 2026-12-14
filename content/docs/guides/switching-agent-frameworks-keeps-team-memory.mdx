@@ -1,6 +1,9 @@
 ---
 title: Trocar de framework de agente sem perder a memória do time
 description: "Por que mudar um time de um runtime de agente para outro apaga o que foi decidido, e como guardar decisões, fatos e handoffs abertos fora do runtime."
+howto:
+  name: "Trocar de framework de agente mantendo a memória do time"
+  section: "A migração em quatro passos"
 ---
 
 Times trocam de framework de agente com mais frequência do que admitem. Um setup do Claude Code é substituído por um runtime baseado em chat, um arquivo de regras do Cursor é reescrito para o Codex, um orquestrador caseiro é aposentado depois de seis meses. Cada troca parece mudança de ferramenta. Na prática é mudança de memória: o runtime novo começa com contexto vazio, e tudo o que o time decidiu no antigo (um preço, um limite de retry, por que uma tabela foi descartada) fica só em logs de chat que ninguém vai reler.

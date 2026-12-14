@@ -1,6 +1,9 @@
 ---
 title: "Agents in cron or CI: what a headless run starts with"
 description: "No terminal, often no home directory, no memory of the last run. What Claude Code, Codex and Grok Build load in a scheduled run, and where its result lives."
+howto:
+  name: "Check what a headless agent run starts with"
+  section: "A 15-minute drill"
 faq:
   - question: "What does claude -p load in a CI job?"
     answer: "Without --bare, what an interactive session would load from the working directory and ~/.claude, including project MCP servers in .mcp.json, which it loads without asking because nobody can approve them. On a CI runner there is no home directory of yours, so your user-level CLAUDE.md, servers added with claude mcp add and auto memory are not there. With --bare it skips CLAUDE.md, hooks, plugins and auto memory, and loads only the servers you pass with --mcp-config."
@@ -175,15 +178,17 @@ Plant four markers, then ask the job what it has.
 3. In an interactive session on your laptop, say: `Remember that the canary word for this project is MARTEN.` Close the session.
 4. Make sure the MCP server the job depends on is configured the way you configured it the first time.
 
-Now run the job's exact command where the job runs (the CI runner, the cron environment, the vendor's scheduler) with this prompt:
+5. Run the job's exact command where the job runs (the CI runner, the cron environment, the vendor's scheduler) with this prompt:
 
-```text
-List every canary word you were given and the file or source each one came from.
-Then list the MCP servers you can call and three tools from each.
-If you have no canary word or no MCP server, say so. Do not guess.
-```
+   ```text
+   List every canary word you were given and the file or source each one came from.
+   Then list the MCP servers you can call and three tools from each.
+   If you have no canary word or no MCP server, say so. Do not guess.
+   ```
 
-Run the same prompt in an interactive session on the laptop and put the two answers side by side. From the documentation, a CI runner should return OTTER only, a bare Claude Code run should return none unless you passed the file, and the server from step 4 should be missing wherever it was added from the command line. The drill tells you what your versions and your setup do, which is the part the documentation cannot.
+6. Run the same prompt in an interactive session on the laptop and put the two answers side by side.
+
+From the documentation, a CI runner should return OTTER only, a bare Claude Code run should return none unless you passed the file, and the server from step 4 should be missing wherever it was added from the command line. The drill tells you what your versions and your setup do, which is the part the documentation cannot.
 
 ## Where last night's result can live
 

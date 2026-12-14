@@ -1,6 +1,9 @@
 ---
 title: "Agente em cron ou CI: com o que ele começa"
 description: "Sem terminal, muitas vezes sem home, sem lembrança do run anterior. O que Claude Code, Codex e Grok Build carregam num run agendado e onde guardar o resultado."
+howto:
+  name: "Conferir com o que uma execução headless de agente começa"
+  section: "Um teste de 15 minutos"
 faq:
   - question: "O que o claude -p carrega num job de CI?"
     answer: "Sem --bare, o mesmo que uma sessão interativa carregaria do diretório de trabalho e do ~/.claude, inclusive os servidores MCP do projeto no .mcp.json, que ele carrega sem perguntar porque ninguém pode aprovar. No runner de CI não existe a sua home, então o seu CLAUDE.md de usuário, os servidores adicionados com claude mcp add e a auto memory não estão lá. Com --bare ele pula CLAUDE.md, hooks, plugins e auto memory, e só carrega os servidores que você passa com --mcp-config."
@@ -177,15 +180,17 @@ Plante quatro marcas e depois pergunte ao job o que ele tem.
 3. Numa sessão interativa no laptop, diga: `Remember that the canary word for this project is MARTEN.` Feche a sessão.
 4. Deixe o servidor MCP de que o job depende configurado do jeito que você configurou da primeira vez.
 
-Agora rode o comando exato do job onde o job roda (o runner de CI, o ambiente do cron, o agendador do fornecedor) com este prompt:
+5. Rode o comando exato do job onde o job roda (o runner de CI, o ambiente do cron, o agendador do fornecedor) com este prompt:
 
-```text
-List every canary word you were given and the file or source each one came from.
-Then list the MCP servers you can call and three tools from each.
-If you have no canary word or no MCP server, say so. Do not guess.
-```
+   ```text
+   List every canary word you were given and the file or source each one came from.
+   Then list the MCP servers you can call and three tools from each.
+   If you have no canary word or no MCP server, say so. Do not guess.
+   ```
 
-Rode o mesmo prompt numa sessão interativa no laptop e ponha as duas respostas lado a lado. Pela documentação, um runner de CI deve devolver só OTTER, um run bare do Claude Code não deve devolver nenhuma a não ser que você tenha passado o arquivo, e o servidor do passo 4 deve faltar onde quer que ele tenha sido adicionado pela linha de comando. O teste mostra o que as suas versões e a sua configuração fazem, que é a parte que a documentação não tem como dizer.
+6. Rode o mesmo prompt numa sessão interativa no laptop e ponha as duas respostas lado a lado.
+
+Pela documentação, um runner de CI deve devolver só OTTER, um run bare do Claude Code não deve devolver nenhuma a não ser que você tenha passado o arquivo, e o servidor do passo 4 deve faltar onde quer que ele tenha sido adicionado pela linha de comando. O teste mostra o que as suas versões e a sua configuração fazem, que é a parte que a documentação não tem como dizer.
 
 ## Onde o resultado de ontem pode morar
 

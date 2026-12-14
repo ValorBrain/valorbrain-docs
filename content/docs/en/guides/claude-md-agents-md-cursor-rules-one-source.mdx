@@ -1,6 +1,9 @@
 ---
 title: "CLAUDE.md, AGENTS.md and .cursor/rules in one repo: one source for what is decided"
 description: "Claude Code, Grok Build and Codex read different instruction files. What each one loads, how to use one shared source, and where to keep values that change."
+howto:
+  name: "Check that every agent instruction file has the current value"
+  section: "A ten-minute check on your repo"
 faq:
   - question: "Does Claude Code read AGENTS.md?"
     answer: "Yes, from v2.1.277, but by default only when there is no CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md in the working directory or above it. Start CLAUDE.md with the import @AGENTS.md so both load, or set Project instructions to claude-md-and-agents-md in /config, which each person sets, or your managed settings do, because Claude Code ignores it in project and local settings files."
@@ -151,9 +154,9 @@ The second is a real gate for anything that must be blocked, not remembered: a C
 1. Pick three values the team changed this month: a freeze, an owner, a limit.
 2. Search every instruction file git knows about:
 
-```bash
-git grep -n -i "freeze" -- '*AGENTS.md' '*AGENTS.override.md' '*CLAUDE.md' '.claude/rules' '.cursor/rules' '.grok/rules'
-```
+   ```bash
+   git grep -n -i "freeze" -- '*AGENTS.md' '*AGENTS.override.md' '*CLAUDE.md' '.claude/rules' '.cursor/rules' '.grok/rules'
+   ```
 
 3. Look where git cannot: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, any `CLAUDE.local.md`, Grok Build's User Rules and Team Rules, and the Terminal UI's global rules in `~/.grok/`.
 4. Open a fresh session in each tool and ask for the current value and the date it was decided.

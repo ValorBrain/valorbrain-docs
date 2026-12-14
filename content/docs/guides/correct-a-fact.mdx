@@ -1,28 +1,30 @@
 ---
 title: Corrija um fato errado
 description: Um documento pode ranquear em primeiro e ainda estar errado. Escreva um keyed fact. A próxima sessão não deve repetir o erro.
+howto:
+  name: "Corrigir um fato errado na memória dos agentes"
 ---
 
 1. Recupere como de costume (`memory_retrieve` ou `search` no CLI).
 2. Se o humano disser que o valor está errado, **não** armazene só mais um
    documento em prosa. Escreva um keyed fact:
 
-MCP:
+   MCP:
 
-```json
-{
-  "fact_key": "docs.public.host",
-  "fact_value": "https://docs.valorbrain.com.br",
-  "as_of": "2026-08-30",
-  "authority": "human",
-  "human_order": "A documentação pública fica em https://docs.valorbrain.com.br, não no host antigo."
-}
-```
+   ```json
+   {
+     "fact_key": "docs.public.host",
+     "fact_value": "https://docs.valorbrain.com.br",
+     "as_of": "2026-08-30",
+     "authority": "human",
+     "human_order": "A documentação pública fica em https://docs.valorbrain.com.br, não no host antigo."
+   }
+   ```
 
-Ferramenta: `upsert_keyed_fact`. `human_order` leva as palavras da pessoa, e
-`authority: "human"` é recusado com `human_order_refused` sem elas ou com um
-token que não é dela. Para um valor que já enganou alguém,
-`assert_authority_correction`.
+   Ferramenta: `upsert_keyed_fact`. `human_order` leva as palavras da pessoa, e
+   `authority: "human"` é recusado com `human_order_refused` sem elas ou com um
+   token que não é dela. Para um valor que já enganou alguém,
+   `assert_authority_correction`.
 
 3. Chame `memory_used` com `verdict: "corrected"` no docid velho.
 4. Numa sessão **nova**, recupere a mesma pergunta. O keyed fact deve vencer.
