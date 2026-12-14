@@ -1159,10 +1159,41 @@ get:
                       type: string
                     name:
                       type: string
-                    prefix:
+                    token_prefix:
                       type: string
-                    is_active:
+                    scopes:
+                      type: array
+                      items:
+                        type: string
+                    scoped_access:
                       type: boolean
+                    allowed_collections:
+                      type: array
+                      items:
+                        type: string
+                    excluded_collections:
+                      type: array
+                      items:
+                        type: string
+                    project_ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                      description: Projects the token is pinned to (ADR-091); empty
+                        = unrestricted. Bound by a workspace admin in the app (Settings
+                        → Projects).
+                    user_id:
+                      type: string
+                      nullable: true
+                    active:
+                      type: boolean
+                    expires_at:
+                      type: string
+                      format: date-time
+                      nullable: true
+                    toolset:
+                      type: string
                     credential_kind:
                       type: string
                       enum:
@@ -1171,6 +1202,10 @@ get:
                       - integration
                     acts_for_users:
                       type: boolean
+                    last_used_at:
+                      type: string
+                      format: date-time
+                      nullable: true
                     created_at:
                       type: string
                       format: date-time
@@ -1180,7 +1215,7 @@ get:
 
 ### `POST /api/v1/mcp/tokens`
 
-Create an MCP API token
+Create an MCP API token — Mints a `vbm_` token. Collection scopes (`collection:<name>:read|write|*`) confine the token to the collections they name unless the list also carries `read`, `write`, `admin` or `*`: a coarse verb lifts the confinement. Only a workspace admin may grant scopes other than `read` and `write`. Project pinning (`project_ids`) is not set here: a workspace admin binds the token to projects in the app (Settings → Projects).
 
 <dl>
 <dt>Auth</dt>
@@ -1188,7 +1223,7 @@ Create an MCP API token
 <dt>Params</dt>
 <dd>`None`</dd>
 <dt>Body</dt>
-<dd>object( `name`* (string), `expires_at` (string), `credential_kind` (enum(personal, gateway)), `acts_for_users` (boolean) )</dd>
+<dd>object( `name`* (string), `scopes` (array[string]), `expires_in` (string), `scoped_access` (boolean), `allowed_collections` (array[string]), `excluded_collections` (array[string]), `exclude_private_info` (boolean), `exclude_company_confidential` (boolean), `user_id` (string), `toolset` (string), `intended_agent_platform` (string), `credential_kind` (enum(personal, gateway)), `acts_for_users` (boolean) )</dd>
 <dt>operationId</dt>
 <dd>`createMcpToken`</dd>
 </dl>
@@ -1197,6 +1232,12 @@ Create an MCP API token
 post:
   operationId: createMcpToken
   summary: Create an MCP API token
+  description: 'Mints a `vbm_` token. Collection scopes (`collection:<name>:read|write|*`)
+    confine the token to the collections they name unless the list also carries `read`,
+    `write`, `admin` or `*`: a coarse verb lifts the confinement. Only a workspace
+    admin may grant scopes other than `read` and `write`. Project pinning (`project_ids`)
+    is not set here: a workspace admin binds the token to projects in the app (Settings
+    → Projects).'
   tags:
   - MCP Tokens
   parameters:
@@ -1212,9 +1253,59 @@ post:
           properties:
             name:
               type: string
-            expires_at:
+            scopes:
+              type: array
+              items:
+                type: string
+              default:
+              - read
+              description: Non-empty list. Coarse `read` / `write`, or per-collection
+                `collection:<name>:read`, `collection:<name>:write`, `collection:<name>:*`
+                (name matches `[A-Za-z0-9._-]+`). `admin` / `*` and every scope other
+                than `read` / `write` need the ADMIN role. An empty list is refused.
+              example:
+              - collection:specs:read
+              - collection:qa-reviews:write
+            expires_in:
               type: string
-              format: date-time
+              pattern: ^[0-9]+[dhm]$
+              description: 'Lifetime from now: a number followed by `d` (days), `h`
+                (hours) or `m` (minutes), e.g. `30d`, `24h`. Omitted = no expiry.
+                A token minted by a non-admin never outlives the credential that minted
+                it. A value outside the pattern currently falls back to 30 days.'
+              example: 90d
+            scoped_access:
+              type: boolean
+              default: false
+              description: Identity allow-list. When true, `allowed_collections` must
+                be non-empty.
+            allowed_collections:
+              type: array
+              items:
+                type: string
+            excluded_collections:
+              type: array
+              items:
+                type: string
+            exclude_private_info:
+              type: boolean
+              default: false
+            exclude_company_confidential:
+              type: boolean
+              default: false
+            user_id:
+              type: string
+              format: uuid
+              nullable: true
+              description: Owner of a personal token. Omitted = the caller. Only an
+                admin may name another member.
+            toolset:
+              type: string
+              default: agent
+              description: '`agent`, `graph`, `ops`, a comma list of them, or `all`
+                (admin only).'
+            intended_agent_platform:
+              type: string
             credential_kind:
               type: string
               enum:
@@ -1232,8 +1323,8 @@ post:
               description: Gateway only (so admin only) — writes act as the tenant
                 member it names, over that user's own documents only.
   responses:
-    '200':
-      description: Token created (full key returned only once)
+    '201':
+      description: Token created (the raw token is returned only once)
       content:
         application/json:
           schema:
@@ -1243,11 +1334,30 @@ post:
                 type: boolean
               id:
                 type: string
-              key:
+              token:
                 type: string
-                description: Full API key (shown only at creation)
+                description: Raw `vbm_` token (shown only at creation)
+              name:
+                type: string
+              expires_at:
+                type: string
+                format: date-time
+                nullable: true
+              credential_kind:
+                type: string
+                enum:
+                - personal
+                - gateway
+              acts_for_users:
+                type: boolean
+              note:
+                type: string
+    '400':
+      $ref: '#/components/responses/BadRequest'
     '401':
       $ref: '#/components/responses/Unauthorized'
+    '403':
+      $ref: '#/components/responses/Forbidden'
 ```
 
 ### `GET /api/v1/mcp/tokens/{tokenId}`
@@ -1299,7 +1409,7 @@ Update MCP token
 <dt>Params</dt>
 <dd>`None`, `tokenId`*</dd>
 <dt>Body</dt>
-<dd>object( `name` (string), `is_active` (boolean) )</dd>
+<dd>object( `name` (string), `scopes` (array[string]), `scoped_access` (boolean), `allowed_collections` (array[string]), `excluded_collections` (array[string]), `exclude_private_info` (boolean), `exclude_company_confidential` (boolean), `toolset` (string), `intended_agent_platform` (string), `active` (boolean) )</dd>
 <dt>operationId</dt>
 <dd>`updateMcpToken`</dd>
 </dl>
@@ -1323,10 +1433,36 @@ put:
       application/json:
         schema:
           type: object
+          description: Partial update; send only what changes. `credential_kind` and
+            `acts_for_users` are set at creation and refused here. `scopes` follows
+            the same rules as on create.
           properties:
             name:
               type: string
-            is_active:
+            scopes:
+              type: array
+              items:
+                type: string
+            scoped_access:
+              type: boolean
+            allowed_collections:
+              type: array
+              items:
+                type: string
+            excluded_collections:
+              type: array
+              items:
+                type: string
+            exclude_private_info:
+              type: boolean
+            exclude_company_confidential:
+              type: boolean
+            toolset:
+              type: string
+            intended_agent_platform:
+              type: string
+              nullable: true
+            active:
               type: boolean
   responses:
     '200':
