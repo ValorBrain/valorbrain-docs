@@ -48,6 +48,8 @@ With this single token:
 - Any other collection (for example `impl-reasoning`) is invisible to search and direct reads — enabling **blind review** without issuing two separate tokens.
 - Non-collection write tools (`upsert_keyed_fact`, `assert_authority_correction`, `secrets`) remain blocked unless explicitly granted.
 
+Step by step, in the app and over REST, with expiry, project pinning and the exact `collection_write_forbidden` response: [A token that reads one collection and writes another](/en/docs/guides/scoped-token-one-collection-read-another-write).
+
 ---
 
 ## 2. Approved facts, verified human orders, and measured metrics
