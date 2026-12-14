@@ -3,7 +3,7 @@ title: "Não existe botão de compartilhar: o que um projeto do Claude Code guar
 description: "Cadê o botão de compartilhar um projeto do Claude Code? O que os Projects novos e clássicos guardam com o dono, o que o time compartilha e onde a memória entra."
 faq:
   - question: "Dá para compartilhar um projeto do Claude Code com o time?"
-    answer: "Um projeto do tipo novo (beta), não. A documentação do Claude Code diz que um projeto pertence a um usuário e não pode ser compartilhado com outro, seja qual for a aba em que foi criado. Um projeto clássico pode ser compartilhado no Team e no Enterprise, com membros pelo nome, uma lista de e-mails ou a organização inteira, como Can view ou Can edit."
+    answer: "Um projeto do tipo novo (beta), não. A documentação do Claude Code diz que um projeto pertence a um usuário e não pode ser compartilhado com outro. Ninguém mais da organização enxerga o projeto, seja qual for a aba em que foi criado. Um projeto clássico pode ser compartilhado no Team e no Enterprise, com membros pelo nome, uma lista de e-mails ou a organização inteira, como Can view ou Can edit."
   - question: "Como saber se o projeto é do tipo novo ou clássico?"
     answer: "O projeto novo tem um Project coordinator, threads e o painel Overview, e as threads rodam quase sempre como sessões na nuvem. O clássico agrupa conversas com arquivos de referência e instruções no chat do claude.ai e no Cowork, sem threads. No Team e no Enterprise o botão New project do chat ou do Cowork também cria projetos clássicos, então o botão sozinho não diz qual tipo você vai ter."
   - question: "Por que seis pessoas reclamaram que falta o botão de compartilhar?"
@@ -13,7 +13,7 @@ faq:
   - question: "Dá para fazer upgrade de um projeto clássico compartilhado para o tipo novo?"
     answer: "Não. O upgrade de um projeto clássico cria um projeto novo com cópias das instruções, arquivos e memória e arquiva o original, e a documentação diz que projeto compartilhado não pode passar por upgrade. Se o time conversa em cima daquela base, mantenha como projeto clássico compartilhado."
   - question: "Como o projeto de cada colega lê as mesmas decisões do time?"
-    answer: "As threads na nuvem pegam as ferramentas MCP dos conectores da conta claude.ai de cada pessoa, não do .mcp.json do repositório. Cada colega adiciona o mesmo servidor de memória como conector personalizado, faz login e põe algumas linhas nas instruções do próprio projeto dizendo quando ler e gravar. Com o ValorBrain a URL do conector é https://mcpbrain.valor.digital/mcp e o login é OAuth, sem token para colar. Ele não torna o projeto compartilhável e não importa a memória do projeto."
+    answer: "As threads na nuvem pegam as ferramentas MCP dos conectores da conta claude.ai de cada pessoa, não do .mcp.json do repositório. Cada colega conecta o mesmo servidor de memória como conector personalizado, faz login e põe algumas linhas nas instruções do próprio projeto dizendo quando ler e gravar. No Team e no Enterprise, um Owner adiciona o conector uma vez em Organization settings > Connectors, e os membros se conectam a ele. Com o ValorBrain a URL do conector é https://mcpbrain.valor.digital/mcp, e cada colega entra por OAuth com o login do ValorBrain que veio no convite, sem token para colar. Ele não torna o projeto compartilhável e não importa a memória do projeto."
 ---
 
 Entre a tarde de 2 e a manhã de 3 de dezembro de 2026, seis pessoas abriram a mesma pergunta no rastreador de issues do Claude Code, todas pelo **Report a problem**: [Where is the share button for projects?](https://github.com/anthropics/claude-code/issues/113628), [I cannot see how to share this project with other people in my company](https://github.com/anthropics/claude-code/issues/113685), [created org level project and there's no way to share it and teammates can't find it](https://github.com/anthropics/claude-code/issues/113622), [I am not able to share this project with my teammates. There is no share option](https://github.com/anthropics/claude-code/issues/113573), [How can I share a organizational project with org member?](https://github.com/anthropics/claude-code/issues/113589), e uma que parece a mesma coisa vista do outro lado: um projeto [criado em Projects > Organization](https://github.com/anthropics/claude-code/issues/113565) que apareceu primeiro na visão da organização e depois só em "Your projects".
@@ -136,7 +136,7 @@ Lemos as seis issues e as páginas da Anthropic em 3 de dezembro de 2026 e chama
 <details>
 <summary>Dá para compartilhar um projeto do Claude Code com o time?</summary>
 
-Um projeto do tipo novo (beta), não. A documentação do Claude Code diz que um projeto pertence a um usuário e não pode ser compartilhado com outro, seja qual for a aba em que foi criado. Um projeto clássico pode ser compartilhado no Team e no Enterprise, com membros pelo nome, uma lista de e-mails ou a organização inteira, como Can view ou Can edit.
+Um projeto do tipo novo (beta), não. A documentação do Claude Code diz que um projeto pertence a um usuário e não pode ser compartilhado com outro. Ninguém mais da organização enxerga o projeto, seja qual for a aba em que foi criado. Um projeto clássico pode ser compartilhado no Team e no Enterprise, com membros pelo nome, uma lista de e-mails ou a organização inteira, como Can view ou Can edit.
 
 </details>
 
@@ -171,9 +171,10 @@ Não. O upgrade de um projeto clássico cria um projeto novo com cópias das ins
 <details>
 <summary>Como o projeto de cada colega lê as mesmas decisões do time?</summary>
 
-As threads na nuvem pegam as ferramentas MCP dos conectores da conta claude.ai de cada pessoa, não do .mcp.json do repositório. Cada colega adiciona o mesmo servidor de memória como conector personalizado, faz login e põe algumas linhas nas instruções do próprio projeto dizendo quando ler e gravar. Com o ValorBrain a URL do conector é https://mcpbrain.valor.digital/mcp e o login é OAuth, sem token para colar. Ele não torna o projeto compartilhável e não importa a memória do projeto.
+As threads na nuvem pegam as ferramentas MCP dos conectores da conta claude.ai de cada pessoa, não do .mcp.json do repositório. Cada colega conecta o mesmo servidor de memória como conector personalizado, faz login e põe algumas linhas nas instruções do próprio projeto dizendo quando ler e gravar. No Team e no Enterprise, um Owner adiciona o conector uma vez em Organization settings > Connectors, e os membros se conectam a ele. Com o ValorBrain a URL do conector é https://mcpbrain.valor.digital/mcp, e cada colega entra por OAuth com o login do ValorBrain que veio no convite, sem token para colar. Ele não torna o projeto compartilhável e não importa a memória do projeto.
 
 </details>
+
 ## Checklist
 
 - Você sabe se cada projeto seu é do tipo novo (coordenador, threads, Overview) ou clássico.
