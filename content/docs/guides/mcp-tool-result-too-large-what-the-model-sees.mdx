@@ -5,11 +5,11 @@ faq:
   - question: "Qual o tamanho máximo de um resultado de ferramenta MCP no Codex antes do corte?"
     answer: "No nosso laboratório de 2 de dezembro de 2026, com o codex-cli 0.156.1 nas configurações padrão, tudo o que passou de 11.964 bytes foi cortado, qualquer que fosse o modelo. O Codex guardou os primeiros 5.982 bytes e os últimos 5.982 e jogou fora o meio. O limite conta bytes, então texto com acento, CJK ou emoji cabe em menos caracteres: um resultado de 45.000 caracteres em japonês ficou com 4.022."
   - question: "O que acontece no Claude Code quando o resultado passa de 50.000 caracteres?"
-    answer: "O Claude Code salva o resultado num arquivo. Nas nossas execuções com a 2.1.329, o modelo recebeu uma prévia de 2 KB e o caminho do arquivo, e com 100.000 e 120.000 caracteres um erro com o caminho e a instrução de ler o arquivo em partes. Até 49.000 caracteres o resultado chegou inteiro."
+    answer: "O Claude Code salva o resultado num arquivo. Nas nossas execuções com a 2.1.329, o modelo recebeu uma prévia de 2 KB e o caminho do arquivo, e com 100.000 e 120.000 caracteres um erro com o caminho e a instrução de ler o arquivo em partes. Qual das duas mensagens aparece depende de uma contagem de tokens, que no nosso laboratório veio de um substituto local da API. Até 49.000 caracteres o resultado chegou inteiro."
   - question: "O modelo fica sabendo que o Codex cortou o resultado?"
     answer: "Só por um marcador no lugar do meio, como \"…8 tokens truncated…\". Nas nossas execuções a contagem dele não acompanhou o que saiu: dizia 8 tokens tanto quando cortamos 8.000 caracteres quanto quando cortamos 108.000. O terminal não falou do corte em nenhum caso do Codex."
   - question: "Como faço um resultado longo passar inteiro?"
-    answer: "No Claude Code, o servidor declara anthropic/maxResultSizeChars na ferramenta: com 200.000, nosso resultado de 120.000 caracteres chegou inteiro, para todo usuário daquele servidor. Subir o MAX_MCP_OUTPUT_TOKENS não mudou a linha dos 50.000 caracteres. No Codex, output_token_limit configurado para aquela ferramenta no config.toml trouxe os 120.000 caracteres, então precisa estar em cada notebook e em cada runner de CI, e cada chamada dessa ferramenta passa a ocupar mais contexto."
+    answer: "No Claude Code, o servidor declara anthropic/maxResultSizeChars na ferramenta: com 200.000, nosso resultado de 120.000 caracteres chegou inteiro, para todo usuário daquele servidor. Subir o MAX_MCP_OUTPUT_TOKENS não mudou a linha dos 50.000 caracteres. No Codex, output_token_limit configurado para aquela ferramenta no config.toml trouxe os 120.000 caracteres; como qualquer configuração do config.toml, precisa estar em cada notebook e em cada runner de CI, e cada chamada dessa ferramenta passa a ocupar mais contexto."
   - question: "Qual é a correção que dura, do lado do servidor?"
     answer: "Devolver menos, de propósito. Mande os melhores resultados com um trecho curto e um id, e dê ao agente uma segunda ferramenta que busca um item inteiro: dez resultados de 300 caracteres dão 3 KB e passam nos dois clientes. Ponha o mais importante no começo, porque o Codex guarda o início e o fim e descarta o meio."
   - question: "O ValorBrain escapa do corte?"
@@ -213,7 +213,7 @@ No nosso laboratório de 2 de dezembro de 2026, com o codex-cli 0.156.1 nas conf
 <details>
 <summary>O que acontece no Claude Code quando o resultado passa de 50.000 caracteres?</summary>
 
-O Claude Code salva o resultado num arquivo. Nas nossas execuções com a 2.1.329, o modelo recebeu uma prévia de 2 KB e o caminho do arquivo, e com 100.000 e 120.000 caracteres um erro com o caminho e a instrução de ler o arquivo em partes. Até 49.000 caracteres o resultado chegou inteiro.
+O Claude Code salva o resultado num arquivo. Nas nossas execuções com a 2.1.329, o modelo recebeu uma prévia de 2 KB e o caminho do arquivo, e com 100.000 e 120.000 caracteres um erro com o caminho e a instrução de ler o arquivo em partes. Qual das duas mensagens aparece depende de uma contagem de tokens, que no nosso laboratório veio de um substituto local da API. Até 49.000 caracteres o resultado chegou inteiro.
 
 </details>
 
@@ -227,7 +227,7 @@ Só por um marcador no lugar do meio, como "…8 tokens truncated…". Nas nossa
 <details>
 <summary>Como faço um resultado longo passar inteiro?</summary>
 
-No Claude Code, o servidor declara anthropic/maxResultSizeChars na ferramenta: com 200.000, nosso resultado de 120.000 caracteres chegou inteiro, para todo usuário daquele servidor. Subir o MAX_MCP_OUTPUT_TOKENS não mudou a linha dos 50.000 caracteres. No Codex, output_token_limit configurado para aquela ferramenta no config.toml trouxe os 120.000 caracteres, então precisa estar em cada notebook e em cada runner de CI, e cada chamada dessa ferramenta passa a ocupar mais contexto.
+No Claude Code, o servidor declara anthropic/maxResultSizeChars na ferramenta: com 200.000, nosso resultado de 120.000 caracteres chegou inteiro, para todo usuário daquele servidor. Subir o MAX_MCP_OUTPUT_TOKENS não mudou a linha dos 50.000 caracteres. No Codex, output_token_limit configurado para aquela ferramenta no config.toml trouxe os 120.000 caracteres; como qualquer configuração do config.toml, precisa estar em cada notebook e em cada runner de CI, e cada chamada dessa ferramenta passa a ocupar mais contexto.
 
 </details>
 

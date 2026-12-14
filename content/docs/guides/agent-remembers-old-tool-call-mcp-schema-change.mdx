@@ -7,11 +7,11 @@ faq:
   - question: "O Claude Code ou o Codex conferem os argumentos contra o schema?"
     answer: "Não nas nossas execuções de 3 de dezembro de 2026, com Claude Code 2.1.329 e codex-cli 0.156.1. Os dois mandaram attendees para o servidor já na versão nova, mesmo com o schema dizendo additionalProperties: false. Se o servidor não recusa o campo velho, nada entre o modelo e o servidor recusa."
   - question: "Os SDKs oficiais de MCP recusam argumentos desconhecidos?"
-    answer: "Não com o código padrão dos exemplos. O SDK TypeScript 1.32.2 com shape zod e o SDK Python 2.3.0 com argumentos tipados descartaram attendees e responderam sucesso. No TypeScript, z.strictObject recusa com \"Unrecognized key\". No Python não achamos uma chave para isso: manter o nome velho como parâmetro que levanta ToolError devolve a sua mensagem, e um ValueError comum chega ao cliente sem o motivo."
+    answer: "Não com o código padrão dos exemplos. O SDK TypeScript 1.32.2 com shape zod e o SDK Python 2.3.0 com argumentos tipados descartaram attendees e responderam sucesso. No TypeScript, z.strictObject recusa com \"Unrecognized key\". No Python não achamos uma chave para isso numa ferramenta de função simples: manter o nome velho como parâmetro que levanta ToolError devolve a sua mensagem, e um ValueError comum chega ao cliente sem o motivo."
   - question: "Uma notificação list_changed atualiza a definição da ferramenta no meio da sessão?"
-    answer: "Nas nossas execuções headless a definição nova nunca chegou ao modelo. O Claude Code buscou o tools/list de novo e uma ferramenta nova apareceu, mas a ferramenta renomeada ficou com a definição antiga no mesmo processo; o Codex não buscou a lista de novo. Não testamos sessão interativa. Conte com reiniciar as sessões de agente depois do deploy de um servidor que elas usam."
+    answer: "Nas nossas execuções headless a definição nova nunca chegou ao modelo. O Claude Code buscou o tools/list de novo e uma ferramenta nova apareceu, mas a ferramenta cujo campo mudou de nome ficou com a definição antiga no mesmo processo; o Codex não buscou a lista de novo. Não testamos sessão interativa. Conte com reiniciar as sessões de agente depois do deploy de um servidor que elas usam."
   - question: "Por que os arquivos de memória pioram isso?"
-    answer: "Eles duram mais que a conversa. O artigo achou o campo ou valor velho em 60 a 73% dos arquivos de memória dos agentes e em 92% das notas de skill, enquanto o conteúdo, as pessoas certas e o horário certo, estava certo em 95 a 100% das execuções. Nota que diz o que o time decidiu sobrevive a uma troca de nome. Nota que diz como chamar a ferramenta é a que estraga."
+    answer: "Eles duram mais que a conversa. No artigo, as notas custaram menos que a experiência guardada na conversa (0,20 a 0,30 na taxa de sucesso, contra 0,53), mas o campo ou valor velho estava em 60 a 73% dos arquivos de memória dos agentes e em 92% das notas de skill, enquanto o conteúdo, as pessoas certas e o horário certo, estava certo em 95 a 100% das execuções. Nota que diz o que o time decidiu sobrevive a uma troca de nome. Nota que diz como chamar a ferramenta é a que estraga."
   - question: "Que instrução ajuda o agente a perceber a mudança?"
     answer: "Coloque na mensagem da tarefa, e não só no system prompt. No artigo, \"confira a documentação antes de escrever\" deu 29% no system prompt e 99% na mensagem da tarefa quando a documentação tinha a resposta. As execuções que leram de volta o que ficou gravado pegaram o campo velho em 94 de 97 casos, e como instrução a leitura de volta custou mais que o dobro de chamadas ao modelo."
 ---
@@ -202,21 +202,21 @@ Não nas nossas execuções de 3 de dezembro de 2026, com Claude Code 2.1.329 e 
 <details>
 <summary>Os SDKs oficiais de MCP recusam argumentos desconhecidos?</summary>
 
-Não com o código padrão dos exemplos. O SDK TypeScript 1.32.2 com shape zod e o SDK Python 2.3.0 com argumentos tipados descartaram attendees e responderam sucesso. No TypeScript, z.strictObject recusa com "Unrecognized key". No Python não achamos uma chave para isso: manter o nome velho como parâmetro que levanta ToolError devolve a sua mensagem, e um ValueError comum chega ao cliente sem o motivo.
+Não com o código padrão dos exemplos. O SDK TypeScript 1.32.2 com shape zod e o SDK Python 2.3.0 com argumentos tipados descartaram attendees e responderam sucesso. No TypeScript, z.strictObject recusa com "Unrecognized key". No Python não achamos uma chave para isso numa ferramenta de função simples: manter o nome velho como parâmetro que levanta ToolError devolve a sua mensagem, e um ValueError comum chega ao cliente sem o motivo.
 
 </details>
 
 <details>
 <summary>Uma notificação list_changed atualiza a definição da ferramenta no meio da sessão?</summary>
 
-Nas nossas execuções headless a definição nova nunca chegou ao modelo. O Claude Code buscou o tools/list de novo e uma ferramenta nova apareceu, mas a ferramenta renomeada ficou com a definição antiga no mesmo processo; o Codex não buscou a lista de novo. Não testamos sessão interativa. Conte com reiniciar as sessões de agente depois do deploy de um servidor que elas usam.
+Nas nossas execuções headless a definição nova nunca chegou ao modelo. O Claude Code buscou o tools/list de novo e uma ferramenta nova apareceu, mas a ferramenta cujo campo mudou de nome ficou com a definição antiga no mesmo processo; o Codex não buscou a lista de novo. Não testamos sessão interativa. Conte com reiniciar as sessões de agente depois do deploy de um servidor que elas usam.
 
 </details>
 
 <details>
 <summary>Por que os arquivos de memória pioram isso?</summary>
 
-Eles duram mais que a conversa. O artigo achou o campo ou valor velho em 60 a 73% dos arquivos de memória dos agentes e em 92% das notas de skill, enquanto o conteúdo, as pessoas certas e o horário certo, estava certo em 95 a 100% das execuções. Nota que diz o que o time decidiu sobrevive a uma troca de nome. Nota que diz como chamar a ferramenta é a que estraga.
+Eles duram mais que a conversa. No artigo, as notas custaram menos que a experiência guardada na conversa (0,20 a 0,30 na taxa de sucesso, contra 0,53), mas o campo ou valor velho estava em 60 a 73% dos arquivos de memória dos agentes e em 92% das notas de skill, enquanto o conteúdo, as pessoas certas e o horário certo, estava certo em 95 a 100% das execuções. Nota que diz o que o time decidiu sobrevive a uma troca de nome. Nota que diz como chamar a ferramenta é a que estraga.
 
 </details>
 
