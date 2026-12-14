@@ -7,11 +7,11 @@ faq:
   - question: "Do Claude Code or Codex check tool arguments against the schema?"
     answer: "Not in our runs on December 3, 2026, with Claude Code 2.1.329 and codex-cli 0.156.1. Both sent attendees to a server on the new version, even when its schema said additionalProperties: false. If the server does not reject the old field, nothing between the model and the server does."
   - question: "Do the official MCP SDKs reject unknown arguments?"
-    answer: "Not with the default code from their examples. TypeScript SDK 1.32.2 with a zod shape and Python SDK 2.3.0 with typed arguments both dropped attendees and returned success. In TypeScript, z.strictObject rejects it with \"Unrecognized key\". In Python we found no switch: keeping the old name as a parameter that raises ToolError returns your message, while a plain ValueError reaches the client without the reason."
+    answer: "Not with the default code from their examples. TypeScript SDK 1.32.2 with a zod shape and Python SDK 2.3.0 with typed arguments both dropped attendees and returned success. In TypeScript, z.strictObject rejects it with \"Unrecognized key\". In Python we found no switch for a plain function tool: keeping the old name as a parameter that raises ToolError returns your message, while a plain ValueError reaches the client without the reason."
   - question: "Does a list_changed notification update the tool definition mid-session?"
-    answer: "In our headless runs the changed definition never reached the model. Claude Code fetched tools/list again and a new tool appeared, but the renamed tool kept its old definition in the same process; Codex did not fetch the list again. We did not test an interactive session. Plan to restart agent sessions after a server they use is deployed."
+    answer: "In our headless runs the changed definition never reached the model. Claude Code fetched tools/list again and a new tool appeared, but the tool whose field was renamed kept its old definition in the same process; Codex did not fetch the list again. We did not test an interactive session. Plan to restart agent sessions after a server they use is deployed."
   - question: "Why do memory files make this worse?"
-    answer: "They outlive the conversation. The paper found the old field or value in 60 to 73% of the agents' memory files and 92% of their skill notes, while the content itself, the right people and the right time, was right in 95 to 100% of runs. Notes that say what the team decided survive a rename. Notes that say how to call a tool are the ones that rot."
+    answer: "They outlive the conversation. In the paper, notes cost less than experience kept in the conversation (0.20 to 0.30 in success rate, against 0.53), but the old field or value was in 60 to 73% of the agents' memory files and 92% of their skill notes, while the content itself, the right people and the right time, was right in 95 to 100% of runs. Notes that say what the team decided survive a rename. Notes that say how to call a tool are the ones that rot."
   - question: "Which instruction helps the agent catch the change?"
     answer: "Put it in the task message, not only in the system prompt. In the paper, \"check the documentation before writing\" gave 29% in the system prompt and 99% in the task message when the documentation had the answer. Runs that read back what was stored caught the old field in 94 of 97 cases, and as an instruction the read-back cost more than twice the model calls."
 ---
@@ -202,21 +202,21 @@ Not in our runs on December 3, 2026, with Claude Code 2.1.329 and codex-cli 0.15
 <details>
 <summary>Do the official MCP SDKs reject unknown arguments?</summary>
 
-Not with the default code from their examples. TypeScript SDK 1.32.2 with a zod shape and Python SDK 2.3.0 with typed arguments both dropped attendees and returned success. In TypeScript, z.strictObject rejects it with "Unrecognized key". In Python we found no switch: keeping the old name as a parameter that raises ToolError returns your message, while a plain ValueError reaches the client without the reason.
+Not with the default code from their examples. TypeScript SDK 1.32.2 with a zod shape and Python SDK 2.3.0 with typed arguments both dropped attendees and returned success. In TypeScript, z.strictObject rejects it with "Unrecognized key". In Python we found no switch for a plain function tool: keeping the old name as a parameter that raises ToolError returns your message, while a plain ValueError reaches the client without the reason.
 
 </details>
 
 <details>
 <summary>Does a list_changed notification update the tool definition mid-session?</summary>
 
-In our headless runs the changed definition never reached the model. Claude Code fetched tools/list again and a new tool appeared, but the renamed tool kept its old definition in the same process; Codex did not fetch the list again. We did not test an interactive session. Plan to restart agent sessions after a server they use is deployed.
+In our headless runs the changed definition never reached the model. Claude Code fetched tools/list again and a new tool appeared, but the tool whose field was renamed kept its old definition in the same process; Codex did not fetch the list again. We did not test an interactive session. Plan to restart agent sessions after a server they use is deployed.
 
 </details>
 
 <details>
 <summary>Why do memory files make this worse?</summary>
 
-They outlive the conversation. The paper found the old field or value in 60 to 73% of the agents' memory files and 92% of their skill notes, while the content itself, the right people and the right time, was right in 95 to 100% of runs. Notes that say what the team decided survive a rename. Notes that say how to call a tool are the ones that rot.
+They outlive the conversation. In the paper, notes cost less than experience kept in the conversation (0.20 to 0.30 in success rate, against 0.53), but the old field or value was in 60 to 73% of the agents' memory files and 92% of their skill notes, while the content itself, the right people and the right time, was right in 95 to 100% of runs. Notes that say what the team decided survive a rename. Notes that say how to call a tool are the ones that rot.
 
 </details>
 
