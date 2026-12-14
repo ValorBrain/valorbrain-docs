@@ -4,6 +4,19 @@ description: "Uma sessão longa vira um resumo. O que Claude Code, Codex e Grok 
 howto:
   name: "Testar o que sobrevive à compactação de contexto numa sessão de agente"
   section: "Um teste de 15 minutos"
+faq:
+  - question: "O que a compactação de contexto perde?"
+    answer: "A documentação do Claude Code diz que o resumo guarda os seus pedidos e os trechos de código principais, e que instruções detalhadas do começo da conversa podem se perder. O Codex descreve o /compact como algo que guarda os detalhes críticos, sem dizer o que sai. O que mais corre risco é o que só foi dito no chat: opções recusadas com o motivo, resultados verificados com o como, perguntas em aberto e valores ditos de passagem. Essa lista é classificação nossa, não medida."
+  - question: "O Claude Code compacta a sessão enquanto estou fora?"
+    answer: "Sim. A compactação ociosa vem ligada por padrão em sessões interativas, depois que o contexto chega a 200.000 tokens e passa cerca de uma hora desde o último pedido; a referência de configurações lista as outras condições. O terminal mostra uma linha que começa com \"Compacted while idle, before the prompt cache expired\"."
+  - question: "O que o Claude Code recarrega do disco depois da compactação?"
+    answer: "O CLAUDE.md da raiz do projeto e as regras sem escopo, a auto memory, o plano escrito no plan mode e até cinco arquivos lidos ou editados, os modificados mais recentemente primeiro; um arquivo com mais de 5.000 tokens volta só como caminho. Regras com paths: no frontmatter, CLAUDE.md em subpastas e o contexto que hooks adicionaram antes entram no resumo com o resto."
+  - question: "Um hook consegue devolver o contexto depois da compactação?"
+    answer: "No Claude Code e no Codex, hooks SessionStart que casam com a origem compact rodam de novo e a saída deles entra no contexto novo. No Grok Build, o preCompact da Agents Window só observa e nenhum hook roda depois do resumo, e a Terminal UI roda o PostCompact mas ignora o stdout. Em todos os casos, um hook só imprime o que já foi escrito em algum lugar antes da compactação."
+  - question: "Como testo o que a minha configuração guarda?"
+    answer: "Faça o teste de 15 minutos. Num repositório de rascunho, plante cinco fatos nos primeiros turnos: uma abordagem recusada e o porquê, um número, uma instrução logo no começo, um resultado que o agente verificou e uma pergunta em aberto. Faça três ou quatro turnos de trabalho real, rode /compact e pergunte uma coisa por fato. Para a abordagem recusada, peça uma proposta para o mesmo problema e veja se ela volta."
+  - question: "O ValorBrain impede a compactação de perder coisas?"
+    answer: "Não. Ele não impede, não atrasa e não reescreve o resumo, e não restaura a conversa. Ele guarda um checkpoint fora da sessão no task_state: o resultado e o que o verificou, as perguntas em aberto com o que as resolveria e a próxima ação. O hook de início de sessão que o connect instala no Claude Code e no Codex também roda depois de uma compactação e traz esse registro de volta. Só volta o que foi escrito antes."
 ---
 
 Três horas de sessão e o agente propõe a abordagem que você recusou nos primeiros vinte minutos. Nada falhou e nenhum erro apareceu. A conversa foi compactada no caminho, o resumo guardou o pedido e o código, e o motivo do seu "não" ficou de fora.
@@ -191,6 +204,50 @@ O que esses hooks enviam está em [O que sai da sua máquina](/docs/concepts/wha
 - **Não restaura a conversa.** O ledger guarda resultados, perguntas e um próximo passo. A frase exata do turno 12 fica na transcrição do próprio harness. O post do blog do Cursor de janeiro de 2026 descreve entregar ao agente uma referência a ela depois do resumo; as páginas do Grok Build que lemos não.
 - **Com o harness `cursor`, o connect instala só os hooks de início de sessão e de parada, e o Grok Build não documenta hook que devolva contexto depois da compactação.** Ali, a leitura depois de um resumo depende de o arquivo de regras mandar o agente chamar o `memory_prepare`.
 - **Não rodamos uma compactação para esta página.** Tudo sobre o comportamento dos harnesses é o que a documentação de cada fornecedor dizia na data abaixo. A metade do servidor da pergunta em aberto do nosso ledger acima está resolvida no código: a resposta a um início de sessão com `source: compact` leva um ledger, o que tem o nome da sessão do harness se ele existir, senão o ledger padrão da credencial, que é onde grava um `task_state` sem `session`. A busca tem um orçamento de 3 segundos, e um início de sessão que passa dele recebe resposta sem contexto. Se o harness coloca essa resposta na frente do modelo depois do resumo é a metade do fornecedor, e o teste é como você confere na sua configuração.
+
+## Perguntas frequentes
+
+<details>
+<summary>O que a compactação de contexto perde?</summary>
+
+A documentação do Claude Code diz que o resumo guarda os seus pedidos e os trechos de código principais, e que instruções detalhadas do começo da conversa podem se perder. O Codex descreve o /compact como algo que guarda os detalhes críticos, sem dizer o que sai. O que mais corre risco é o que só foi dito no chat: opções recusadas com o motivo, resultados verificados com o como, perguntas em aberto e valores ditos de passagem. Essa lista é classificação nossa, não medida.
+
+</details>
+
+<details>
+<summary>O Claude Code compacta a sessão enquanto estou fora?</summary>
+
+Sim. A compactação ociosa vem ligada por padrão em sessões interativas, depois que o contexto chega a 200.000 tokens e passa cerca de uma hora desde o último pedido; a referência de configurações lista as outras condições. O terminal mostra uma linha que começa com "Compacted while idle, before the prompt cache expired".
+
+</details>
+
+<details>
+<summary>O que o Claude Code recarrega do disco depois da compactação?</summary>
+
+O CLAUDE.md da raiz do projeto e as regras sem escopo, a auto memory, o plano escrito no plan mode e até cinco arquivos lidos ou editados, os modificados mais recentemente primeiro; um arquivo com mais de 5.000 tokens volta só como caminho. Regras com paths: no frontmatter, CLAUDE.md em subpastas e o contexto que hooks adicionaram antes entram no resumo com o resto.
+
+</details>
+
+<details>
+<summary>Um hook consegue devolver o contexto depois da compactação?</summary>
+
+No Claude Code e no Codex, hooks SessionStart que casam com a origem compact rodam de novo e a saída deles entra no contexto novo. No Grok Build, o preCompact da Agents Window só observa e nenhum hook roda depois do resumo, e a Terminal UI roda o PostCompact mas ignora o stdout. Em todos os casos, um hook só imprime o que já foi escrito em algum lugar antes da compactação.
+
+</details>
+
+<details>
+<summary>Como testo o que a minha configuração guarda?</summary>
+
+Faça o teste de 15 minutos. Num repositório de rascunho, plante cinco fatos nos primeiros turnos: uma abordagem recusada e o porquê, um número, uma instrução logo no começo, um resultado que o agente verificou e uma pergunta em aberto. Faça três ou quatro turnos de trabalho real, rode /compact e pergunte uma coisa por fato. Para a abordagem recusada, peça uma proposta para o mesmo problema e veja se ela volta.
+
+</details>
+
+<details>
+<summary>O ValorBrain impede a compactação de perder coisas?</summary>
+
+Não. Ele não impede, não atrasa e não reescreve o resumo, e não restaura a conversa. Ele guarda um checkpoint fora da sessão no task_state: o resultado e o que o verificou, as perguntas em aberto com o que as resolveria e a próxima ação. O hook de início de sessão que o connect instala no Claude Code e no Codex também roda depois de uma compactação e traz esse registro de volta. Só volta o que foi escrito antes.
+
+</details>
 
 ## Checklist
 

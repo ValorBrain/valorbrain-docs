@@ -4,6 +4,19 @@ description: "A long session is compacted into a summary. What Claude Code, Code
 howto:
   name: "Test what survives context compaction in an agent session"
   section: "A 15-minute drill"
+faq:
+  - question: "What does context compaction lose?"
+    answer: "Claude Code's documentation says the summary keeps your requests and key code snippets, and that detailed instructions from early in the conversation may be lost. Codex describes /compact as keeping critical details without listing what goes. The state most at risk is what was only said in the chat: rejected options with the reason, verified results with how, open questions and values said in passing. That list is our classification, not a measurement."
+  - question: "Can Claude Code compact a session while I am away?"
+    answer: "Yes. Idle compaction is on by default in interactive sessions once the context has reached 200,000 tokens and about an hour has passed since the last request; the settings reference lists the other conditions. The terminal shows a line starting with \"Compacted while idle, before the prompt cache expired\"."
+  - question: "What does Claude Code reload from disk after compaction?"
+    answer: "The project-root CLAUDE.md and unscoped rules, auto memory, the plan written in plan mode, and up to five files read or edited, most recently modified first; a file over 5,000 tokens comes back as a path only. Rules with paths: frontmatter, nested CLAUDE.md files and context that hooks added earlier are summarized with everything else."
+  - question: "Can a hook put context back after compaction?"
+    answer: "In Claude Code and Codex, SessionStart hooks that match the compact source run again and their output is added to the new context. In Grok Build, the Agents Window's preCompact only observes and no hook runs after the summary, and the Terminal UI runs PostCompact but ignores its stdout. In every case a hook can only print what was written somewhere before the compaction."
+  - question: "How do I test what my own setup keeps?"
+    answer: "Run the 15-minute drill. In a scratch repository, plant five facts in the first turns: a rejected approach and why, a number, an early instruction, a result the agent verified and an open question. Do three or four turns of real work, run /compact, then ask one question per fact. For the rejected approach, ask for a proposal on the same problem and see whether it comes back."
+  - question: "Does ValorBrain stop compaction from losing things?"
+    answer: "No. It does not stop, delay or rewrite the summary, and it does not restore the conversation. It keeps a checkpoint outside the session in task_state: the outcome and what verified it, open questions with what would settle them, and the next action. The session-start hook that connect installs in Claude Code and Codex also runs after a compaction and gets that ledger back. What comes back is only what was written before."
 ---
 
 Three hours into a session, the agent proposes the approach you turned down in the first twenty minutes. Nothing failed and no error was printed. The conversation was compacted on the way, the summary kept the request and the code, and the reason you said no was not in it.
@@ -191,6 +204,50 @@ What those hooks send is listed in [What leaves your machine](/en/docs/concepts/
 - **It does not restore the conversation.** The ledger holds outcomes, questions and a next step. The exact wording of turn 12 stays in the harness's own transcript. The Cursor blog post of January 2026 describes handing the agent a reference to it after a summary; the Grok Build pages we read do not.
 - **With the `cursor` harness, connect installs only the session-start and stop hooks, and Grok Build documents no hook that puts context back after compaction.** There, the read after a summary depends on the rules file telling the agent to call `memory_prepare`.
 - **We did not run a compaction for this page.** Everything about harness behavior is what each vendor's documentation said on the date below. The server half of the open question in our ledger above is settled in the code: the answer to a session start with `source: compact` carries one ledger, the one named after the harness session if it exists, else the credential's default ledger, which is where a `task_state` call without `session` writes. The recall has a 3-second budget, and a session start that misses it is answered with no context. Whether the harness puts that answer in front of the model after its summary is the vendor's half, and the drill is how you check it on your setup.
+
+## Frequently asked questions
+
+<details>
+<summary>What does context compaction lose?</summary>
+
+Claude Code's documentation says the summary keeps your requests and key code snippets, and that detailed instructions from early in the conversation may be lost. Codex describes /compact as keeping critical details without listing what goes. The state most at risk is what was only said in the chat: rejected options with the reason, verified results with how, open questions and values said in passing. That list is our classification, not a measurement.
+
+</details>
+
+<details>
+<summary>Can Claude Code compact a session while I am away?</summary>
+
+Yes. Idle compaction is on by default in interactive sessions once the context has reached 200,000 tokens and about an hour has passed since the last request; the settings reference lists the other conditions. The terminal shows a line starting with "Compacted while idle, before the prompt cache expired".
+
+</details>
+
+<details>
+<summary>What does Claude Code reload from disk after compaction?</summary>
+
+The project-root CLAUDE.md and unscoped rules, auto memory, the plan written in plan mode, and up to five files read or edited, most recently modified first; a file over 5,000 tokens comes back as a path only. Rules with paths: frontmatter, nested CLAUDE.md files and context that hooks added earlier are summarized with everything else.
+
+</details>
+
+<details>
+<summary>Can a hook put context back after compaction?</summary>
+
+In Claude Code and Codex, SessionStart hooks that match the compact source run again and their output is added to the new context. In Grok Build, the Agents Window's preCompact only observes and no hook runs after the summary, and the Terminal UI runs PostCompact but ignores its stdout. In every case a hook can only print what was written somewhere before the compaction.
+
+</details>
+
+<details>
+<summary>How do I test what my own setup keeps?</summary>
+
+Run the 15-minute drill. In a scratch repository, plant five facts in the first turns: a rejected approach and why, a number, an early instruction, a result the agent verified and an open question. Do three or four turns of real work, run /compact, then ask one question per fact. For the rejected approach, ask for a proposal on the same problem and see whether it comes back.
+
+</details>
+
+<details>
+<summary>Does ValorBrain stop compaction from losing things?</summary>
+
+No. It does not stop, delay or rewrite the summary, and it does not restore the conversation. It keeps a checkpoint outside the session in task_state: the outcome and what verified it, open questions with what would settle them, and the next action. The session-start hook that connect installs in Claude Code and Codex also runs after a compaction and gets that ledger back. What comes back is only what was written before.
+
+</details>
 
 ## Checklist
 

@@ -1,6 +1,19 @@
 ---
 title: "A 40,000-character MCP tool result: what the model gets"
 description: "Codex keeps about 6 KB from each end; Claude Code moves anything past 50,000 characters to a file. A script to size your own tool's result, and what to change."
+faq:
+  - question: "How large can an MCP tool result be in Codex before it gets cut?"
+    answer: "In our December 2, 2026 lab with codex-cli 0.156.1 at default settings, everything past 11,964 bytes was cut, whatever the model name. Codex kept the first 5,982 bytes and the last 5,982 bytes and dropped the middle. The limit is counted in bytes, so text with accents, CJK or emoji fits fewer characters: a 45,000-character Japanese result kept 4,022."
+  - question: "What happens in Claude Code when a tool result is longer than 50,000 characters?"
+    answer: "Claude Code saves it to a file. In our runs with 2.1.329, the model got a 2 KB preview and the file path, and for 100,000 and 120,000 characters an error with the path and an instruction to read the file in chunks. Up to 49,000 characters the result arrived whole."
+  - question: "Does the model know that Codex cut the result?"
+    answer: "Only from a marker in place of the middle, such as \"…8 tokens truncated…\". In our runs the count in it did not track what was removed: it said 8 tokens whether we cut 8,000 characters or 108,000. The terminal did not mention the cut in any Codex case."
+  - question: "How do I get one long result through whole?"
+    answer: "In Claude Code, the server declares anthropic/maxResultSizeChars on the tool: with 200,000, our 120,000-character result arrived whole, for every user of that server. Raising MAX_MCP_OUTPUT_TOKENS did not move the 50,000-character line. In Codex, output_token_limit set for that one tool in config.toml brought back all 120,000 characters, so it has to be on every laptop and every CI runner, and each call to that tool costs more context."
+  - question: "What is the lasting fix on the server side?"
+    answer: "Return less on purpose. Send the top matches with a short snippet and an id, and give the agent a second tool that fetches one item in full: ten matches of 300 characters is 3 KB and passes in both clients. Put what matters most at the top, because Codex keeps the start and the end and drops the middle."
+  - question: "Does ValorBrain avoid the cut?"
+    answer: "Its default search is short: memory_retrieve returns 12 compact results, each with a snippet of up to 200 characters, and up to five matching keyed facts on top. That is not a cap. Long fact values, a limit up to 40 or include_content can take a result past Codex's 12 KB, and ValorBrain changes neither client's limits nor the results of your other MCP servers."
 ---
 
 The deploy agent's first step is a search in the team's memory server: "deploy freeze". The server is generous. It returns forty matches, 38,000 characters, sorted by score. Match number 17, around character 20,000, says: production deploys are frozen from December 18 to January 5, decided by Ana on December 1.
@@ -187,6 +200,50 @@ npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex
 Thirty-five runs on one Linux machine, with filler text, one local MCP server and local stand-ins for both APIs: sixteen in Claude Code and nineteen in Codex, counting the ones that only showed a call being refused or a tool being hidden. No model call ran, so the lab shows what each model receives, not what it does with it. Claude Code's switch between its two over-the-limit messages depends on the token count our stand-in returned. With Codex we did not measure `gpt-5.5`, which in codex-cli 0.156.1 hides MCP tools behind a `tool_search` step our stand-in does not answer, and we did not run the Codex TUI, the IDE extension or cloud tasks. We tested text results only: no images, no resources, no stdio servers. Grok Build is not installed on the lab machine and is not covered.
 
 The lab is one bash script, the MCP server and the two stand-in APIs. Everything is built under `/tmp` and deleted after each run.
+
+## Frequently asked questions
+
+<details>
+<summary>How large can an MCP tool result be in Codex before it gets cut?</summary>
+
+In our December 2, 2026 lab with codex-cli 0.156.1 at default settings, everything past 11,964 bytes was cut, whatever the model name. Codex kept the first 5,982 bytes and the last 5,982 bytes and dropped the middle. The limit is counted in bytes, so text with accents, CJK or emoji fits fewer characters: a 45,000-character Japanese result kept 4,022.
+
+</details>
+
+<details>
+<summary>What happens in Claude Code when a tool result is longer than 50,000 characters?</summary>
+
+Claude Code saves it to a file. In our runs with 2.1.329, the model got a 2 KB preview and the file path, and for 100,000 and 120,000 characters an error with the path and an instruction to read the file in chunks. Up to 49,000 characters the result arrived whole.
+
+</details>
+
+<details>
+<summary>Does the model know that Codex cut the result?</summary>
+
+Only from a marker in place of the middle, such as "…8 tokens truncated…". In our runs the count in it did not track what was removed: it said 8 tokens whether we cut 8,000 characters or 108,000. The terminal did not mention the cut in any Codex case.
+
+</details>
+
+<details>
+<summary>How do I get one long result through whole?</summary>
+
+In Claude Code, the server declares anthropic/maxResultSizeChars on the tool: with 200,000, our 120,000-character result arrived whole, for every user of that server. Raising MAX_MCP_OUTPUT_TOKENS did not move the 50,000-character line. In Codex, output_token_limit set for that one tool in config.toml brought back all 120,000 characters, so it has to be on every laptop and every CI runner, and each call to that tool costs more context.
+
+</details>
+
+<details>
+<summary>What is the lasting fix on the server side?</summary>
+
+Return less on purpose. Send the top matches with a short snippet and an id, and give the agent a second tool that fetches one item in full: ten matches of 300 characters is 3 KB and passes in both clients. Put what matters most at the top, because Codex keeps the start and the end and drops the middle.
+
+</details>
+
+<details>
+<summary>Does ValorBrain avoid the cut?</summary>
+
+Its default search is short: memory_retrieve returns 12 compact results, each with a snippet of up to 200 characters, and up to five matching keyed facts on top. That is not a cap. Long fact values, a limit up to 40 or include_content can take a result past Codex's 12 KB, and ValorBrain changes neither client's limits nor the results of your other MCP servers.
+
+</details>
 
 ## Checklist
 
