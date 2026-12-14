@@ -1,6 +1,19 @@
 ---
 title: "Agente em cron ou CI: com o que ele começa"
 description: "Sem terminal, muitas vezes sem home, sem lembrança do run anterior. O que Claude Code, Codex e Grok Build carregam num run agendado e onde guardar o resultado."
+faq:
+  - question: "O que o claude -p carrega num job de CI?"
+    answer: "Sem --bare, o mesmo que uma sessão interativa carregaria do diretório de trabalho e do ~/.claude, inclusive os servidores MCP do projeto no .mcp.json, que ele carrega sem perguntar porque ninguém pode aprovar. No runner de CI não existe a sua home, então o seu CLAUDE.md de usuário, os servidores adicionados com claude mcp add e a auto memory não estão lá. Com --bare ele pula CLAUDE.md, hooks, plugins e auto memory, e só carrega os servidores que você passa com --mcp-config."
+  - question: "Por que o job agendado do agente passa mesmo quando o servidor MCP não subiu?"
+    answer: "Porque o run segue sem ele. Rodamos o claude -p 2.1.329 com duas entradas MCP quebradas: o resultado foi success e o código de saída 0, e o único rastro ficou em mcp_server_errors e num status failed no evento system/init da saída stream-json. Um agente que não alcança a memória responde só com o repositório, e o log do job fica igual. Confira esse evento init com jq e faça o job falhar quando faltar um servidor de que ele precisa."
+  - question: "Como faço o codex exec falhar quando um servidor MCP está fora do ar?"
+    answer: "Ponha required = true na tabela do servidor no config.toml. No nosso teste com o codex-cli 0.156.1, um servidor obrigatório que recusava conexão parou o run na largada com saída 1, sem chamar o modelo. O .codex/config.toml do projeto só carrega em projeto confiável, então passe --trust, ou ponha a mesma tabela no config do CODEX_HOME do próprio runner, que dispensa a confiança."
+  - question: "O que acontece com uma chamada que precisa de aprovação num run sem ninguém olhando?"
+    answer: "No Claude Code, desde a v2.1.302, um run -p sem modo definido começa em Manual: a chamada que precisa de aprovação é negada e o run segue, e as negações aparecem em permission_denials no resultado final. Libere de forma explícita, com --allowedTools, as ferramentas que o job precisa chamar, as de memória incluídas, e faça o job falhar quando permission_denials não vier vazio. O codex exec roda num sandbox só de leitura, a não ser que você passe --sandbox workspace-write."
+  - question: "Um run de cron ou CI consegue retomar a sessão de ontem?"
+    answer: "Só na máquina que gravou a sessão. claude --resume, codex exec resume e grok -r leem arquivos de sessão do disco daquela máquina, então um runner novo não tem o que retomar, e as tarefas agendadas dos fornecedores abrem uma sessão nova a cada run, de propósito. O que um run descobriu precisa ficar onde o próximo lê: uma issue no tracker para as pessoas, um registro com nome fora do runner para o próximo run."
+  - question: "Como o run de hoje sabe o que o run de ontem achou?"
+    answer: "Cada run lê um registro com nome no começo e grava nele antes de terminar: o que conferiu e com o quê, o que ficou aberto com o teste que resolveria, e o próximo passo. Com o ValorBrain é um registro do task_state com o nome do job, aberto com ledger_open e atualizado com ledger_checkpoint e ledger_open_question; o memory_prepare devolve esse registro ao próximo run, de qualquer runner ou harness. Nada começa sozinho no runner: o prompt precisa mandar o agente chamar, e a entrada MCP do job precisa do token vindo de um secret do CI."
 ---
 
 Um job noturno faz a triagem dos testes que falham. Você escreveu no seu laptop: `claude -p` com um arquivo de prompt, um servidor de memória que você adicionou no mês passado para o agente consultar o que já tinha reportado, e uma linha no seu `CLAUDE.md` dizendo que os testes da migração de pagamentos estão em quarentena até o dia 12. No laptop funcionou. Na segunda você moveu para o CI. Na sexta ele tinha aberto a mesma issue sobre o mesmo teste instável cinco vezes e "consertado" um teste em quarentena duas vezes. Todo run saiu com 0.
@@ -243,6 +256,50 @@ Esse bloco é o que o run de terça precisa do de segunda: o que foi verificado 
 - **Não agenda, não executa e não isola nada.** Isso é do cron, do seu CI e do harness.
 - **Precisa de rede.** Um runner ou um ambiente de nuvem com política de rede restrita precisa liberar `mcpbrain.valor.digital`.
 - **O que rodamos e o que não rodamos.** Uma chamada `claude -p` e duas `codex exec` na nossa própria máquina, como mostrado, e as checagens `jq` contra essa saída. Não rodamos um job num runner de CI, uma tarefa agendada no fornecedor, o modo bare nem o `grok -p` do Grok Build. Todo o resto sobre o comportamento dos harnesses é o que a documentação de cada fornecedor dizia na data abaixo. As chamadas ao ledger são reais e saíram de uma credencial num run agendado.
+
+## Perguntas frequentes
+
+<details>
+<summary>O que o claude -p carrega num job de CI?</summary>
+
+Sem --bare, o mesmo que uma sessão interativa carregaria do diretório de trabalho e do ~/.claude, inclusive os servidores MCP do projeto no .mcp.json, que ele carrega sem perguntar porque ninguém pode aprovar. No runner de CI não existe a sua home, então o seu CLAUDE.md de usuário, os servidores adicionados com claude mcp add e a auto memory não estão lá. Com --bare ele pula CLAUDE.md, hooks, plugins e auto memory, e só carrega os servidores que você passa com --mcp-config.
+
+</details>
+
+<details>
+<summary>Por que o job agendado do agente passa mesmo quando o servidor MCP não subiu?</summary>
+
+Porque o run segue sem ele. Rodamos o claude -p 2.1.329 com duas entradas MCP quebradas: o resultado foi success e o código de saída 0, e o único rastro ficou em mcp_server_errors e num status failed no evento system/init da saída stream-json. Um agente que não alcança a memória responde só com o repositório, e o log do job fica igual. Confira esse evento init com jq e faça o job falhar quando faltar um servidor de que ele precisa.
+
+</details>
+
+<details>
+<summary>Como faço o codex exec falhar quando um servidor MCP está fora do ar?</summary>
+
+Ponha required = true na tabela do servidor no config.toml. No nosso teste com o codex-cli 0.156.1, um servidor obrigatório que recusava conexão parou o run na largada com saída 1, sem chamar o modelo. O .codex/config.toml do projeto só carrega em projeto confiável, então passe --trust, ou ponha a mesma tabela no config do CODEX_HOME do próprio runner, que dispensa a confiança.
+
+</details>
+
+<details>
+<summary>O que acontece com uma chamada que precisa de aprovação num run sem ninguém olhando?</summary>
+
+No Claude Code, desde a v2.1.302, um run -p sem modo definido começa em Manual: a chamada que precisa de aprovação é negada e o run segue, e as negações aparecem em permission_denials no resultado final. Libere de forma explícita, com --allowedTools, as ferramentas que o job precisa chamar, as de memória incluídas, e faça o job falhar quando permission_denials não vier vazio. O codex exec roda num sandbox só de leitura, a não ser que você passe --sandbox workspace-write.
+
+</details>
+
+<details>
+<summary>Um run de cron ou CI consegue retomar a sessão de ontem?</summary>
+
+Só na máquina que gravou a sessão. claude --resume, codex exec resume e grok -r leem arquivos de sessão do disco daquela máquina, então um runner novo não tem o que retomar, e as tarefas agendadas dos fornecedores abrem uma sessão nova a cada run, de propósito. O que um run descobriu precisa ficar onde o próximo lê: uma issue no tracker para as pessoas, um registro com nome fora do runner para o próximo run.
+
+</details>
+
+<details>
+<summary>Como o run de hoje sabe o que o run de ontem achou?</summary>
+
+Cada run lê um registro com nome no começo e grava nele antes de terminar: o que conferiu e com o quê, o que ficou aberto com o teste que resolveria, e o próximo passo. Com o ValorBrain é um registro do task_state com o nome do job, aberto com ledger_open e atualizado com ledger_checkpoint e ledger_open_question; o memory_prepare devolve esse registro ao próximo run, de qualquer runner ou harness. Nada começa sozinho no runner: o prompt precisa mandar o agente chamar, e a entrada MCP do job precisa do token vindo de um secret do CI.
+
+</details>
 
 ## Checklist
 

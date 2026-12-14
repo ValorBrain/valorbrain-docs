@@ -1,6 +1,19 @@
 ---
 title: "Agents in cron or CI: what a headless run starts with"
 description: "No terminal, often no home directory, no memory of the last run. What Claude Code, Codex and Grok Build load in a scheduled run, and where its result lives."
+faq:
+  - question: "What does claude -p load in a CI job?"
+    answer: "Without --bare, what an interactive session would load from the working directory and ~/.claude, including project MCP servers in .mcp.json, which it loads without asking because nobody can approve them. On a CI runner there is no home directory of yours, so your user-level CLAUDE.md, servers added with claude mcp add and auto memory are not there. With --bare it skips CLAUDE.md, hooks, plugins and auto memory, and loads only the servers you pass with --mcp-config."
+  - question: "Why does my scheduled agent job pass when the MCP server did not load?"
+    answer: "Because the run goes on without it. We ran claude -p 2.1.329 with two broken MCP entries: the result was success and the exit code 0, and the only trace was mcp_server_errors and a failed status in the system/init event of the stream-json output. An agent that cannot reach its memory answers from the repository alone, and the job log looks the same. Check that init event with jq and fail the job when a server you need is missing."
+  - question: "How do I make codex exec fail when an MCP server is down?"
+    answer: "Set required = true on the server's table in config.toml. In our test with codex-cli 0.156.1, a required server that refused connections stopped the run at startup with exit 1 and no model request. A project .codex/config.toml loads only for trusted projects, so pass --trust, or put the same table in the runner's own CODEX_HOME config, which needs no trust."
+  - question: "What happens to a tool call that needs approval in an unattended run?"
+    answer: "In Claude Code, from v2.1.302 a -p run with no mode set starts in Manual mode: a call that needs approval is denied and the run goes on, and denials are listed in permission_denials on the final result. Allow the tools the job must call explicitly with --allowedTools, memory tools included, and fail the job when permission_denials is not empty. codex exec runs in a read-only sandbox unless you pass --sandbox workspace-write."
+  - question: "Can a cron or CI run resume yesterday's session?"
+    answer: "Only on the machine that wrote it. claude --resume, codex exec resume and grok -r read session files from that machine's disk, so a fresh runner has nothing to resume, and the vendors' scheduled tasks start a new session per run by design. What one run found has to be written somewhere the next run reads: an issue in the tracker for people, a named record outside the runner for the next run."
+  - question: "How does tonight's run know what last night's run found?"
+    answer: "Each run reads one named record at the start and writes to it before it ends: what it verified and by what, what it left open with the test that would settle it, and the next step. With ValorBrain that is a task_state ledger named after the job, opened with ledger_open and updated with ledger_checkpoint and ledger_open_question; memory_prepare returns it to the next run from any runner or harness. Nothing starts by itself on a runner: the prompt has to tell the agent to call it, and the job's MCP entry needs the token from a CI secret."
 ---
 
 A nightly job triages failing tests. You wrote it on your laptop: `claude -p` with a prompt file, a memory server you added last month so the agent could look up what it had already reported, and a line in your own `CLAUDE.md` saying the payments migration tests are quarantined until the 12th. On the laptop it behaved. On Monday you moved it to CI. By Friday it had opened the same issue about the same flaky test five times and had "fixed" a quarantined test twice. Every run exited 0.
@@ -241,6 +254,50 @@ That block is what Tuesday's run needs from Monday's: what was verified and by w
 - **It does not schedule, run or sandbox anything.** That is cron, your CI and the harness.
 - **It needs the network.** A runner or a cloud environment with a restricted network policy has to allow `mcpbrain.valor.digital`.
 - **What we ran and what we did not.** One `claude -p` call and two `codex exec` calls on our own machine, as shown, and the `jq` checks against that output. We did not run a job on a CI runner, a vendor-scheduled task, bare mode or Grok Build's `grok -p`. Everything else about harness behavior is what each vendor's documentation said on the date below. The ledger calls are real and came from one credential in one scheduled run.
+
+## Frequently asked questions
+
+<details>
+<summary>What does claude -p load in a CI job?</summary>
+
+Without --bare, what an interactive session would load from the working directory and ~/.claude, including project MCP servers in .mcp.json, which it loads without asking because nobody can approve them. On a CI runner there is no home directory of yours, so your user-level CLAUDE.md, servers added with claude mcp add and auto memory are not there. With --bare it skips CLAUDE.md, hooks, plugins and auto memory, and loads only the servers you pass with --mcp-config.
+
+</details>
+
+<details>
+<summary>Why does my scheduled agent job pass when the MCP server did not load?</summary>
+
+Because the run goes on without it. We ran claude -p 2.1.329 with two broken MCP entries: the result was success and the exit code 0, and the only trace was mcp_server_errors and a failed status in the system/init event of the stream-json output. An agent that cannot reach its memory answers from the repository alone, and the job log looks the same. Check that init event with jq and fail the job when a server you need is missing.
+
+</details>
+
+<details>
+<summary>How do I make codex exec fail when an MCP server is down?</summary>
+
+Set required = true on the server's table in config.toml. In our test with codex-cli 0.156.1, a required server that refused connections stopped the run at startup with exit 1 and no model request. A project .codex/config.toml loads only for trusted projects, so pass --trust, or put the same table in the runner's own CODEX_HOME config, which needs no trust.
+
+</details>
+
+<details>
+<summary>What happens to a tool call that needs approval in an unattended run?</summary>
+
+In Claude Code, from v2.1.302 a -p run with no mode set starts in Manual mode: a call that needs approval is denied and the run goes on, and denials are listed in permission_denials on the final result. Allow the tools the job must call explicitly with --allowedTools, memory tools included, and fail the job when permission_denials is not empty. codex exec runs in a read-only sandbox unless you pass --sandbox workspace-write.
+
+</details>
+
+<details>
+<summary>Can a cron or CI run resume yesterday's session?</summary>
+
+Only on the machine that wrote it. claude --resume, codex exec resume and grok -r read session files from that machine's disk, so a fresh runner has nothing to resume, and the vendors' scheduled tasks start a new session per run by design. What one run found has to be written somewhere the next run reads: an issue in the tracker for people, a named record outside the runner for the next run.
+
+</details>
+
+<details>
+<summary>How does tonight's run know what last night's run found?</summary>
+
+Each run reads one named record at the start and writes to it before it ends: what it verified and by what, what it left open with the test that would settle it, and the next step. With ValorBrain that is a task_state ledger named after the job, opened with ledger_open and updated with ledger_checkpoint and ledger_open_question; memory_prepare returns it to the next run from any runner or harness. Nothing starts by itself on a runner: the prompt has to tell the agent to call it, and the job's MCP entry needs the token from a CI secret.
+
+</details>
 
 ## Checklist
 

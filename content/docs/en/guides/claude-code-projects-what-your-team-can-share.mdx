@@ -1,6 +1,19 @@
 ---
 title: "There is no share button: what a Claude Code project keeps to itself, and what your team can share instead"
 description: "Where is the share button for a Claude Code project? What the new and classic Projects keep with the owner, what the team can share, and where team memory fits."
+faq:
+  - question: "Can I share a Claude Code project with my team?"
+    answer: "Not a project of the new kind (beta). Anthropic's Claude Code docs say a project belongs to one user and can't be shared with another user. Nobody else in your organization sees it, whatever tab it was created from. A classic project can be shared on Team and Enterprise, with named members, a list of emails or the whole organization, as Can view or Can edit."
+  - question: "How do I tell a new project from a classic one?"
+    answer: "A new project has a Project coordinator, threads and an Overview pane, and its threads mostly run as cloud sessions. A classic project groups conversations with reference files and instructions in claude.ai chat and Cowork, with no threads. On Team and Enterprise the New project button in chat or Cowork creates classic projects too, so the button alone does not tell you which kind you get."
+  - question: "Why did six people report a missing share button?"
+    answer: "Between December 2 and 3, 2026, six issues on the Claude Code tracker asked the same thing: where is the share button for projects. When we read them on December 3, none had a comment. The answer is in the documentation: the new kind of project has one owner and no sharing, so the button is not missing, it does not exist for that kind."
+  - question: "What happens to project memory when I am the only one who can open the project?"
+    answer: "It stays with you. Project memory, the MEMORY.md and the files Claude writes when you say remember this, is separate from your laptop's auto memory and from CLAUDE.md, and a thread that runs on your own computer starts without it. After a few weeks it holds the pitfalls and decisions the team paid for, in a project nobody else can open. Move each item a teammate's thread would need to the committed file or to a team memory."
+  - question: "Can I upgrade a shared classic project to the new kind?"
+    answer: "No. Upgrading a classic project creates a new one with copies of its instructions, files and memory and archives the original, and the docs say a shared project can't be upgraded. If the team chats over that knowledge base, keep it as a shared classic project."
+  - question: "How does every teammate's project read the same team decisions?"
+    answer: "Cloud threads take their MCP tools from the connectors on each person's claude.ai account, not from the repository's .mcp.json. Each teammate connects the same memory server as a custom connector, signs in, and adds a few lines to their own project instructions saying when to read and write it. On Team and Enterprise an Owner adds the connector once under Organization settings > Connectors, and members connect to it. With ValorBrain the connector URL is https://mcpbrain.valor.digital/mcp, and each teammate signs in over OAuth with the ValorBrain login from their invite, with no token to paste. It does not make the project shareable and does not import project memory."
 ---
 
 Between the afternoon of December 2 and the morning of December 3, 2026, six people filed the same question on the Claude Code issue tracker, all through **Report a problem**: [Where is the share button for projects?](https://github.com/anthropics/claude-code/issues/113628), [I cannot see how to share this project with other people in my company](https://github.com/anthropics/claude-code/issues/113685), [created org level project and there's no way to share it and teammates can't find it](https://github.com/anthropics/claude-code/issues/113622), [I am not able to share this project with my teammates. There is no share option](https://github.com/anthropics/claude-code/issues/113573), [How can I share a organizational project with org member?](https://github.com/anthropics/claude-code/issues/113589), and one that reads like the same thing from the other side: a project [created under Projects > Organization](https://github.com/anthropics/claude-code/issues/113565) that showed up in the Organization view first and later only under "Your projects".
@@ -117,6 +130,50 @@ If your organization's admin shares a cloud environment set to **None**, or ever
 ## What we checked and what we did not
 
 We read the six issues and Anthropic's pages on December 3, 2026, and called the OAuth discovery endpoint above. We did not run a Projects thread with the connector: everything here about what a cloud thread loads comes from Anthropic's documentation, not from our own run. We do use this same connector from claude.ai, outside Projects.
+
+## Frequently asked questions
+
+<details>
+<summary>Can I share a Claude Code project with my team?</summary>
+
+Not a project of the new kind (beta). Anthropic's Claude Code docs say a project belongs to one user and can't be shared with another user. Nobody else in your organization sees it, whatever tab it was created from. A classic project can be shared on Team and Enterprise, with named members, a list of emails or the whole organization, as Can view or Can edit.
+
+</details>
+
+<details>
+<summary>How do I tell a new project from a classic one?</summary>
+
+A new project has a Project coordinator, threads and an Overview pane, and its threads mostly run as cloud sessions. A classic project groups conversations with reference files and instructions in claude.ai chat and Cowork, with no threads. On Team and Enterprise the New project button in chat or Cowork creates classic projects too, so the button alone does not tell you which kind you get.
+
+</details>
+
+<details>
+<summary>Why did six people report a missing share button?</summary>
+
+Between December 2 and 3, 2026, six issues on the Claude Code tracker asked the same thing: where is the share button for projects. When we read them on December 3, none had a comment. The answer is in the documentation: the new kind of project has one owner and no sharing, so the button is not missing, it does not exist for that kind.
+
+</details>
+
+<details>
+<summary>What happens to project memory when I am the only one who can open the project?</summary>
+
+It stays with you. Project memory, the MEMORY.md and the files Claude writes when you say remember this, is separate from your laptop's auto memory and from CLAUDE.md, and a thread that runs on your own computer starts without it. After a few weeks it holds the pitfalls and decisions the team paid for, in a project nobody else can open. Move each item a teammate's thread would need to the committed file or to a team memory.
+
+</details>
+
+<details>
+<summary>Can I upgrade a shared classic project to the new kind?</summary>
+
+No. Upgrading a classic project creates a new one with copies of its instructions, files and memory and archives the original, and the docs say a shared project can't be upgraded. If the team chats over that knowledge base, keep it as a shared classic project.
+
+</details>
+
+<details>
+<summary>How does every teammate's project read the same team decisions?</summary>
+
+Cloud threads take their MCP tools from the connectors on each person's claude.ai account, not from the repository's .mcp.json. Each teammate connects the same memory server as a custom connector, signs in, and adds a few lines to their own project instructions saying when to read and write it. On Team and Enterprise an Owner adds the connector once under Organization settings > Connectors, and members connect to it. With ValorBrain the connector URL is https://mcpbrain.valor.digital/mcp, and each teammate signs in over OAuth with the ValorBrain login from their invite, with no token to paste. It does not make the project shareable and does not import project memory.
+
+</details>
 
 ## Checklist
 
