@@ -1,6 +1,9 @@
 ---
 title: "Config de MCP no repositório, sem token no git"
 description: "Como compartilhar um servidor MCP no Claude Code, Codex e Grok Build sem commitar token, o que medimos e a trava que acusa variável faltando."
+howto:
+  name: "Responder a um token MCP commitado no git"
+  section: "Se um token já está no histórico"
 faq:
   - question: "É seguro commitar o .mcp.json no git?"
     answer: "Sim, se o arquivo guarda o nome de uma variável e não o valor. O claude mcp add com o header Authorization colado mostra [REDACTED] na tela e mesmo assim grava o token em texto puro no .mcp.json. Escreva o marcador no lugar, entre aspas simples na linha de comando, deixe o valor no ambiente de cada pessoa e não dê valor padrão ao marcador de um token: valor padrão é valor commitado."

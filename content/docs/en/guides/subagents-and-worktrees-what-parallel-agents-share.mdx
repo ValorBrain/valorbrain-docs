@@ -1,6 +1,9 @@
 ---
 title: "Subagents and worktrees: what parallel agents share"
 description: "A subagent starts with a clean context and a worktree isolates only files. What each tool hands a worker, a 20-minute drill, and where shared decisions live."
+howto:
+  name: "Test what subagents get from the parent session"
+  section: "A 20-minute drill"
 faq:
   - question: "Does a subagent see my conversation with the main agent?"
     answer: "No, in Claude Code and Grok Build. Both document that a subagent starts with a clean context and works from a brief the parent model writes, which Claude Code calls the delegation message. A rule you only said in the chat reaches the worker if the parent thought of putting it in that brief. Codex lists what a subagent inherits, model, sandbox, approval settings, skills and MCP servers, but does not say whether it sees the parent conversation. A Claude Code fork is the exception: it inherits the whole conversation."

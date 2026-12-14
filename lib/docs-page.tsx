@@ -25,12 +25,14 @@ import {
   breadcrumbJsonLd,
   DOCS_SITE_NAME,
   faqPageJsonLd,
+  howToJsonLd,
   JsonLd,
   techArticleJsonLd,
   webPageJsonLd,
   type Crumb,
 } from '@/lib/jsonld';
 import { getFileDates, type FileDates } from '@/lib/page-dates';
+import { extractHowToSteps } from '@/lib/howto';
 import { getGuideCard } from '@/lib/guide-card';
 import { DOCS_OG_SIZE, docsOgImageAlt } from '@/lib/og';
 
@@ -54,6 +56,7 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
   // Only a guide shows its dates; every page carries dateModified in its JSON-LD.
   const dates = guide ? fileDates : undefined;
   const shareImage = guide ? getGuideCard(getPageSourcePath(page)) : undefined;
+  const howto = await pageHowTo(page);
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
@@ -91,6 +94,16 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
           })}
         />
       )}
+      {howto && (
+        <JsonLd
+          data={howToJsonLd({
+            url: page.url,
+            name: howto.name,
+            inLanguage: HREFLANG[pageLocale],
+            steps: howto.steps,
+          })}
+        />
+      )}
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
       {dates && <GuideDates dates={dates} locale={pageLocale} />}
@@ -113,6 +126,22 @@ export async function DocsPageView({ slug, locale }: { slug: Slug; locale: Local
       {ctaSlug && <GuideCta slug={ctaSlug} locale={locale} />}
     </DocsPage>
   );
+}
+
+/**
+ * The page's procedure, when its frontmatter declares one: the name it gives
+ * and the steps read from its own markdown. A declared procedure with fewer
+ * than three steps throws, so the build fails instead of shipping an empty
+ * HowTo.
+ */
+async function pageHowTo(page: ReturnType<typeof resolveDocsPage>) {
+  const spec = page.data.howto;
+  if (!spec) return undefined;
+  try {
+    return { name: spec.name, steps: extractHowToSteps(await page.data.getText('processed'), spec) };
+  } catch (error) {
+    throw new Error(`${getPageSourcePath(page)}: ${(error as Error).message}`);
+  }
 }
 
 /** A page inside guides/ (not the guides index): published as a TechArticle with its dates. */

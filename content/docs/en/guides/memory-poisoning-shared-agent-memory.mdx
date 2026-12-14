@@ -1,6 +1,9 @@
 ---
 title: "Memory poisoning in a shared agent memory: six checks on the write path and a 20-minute drill"
 description: "One agent saves a false value read in an issue, page or email; another acts on it next week. Six write-path questions and a drill you can run in 20 minutes."
+howto:
+  name: "Drill memory poisoning on a shared agent memory"
+  section: "The 20-minute drill"
 faq:
   - question: "What is memory poisoning in a shared agent memory?"
     answer: "An agent saves a false value it read in text someone outside the team wrote, such as an issue, a web page or an inbound email, and another agent acts on it later, in another session or another tool. A prompt injection ends with the session. A poisoned memory stays, and every agent that reads the store gets it. OWASP lists it as ASI06, Memory and Context Poisoning, in its Top 10 for Agentic Applications 2026."

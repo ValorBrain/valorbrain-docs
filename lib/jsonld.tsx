@@ -227,6 +227,48 @@ export function faqPageJsonLd(faq: FaqPageInput): JsonLdNode {
   };
 }
 
+export interface HowToStepInput {
+  /** Short title of the step, when the page gives one (a numbered heading). */
+  name?: string;
+  text: string;
+  /** Anchor of the step on the page, when it has its own heading. */
+  anchor?: string;
+}
+
+export interface HowToInput {
+  /** The page's canonical, absolute or a path on the docs host. */
+  url: string;
+  name: string;
+  /** BCP 47, as in hreflang (pt-BR, en). */
+  inLanguage: string;
+  steps: HowToStepInput[];
+}
+
+/**
+ * The procedure a page walks through, as a HowTo whose steps are the page's
+ * own numbered list or numbered headings (lib/howto.ts reads them from the
+ * page), in order. Only pages that declare `howto` in their frontmatter get
+ * one; a page without real steps has no HowTo at all.
+ */
+export function howToJsonLd(howto: HowToInput): JsonLdNode {
+  const url = absolute(howto.url);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    '@id': `${url}#howto`,
+    name: howto.name,
+    url,
+    inLanguage: howto.inLanguage,
+    step: howto.steps.map((step, i) => ({
+      '@type': 'HowToStep',
+      position: i + 1,
+      ...(step.name && { name: step.name }),
+      text: step.text,
+      ...(step.anchor && { url: `${url}#${step.anchor}` }),
+    })),
+  };
+}
+
 export function websiteJsonLd(): JsonLdNode {
   return {
     '@context': 'https://schema.org',

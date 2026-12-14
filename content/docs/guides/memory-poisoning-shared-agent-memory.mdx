@@ -1,6 +1,9 @@
 ---
 title: "Envenenamento de memória numa memória compartilhada de agentes: seis conferências no caminho de escrita e um teste de 20 minutos"
 description: "Um agente grava um valor falso lido numa issue, página ou e-mail; outro usa esse valor na semana seguinte. Seis perguntas de escrita e um teste de 20 minutos."
+howto:
+  name: "Testar envenenamento de memória numa memória compartilhada de agentes"
+  section: "O teste de 20 minutos"
 faq:
   - question: "O que é envenenamento de memória numa memória compartilhada de agentes?"
     answer: "Um agente grava um valor falso que leu num texto escrito por alguém de fora do time, como uma issue, uma página ou um e-mail recebido, e outro agente age em cima dele depois, em outra sessão ou outra ferramenta. Uma prompt injection acaba com a sessão. Uma memória envenenada fica, e todo agente que lê a memória recebe o valor. A OWASP lista isso como ASI06, Memory and Context Poisoning, no Top 10 for Agentic Applications 2026."

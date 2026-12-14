@@ -1,6 +1,9 @@
 ---
 title: "One MCP config in the repo, no token in git"
 description: "Share an MCP server across Claude Code, Codex and Grok Build without committing a token, what we measured, and a gate for a missing variable."
+howto:
+  name: "Respond to an MCP token committed to git"
+  section: "If a token is already in the history"
 faq:
   - question: "Is it safe to commit .mcp.json to git?"
     answer: "Yes, if the file holds a variable name and not a value. claude mcp add with a pasted Authorization header prints [REDACTED] on screen and still writes the token in plain text to .mcp.json. Write the placeholder instead, in single quotes on the command line, keep the value in each person's environment, and give a token placeholder no default: a default is a committed value."

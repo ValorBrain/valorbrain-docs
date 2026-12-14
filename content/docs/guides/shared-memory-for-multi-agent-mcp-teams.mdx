@@ -1,6 +1,9 @@
 ---
 title: Memória compartilhada para times multiagente com MCP
 description: "Agentes de Claude Code, Cursor e Codex no mesmo time repetem erros e contradizem decisões. O loop de quatro chamadas MCP que evita isso."
+howto:
+  name: "Rodar o loop de sessão de quatro chamadas na memória compartilhada"
+  section: "O loop de sessão: quatro chamadas"
 faq:
   - question: "Por que agentes no Claude Code, no Cursor e no Codex contradizem decisões que o time já tomou?"
     answer: "Cada sessão começa do zero, e a decisão costuma estar num chat, não nos arquivos que o agente lê. Sem uma memória compartilhada lida no início do turno, cada agente raciocina só com o próprio contexto."
