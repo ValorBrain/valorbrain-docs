@@ -16,9 +16,14 @@ The engine publishes its client routes; admin and operations routes are not part
 
 Register a new agent (public) — Public endpoint — no auth required. Creates a shadow tenant and returns an API key.
 
-- Auth: none
-- Body: object( `agent_caller`* (string), `user_agent` (string) )
-- operationId: `agentSignup`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>Body</dt>
+<dd>object( `agent_caller`* (string), `user_agent` (string) )</dd>
+<dt>operationId</dt>
+<dd>`agentSignup`</dd>
+</dl>
 
 ```yaml
 post:
@@ -69,8 +74,12 @@ post:
 
 Reissue the signup MCP token with the agent key — Authenticated by the workspace's own `vb_agent_` key only (any other credential gets 401 `agent_key_required`). Mints a new `vbm_` with the signup ceiling — scopes `read write`, toolset `agent`, the key's own expiry — and revokes the previous signup MCP token in the same transaction. Rate-limited per tenant (3 per minute by default).
 
-- Auth: none
-- operationId: `agentMcpTokenReissue`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>operationId</dt>
+<dd>`agentMcpTokenReissue`</dd>
+</dl>
 
 ```yaml
 post:
@@ -122,9 +131,14 @@ post:
 
 Identify an agent by API key — Requires a Bearer API key (401 when absent).
 
-- Auth: none
-- Body: object( `agent_caller`* (string) )
-- operationId: `agentIdentify`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>Body</dt>
+<dd>object( `agent_caller`* (string) )</dd>
+<dt>operationId</dt>
+<dd>`agentIdentify`</dd>
+</dl>
 
 ```yaml
 post:
@@ -167,9 +181,14 @@ post:
 
 Request ownership claim for an agent — Requires a Bearer API key (401 when absent).
 
-- Auth: none
-- Body: object( `email`* (string) )
-- operationId: `agentClaim`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>Body</dt>
+<dd>object( `email`* (string) )</dd>
+<dt>operationId</dt>
+<dd>`agentClaim`</dd>
+</dl>
 
 ```yaml
 post:
@@ -208,9 +227,14 @@ post:
 
 Verify an agent ownership claim — Requires a Bearer API key (401 when absent). The SaaS calls it instead with the internal secret and the `claim_token` from the signup's `claim_url`. On success the workspace is named for its human and keeps its plan (it changes only when the operator sets `VALORBRAIN_AGENT_PLAN_AFTER_CLAIM`); `login_url` is where the human creates the app login (or adds the workspace to the account that e-mail already has).
 
-- Auth: none
-- Body: object( `email`* (string), `otp`* (string) )
-- operationId: `agentClaimVerify`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>Body</dt>
+<dd>object( `email`* (string), `otp`* (string) )</dd>
+<dt>operationId</dt>
+<dd>`agentClaimVerify`</dd>
+</dl>
 
 ```yaml
 post:
@@ -274,8 +298,12 @@ post:
 
 Canonical credential matrix — Every credential the platform accepts — prefix, issuer, surfaces that accept and refuse it, identity, lifecycle and rate limits. Generated from src/credential-matrix.ts; `sha256` changes whenever the matrix does.
 
-- Auth: none
-- operationId: `credentialMatrix`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>operationId</dt>
+<dd>`credentialMatrix`</dd>
+</dl>
 
 ```yaml
 get:
@@ -317,10 +345,16 @@ get:
 
 Ingest a document — Create or update a document in a collection. Supports quality gate evaluation, schema packs, auto-linking, and temporal metadata. The tenant comes from the credential (X-Tenant-ID only with the platform token). New content on a path whose document was forgotten (forget, memory_forget) is a new document — 201, action "created", `revived: true`, new id, the writer's, nothing inherited; the forgotten row stays forgotten under `<path>#forgotten-<id>-<random>` (FB-0217). Two writes bringing the same forgotten path back at once: one creates, the other gets a 409 and writes nothing. `#forgotten-` is reserved for those rows: a path carrying it is a 400. The same content after the forget answers "unchanged" with `active: false` and `archived_reason`. A document archived for another reason stays archived. created, updated and unchanged answers carry `active`, plus `archived_reason` when the document is out of reach.
 
-- Auth: bearer
-- Params: `None`
-- Body: object( `collection`* (string), `path`* (string), `title` (string), `content`* (string), `content_type` (string), `confidence` (number), `quality_score` (number), `metadata` (object(  )), `user_id` (string), `run_id` (string), `event_at` (string), `event_type` (string) )
-- operationId: `ingestDocument`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>Body</dt>
+<dd>object( `collection`* (string), `path`* (string), `title` (string), `content`* (string), `content_type` (string), `confidence` (number), `quality_score` (number), `metadata` (object(  )), `user_id` (string), `run_id` (string), `event_at` (string), `event_type` (string) )</dd>
+<dt>operationId</dt>
+<dd>`ingestDocument`</dd>
+</dl>
 
 ```yaml
 post:
@@ -442,9 +476,14 @@ post:
 
 Multi-get documents by glob pattern — Fetch multiple documents at once by path glob. The `pattern` query parameter is mandatory; `max_bytes` bounds the total body payload and `collection` narrows the glob to one collection. The same blocked-collection predicate applied to search applies here.
 
-- Auth: bearer
-- Params: `None`, `pattern`*, `collection`, `max_bytes`
-- operationId: `listDocuments`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`, `pattern`*, `collection`, `max_bytes`</dd>
+<dt>operationId</dt>
+<dd>`listDocuments`</dd>
+</dl>
 
 ```yaml
 get:
@@ -510,9 +549,14 @@ get:
 
 Get a document by docid — Copies of one content under several paths share a docid; the newest copy the caller may read is served, and `collection` + `path` pick one. A document the caller may not read answers exactly like a missing one. The answer carries `id`, the row id (`id:<n>` names that copy).
 
-- Auth: bearer
-- Params: `None`, `None`, `None`, `None`
-- operationId: `getDocument`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`, `None`, `None`, `None`</dd>
+<dt>operationId</dt>
+<dd>`getDocument`</dd>
+</dl>
 
 ```yaml
 get:
@@ -550,10 +594,16 @@ get:
 
 Update document visibility — The identifier is resolved like GET /documents/&#123;id&#125; (FB-0219): copies of one content are the newest copy, `id:<n>` names a row, and `collection` + `path` pick one copy. A tenant admin resolves among every document of the tenant, anyone else among those it may read. It took any row of the 6-character prefix. A client that changes one copy (the SaaS) should send `id:<n>`.
 
-- Auth: bearer
-- Params: `None`, `None`, `None`, `None`
-- Body: object( `visibility`* (enum(private, tenant)) )
-- operationId: `patchDocumentVisibility`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`, `None`, `None`, `None`</dd>
+<dt>Body</dt>
+<dd>object( `visibility`* (enum(private, tenant)) )</dd>
+<dt>operationId</dt>
+<dd>`patchDocumentVisibility`</dd>
+</dl>
 
 ```yaml
 patch:
@@ -626,9 +676,14 @@ patch:
 
 Pin a document for permanent prioritization
 
-- Auth: bearer
-- Params: `None`, `None`, `None`, `None`
-- operationId: `pinDocument`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`, `None`, `None`, `None`</dd>
+<dt>operationId</dt>
+<dd>`pinDocument`</dd>
+</dl>
 
 ```yaml
 post:
@@ -669,10 +724,16 @@ post:
 
 Temporarily hide a document from context
 
-- Auth: bearer
-- Params: `None`, `None`, `None`, `None`
-- Body: object( `until` (string) )
-- operationId: `snoozeDocument`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`, `None`, `None`, `None`</dd>
+<dt>Body</dt>
+<dd>object( `until` (string) )</dd>
+<dt>operationId</dt>
+<dd>`snoozeDocument`</dd>
+</dl>
 
 ```yaml
 post:
@@ -725,9 +786,14 @@ post:
 
 Permanently deactivate a document — Deactivates exactly one document: the newest copy the caller may read of the content the docid names, or the copy `collection` + `path` pick, or the row `id:<n>` names. Bare digits that are one row's id and another document's hash prefix are a 409 listing both; nothing is deactivated. The caller must be able to read the document; an owned private document needs its owner, a tenant admin or the platform credential. What was derived from it goes in the same transaction (FB-0222, ADR-088); `cascade` counts it. dry_run=true counts the same cascade, run and rolled back, and changes nothing.
 
-- Auth: bearer
-- Params: `None`, `None`, `None`, `None`, `dry_run`
-- operationId: `forgetDocument`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`, `None`, `None`, `None`, `dry_run`</dd>
+<dt>operationId</dt>
+<dd>`forgetDocument`</dd>
+</dl>
 
 ```yaml
 post:
@@ -796,10 +862,16 @@ post:
 
 Submit relevance feedback for a document — The identifier is resolved like GET /documents/&#123;id&#125; (FB-0219), among the documents the voter may read: copies of one content are the newest copy, `id:<n>` names a row, `collection` + `path` pick one copy.
 
-- Auth: bearer
-- Params: `None`, `None`, `None`, `None`
-- Body: object( `feedback`* (enum(POSITIVE, NEGATIVE, VERY_NEGATIVE)), `reason` (string), `user_id` (string) )
-- operationId: `documentFeedback`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`, `None`, `None`, `None`</dd>
+<dt>Body</dt>
+<dd>object( `feedback`* (enum(POSITIVE, NEGATIVE, VERY_NEGATIVE)), `reason` (string), `user_id` (string) )</dd>
+<dt>operationId</dt>
+<dd>`documentFeedback`</dd>
+</dl>
 
 ```yaml
 post:
@@ -870,9 +942,14 @@ post:
 
 Ingest a whole conversation (turn windows and dated sketch) — Indexes a conversation the way the transcript watcher does: turn windows plus derived documents. `POST /documents` stays the path for loose text.
 
-- Auth: bearer
-- Body: object( `collection`* (string), `slug`* (string), `title` (string), `messages`* (array[object( `role`* (string), `content`* (string), `date` (string) )]), `userName` (string), `assistantName` (string), `sessionId` (string), `windowSize` (integer), `overlap` (integer) )
-- operationId: `ingestConversation`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Body</dt>
+<dd>object( `collection`* (string), `slug`* (string), `title` (string), `messages`* (array[object( `role`* (string), `content`* (string), `date` (string) )]), `userName` (string), `assistantName` (string), `sessionId` (string), `windowSize` (integer), `overlap` (integer) )</dd>
+<dt>operationId</dt>
+<dd>`ingestConversation`</dd>
+</dl>
 
 ```yaml
 post:
@@ -947,8 +1024,12 @@ post:
 
 Public liveness probe — Returns 200 if the process is up. No auth, no store dependency.
 
-- Auth: none
-- operationId: `healthz`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>operationId</dt>
+<dd>`healthz`</dd>
+</dl>
 
 ```yaml
 get:
@@ -985,8 +1066,12 @@ get:
 
 Health check with database status — Public callers (through the tunnel, no credential) get only status, version and uptime_seconds. Local operators and authenticated callers also get git_hash, database, db_health, tenant corpus counts and request context. The tenant corpus counts are cached per tenant and can be about 68 s old; corpusAsOf says when they were read, and GET /stats reads them every time.
 
-- Auth: none
-- operationId: `health`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>operationId</dt>
+<dd>`health`</dd>
+</dl>
 
 ```yaml
 get:
@@ -1040,9 +1125,14 @@ get:
 
 List MCP API tokens
 
-- Auth: bearer
-- Params: `None`
-- operationId: `listMcpTokens`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>operationId</dt>
+<dd>`listMcpTokens`</dd>
+</dl>
 
 ```yaml
 get:
@@ -1092,10 +1182,16 @@ get:
 
 Create an MCP API token
 
-- Auth: bearer
-- Params: `None`
-- Body: object( `name`* (string), `expires_at` (string), `credential_kind` (enum(personal, gateway)), `acts_for_users` (boolean) )
-- operationId: `createMcpToken`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>Body</dt>
+<dd>object( `name`* (string), `expires_at` (string), `credential_kind` (enum(personal, gateway)), `acts_for_users` (boolean) )</dd>
+<dt>operationId</dt>
+<dd>`createMcpToken`</dd>
+</dl>
 
 ```yaml
 post:
@@ -1158,9 +1254,14 @@ post:
 
 Get MCP token details
 
-- Auth: bearer
-- Params: `None`, `tokenId`*
-- operationId: `getMcpToken`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`, `tokenId`*</dd>
+<dt>operationId</dt>
+<dd>`getMcpToken`</dd>
+</dl>
 
 ```yaml
 get:
@@ -1192,10 +1293,16 @@ get:
 
 Update MCP token
 
-- Auth: bearer
-- Params: `None`, `tokenId`*
-- Body: object( `name` (string), `is_active` (boolean) )
-- operationId: `updateMcpToken`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`, `tokenId`*</dd>
+<dt>Body</dt>
+<dd>object( `name` (string), `is_active` (boolean) )</dd>
+<dt>operationId</dt>
+<dd>`updateMcpToken`</dd>
+</dl>
 
 ```yaml
 put:
@@ -1238,9 +1345,14 @@ put:
 
 Delete MCP token
 
-- Auth: bearer
-- Params: `None`, `tokenId`*
-- operationId: `deleteMcpToken`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`, `tokenId`*</dd>
+<dt>operationId</dt>
+<dd>`deleteMcpToken`</dd>
+</dl>
 
 ```yaml
 delete:
@@ -1277,9 +1389,14 @@ delete:
 
 Session briefing plus memory relevant to a message — REST mirror of the MCP `memory_prepare` tool: identity, task state, what changed, notifications and the memory relevant to `message`, in one call. The tenant comes from the credential.
 
-- Auth: bearer
-- Body: object( `message`* (string), `collection` (string), `episode_id` (string), `recall_budget` (integer), `include_recall` (boolean), `fast_mode` (boolean) )
-- operationId: `memoryPrepare`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Body</dt>
+<dd>object( `message`* (string), `collection` (string), `episode_id` (string), `recall_budget` (integer), `include_recall` (boolean), `fast_mode` (boolean) )</dd>
+<dt>operationId</dt>
+<dd>`memoryPrepare`</dd>
+</dl>
 
 ```yaml
 post:
@@ -1344,9 +1461,14 @@ post:
 
 Persist a typed memory (decision, observation, lesson…) — REST mirror of the MCP `memory_store` tool.
 
-- Auth: bearer
-- Body: object( `type` (string), `title`* (string), `content`* (string), `collection` (string), `tags` (array[string]), `confidence` (number) )
-- operationId: `memoryStore`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Body</dt>
+<dd>object( `type` (string), `title`* (string), `content`* (string), `collection` (string), `tags` (array[string]), `confidence` (number) )</dd>
+<dt>operationId</dt>
+<dd>`memoryStore`</dd>
+</dl>
 
 ```yaml
 post:
@@ -1458,8 +1580,12 @@ post:
 
 OAuth authorization server metadata — Public discovery endpoint per RFC 9414.
 
-- Auth: none
-- operationId: `oauthAsMetadata`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>operationId</dt>
+<dd>`oauthAsMetadata`</dd>
+</dl>
 
 ```yaml
 get:
@@ -1482,8 +1608,12 @@ get:
 
 OAuth protected resource metadata — Public discovery endpoint per RFC 9728.
 
-- Auth: none
-- operationId: `oauthRsMetadata`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>operationId</dt>
+<dd>`oauthRsMetadata`</dd>
+</dl>
 
 ```yaml
 get:
@@ -1506,9 +1636,14 @@ get:
 
 Dynamic client registration
 
-- Auth: none
-- Body: object( `client_name` (string), `redirect_uris` (array[string]), `grant_types` (array[string]), `scope` (string) )
-- operationId: `oauthRegister`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>Body</dt>
+<dd>object( `client_name` (string), `redirect_uris` (array[string]), `grant_types` (array[string]), `scope` (string) )</dd>
+<dt>operationId</dt>
+<dd>`oauthRegister`</dd>
+</dl>
 
 ```yaml
 post:
@@ -1561,9 +1696,14 @@ post:
 
 OAuth authorization endpoint — Redirects to consent page.
 
-- Auth: none
-- Params: `response_type`*, `client_id`*, `redirect_uri`*, `code_challenge`*, `code_challenge_method`, `scope`, `state`, `resource`
-- operationId: `oauthAuthorize`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>Params</dt>
+<dd>`response_type`*, `client_id`*, `redirect_uri`*, `code_challenge`*, `code_challenge_method`, `scope`, `state`, `resource`</dd>
+<dt>operationId</dt>
+<dd>`oauthAuthorize`</dd>
+</dl>
 
 ```yaml
 get:
@@ -1630,8 +1770,12 @@ get:
 
 OAuth token exchange
 
-- Auth: none
-- operationId: `oauthToken`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>operationId</dt>
+<dd>`oauthToken`</dd>
+</dl>
 
 ```yaml
 post:
@@ -1683,8 +1827,12 @@ post:
 
 Revoke an OAuth token
 
-- Auth: none
-- operationId: `oauthRevoke`
+<dl>
+<dt>Auth</dt>
+<dd>none</dd>
+<dt>operationId</dt>
+<dd>`oauthRevoke`</dd>
+</dl>
 
 ```yaml
 post:
@@ -1715,10 +1863,16 @@ post:
 
 Token-budgeted memory recall — Pull category-ranked memory in a fixed token budget (mem0-style).
 
-- Auth: bearer
-- Params: `None`
-- Body: object( `query` (string), `budget` (integer), `format` (enum(json, markdown)) )
-- operationId: `memoryRecall`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>Body</dt>
+<dd>object( `query` (string), `budget` (integer), `format` (enum(json, markdown)) )</dd>
+<dt>operationId</dt>
+<dd>`memoryRecall`</dd>
+</dl>
 
 ```yaml
 post:
@@ -1762,10 +1916,16 @@ post:
 
 Declare which memories an answer actually used (quality loop) — REST mirror of the MCP `memory_used` tool. The agent declares the docids ('#ab12cd' hex prefixes) or paths of the memories it relied on; optionally a verdict ("confirmed"/"corrected") when the user reacted to what the memory said. Feeds usage coverage, ranking signals and the trust loop. Infra agents excluded downstream.
 
-- Auth: bearer
-- Params: `None`
-- Body: object( `docids`* (array[string]), `verdict` (enum(confirmed, corrected)), `note` (string) )
-- operationId: `memoryUsed`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>Body</dt>
+<dd>object( `docids`* (array[string]), `verdict` (enum(confirmed, corrected)), `note` (string) )</dd>
+<dt>operationId</dt>
+<dd>`memoryUsed`</dd>
+</dl>
 
 ```yaml
 post:
@@ -1840,9 +2000,14 @@ post:
 
 Memory health diagnostics — Open (and in-progress) update proposals, open conflicts, high-priority proposals and canonical sources with drift. `expired_proposals_count` counts proposals that expired in the last 30 days: an open proposal nobody picks or resolves for 30 days becomes `expired`.
 
-- Auth: bearer
-- Params: `None`
-- operationId: `memoryHealth`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>operationId</dt>
+<dd>`memoryHealth`</dd>
+</dl>
 
 ```yaml
 get:
@@ -1873,10 +2038,16 @@ get:
 
 Hybrid search (BM25 + vector + rerank) — Full hybrid search: BM25 and dense vectors fused by RRF, then a cross-encoder rerank and MMR diversity. An LLM only expands the query (optional HyDE); it never ranks. Optional self-correct retrieval. Personalized PageRank exists behind a flag and is off in production. Searches DOCUMENTS (prose): keyed facts (upsert_keyed_fact / keyed_facts) are NOT part of the text index — query them via keyed_facts_as_of, or receive the current values with declared precedence via memory_prepare / working_context.
 
-- Auth: bearer
-- Params: `None`
-- Body: object( `query`* (string), `collection` (string), `limit` (integer), `order` (enum(relevance, event_time)), `intent` (string), `expand` (boolean), `self_correct` (boolean), `mode` (enum(auto, keyword, semantic, hybrid)), `compact` (boolean), `profile` (enum(speed, balanced, deep)), `explain` (boolean) )
-- operationId: `search`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>Body</dt>
+<dd>object( `query`* (string), `collection` (string), `limit` (integer), `order` (enum(relevance, event_time)), `intent` (string), `expand` (boolean), `self_correct` (boolean), `mode` (enum(auto, keyword, semantic, hybrid)), `compact` (boolean), `profile` (enum(speed, balanced, deep)), `explain` (boolean) )</dd>
+<dt>operationId</dt>
+<dd>`search`</dd>
+</dl>
 
 ```yaml
 post:
@@ -1971,10 +2142,16 @@ post:
 
 Temporal search with time-aware filtering
 
-- Auth: bearer
-- Params: `None`
-- Body: object( `query`* (string), `reference_date` (string), `limit` (integer), `user_id` (string), `run_id` (string) )
-- operationId: `temporalSearch`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>Body</dt>
+<dd>object( `query`* (string), `reference_date` (string), `limit` (integer), `user_id` (string), `run_id` (string) )</dd>
+<dt>operationId</dt>
+<dd>`temporalSearch`</dd>
+</dl>
 
 ```yaml
 post:
@@ -2029,10 +2206,16 @@ post:
 
 Hierarchical search across memory layers
 
-- Auth: bearer
-- Params: `None`
-- Body: object( `query`* (string), `max_depth` (integer), `top_k` (integer), `score_alpha` (number) )
-- operationId: `hierarchicalSearch`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>Body</dt>
+<dd>object( `query`* (string), `max_depth` (integer), `top_k` (integer), `score_alpha` (number) )</dd>
+<dt>operationId</dt>
+<dd>`hierarchicalSearch`</dd>
+</dl>
 
 ```yaml
 post:
@@ -2079,10 +2262,16 @@ post:
 
 Unified retrieval with auto-routing — Auto-classifies query intent and routes to optimal search backend.
 
-- Auth: bearer
-- Params: `None`
-- Body: object( `query`* (string), `mode` (enum(auto, keyword, semantic, causal, timeline, discovery, complex, hybrid)), `limit` (integer), `collection` (string), `compact` (boolean), `profile` (enum(speed, balanced, deep)), `include_structured` (boolean), `explain` (boolean) )
-- operationId: `retrieve`
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>Body</dt>
+<dd>object( `query`* (string), `mode` (enum(auto, keyword, semantic, causal, timeline, discovery, complex, hybrid)), `limit` (integer), `collection` (string), `compact` (boolean), `profile` (enum(speed, balanced, deep)), `include_structured` (boolean), `explain` (boolean) )</dd>
+<dt>operationId</dt>
+<dd>`retrieve`</dd>
+</dl>
 
 ```yaml
 post:

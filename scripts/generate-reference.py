@@ -101,6 +101,24 @@ def escape_mdx_angle(text: str) -> str:
     return "".join(parts)
 
 
+def emit_dl(pairs: list[tuple[str, str]]) -> list[str]:
+    """A definition list (term, description) as one-line JSX children.
+
+    Each `<dt>`/`<dd>` sits on its own line so MDX parses the inside as inline
+    markdown (code spans, links) without wrapping it in `<p>`. Pairs with an
+    empty description are dropped: an empty `<dd>` defines nothing.
+    """
+    rows = [(term, desc) for term, desc in pairs if term and desc]
+    if not rows:
+        return []
+    out = ["<dl>"]
+    for term, desc in rows:
+        out.append(f"<dt>{term}</dt>")
+        out.append(f"<dd>{desc}</dd>")
+    out.append("</dl>")
+    return out
+
+
 def load_spec() -> dict | None:
     """The engine's public spec, or None when it cannot be fetched."""
     try:
@@ -172,20 +190,21 @@ def emit_rest(spec: dict) -> str:
             content = (rb.get("content") or {}).get("application/json") or {}
             if content.get("schema"):
                 body = schema_brief(content["schema"])
+            oid = op.get("operationId")
             lines = [
                 f"### `{method.upper()} {path}`",
                 "",
                 f"{summary}" + (f" — {desc}" if desc and desc != summary else ""),
                 "",
-                f"- Auth: {auth}",
             ]
-            if q:
-                lines.append("- Params: " + ", ".join(q))
-            if body:
-                lines.append(f"- Body: {body}")
-            oid = op.get("operationId")
-            if oid:
-                lines.append(f"- operationId: `{oid}`")
+            lines += emit_dl(
+                [
+                    ("Auth", auth),
+                    ("Params", ", ".join(q)),
+                    ("Body", escape_mdx_angle(body)),
+                    ("operationId", f"`{oid}`" if oid else ""),
+                ]
+            )
             lines.append("")
             lines.append("```yaml")
             lines.append(yaml.dump({method: op}, sort_keys=False, allow_unicode=True).rstrip())
@@ -266,18 +285,17 @@ def emit_mcp(src: Path) -> str:
             note = escape_mdx_angle(nm.group(1))
         rows.append((toolset, name, status, alias, rest, note))
 
-    by = defaultdict(list)
+    by: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for toolset, name, status, alias, rest, note in rows:
-        bits = [f"**`{name}`**"]
-        if status != "stable":
-            bits.append(f"`{status}`")
+        # The status always leads, so every tool has a non-empty definition.
+        bits = [status if status == "stable" else f"`{status}`"]
         if alias:
-            bits.append(f"→ `{alias}`")
+            bits.append(f"alias of `{alias}`")
         if rest:
             bits.append(f"REST `{rest}`")
         if note:
             bits.append(note)
-        by[toolset].append("- " + " · ".join(bits))
+        by[toolset].append((f"`{name}`", " · ".join(bits)))
 
     chunks = [
         "---",
@@ -295,7 +313,7 @@ def emit_mcp(src: Path) -> str:
     for toolset in ("agent", "graph", "ops"):
         chunks.append(f"## {toolset}")
         chunks.append("")
-        chunks.extend(by.get(toolset, []))
+        chunks.extend(emit_dl(by.get(toolset, [])))
         chunks.append("")
     return "\n".join(chunks)
 
@@ -477,9 +495,7 @@ CLI_REF_TEXT = {
         "rest": "REST padrão",
         "mcp": "MCP padrão",
         "global": "Flags globais",
-        "flag": "Flag",
         "aliases": "Apelidos",
-        "desc": "Descrição",
         "commands": "Comandos",
         "machine": "Dump de máquina: [/cli-help.json](/cli-help.json).",
     },
@@ -498,9 +514,7 @@ CLI_REF_TEXT = {
         "rest": "Default REST",
         "mcp": "Default MCP",
         "global": "Global flags",
-        "flag": "Flag",
         "aliases": "Aliases",
-        "desc": "Description",
         "commands": "Commands",
         "machine": "Machine dump: [/cli-help.json](/cli-help.json).",
     },
@@ -509,6 +523,10 @@ CLI_REF_TEXT = {
 
 def _cell(text: str) -> str:
     return escape_mdx_angle(str(text)).replace("|", "\\|").replace("\n", " ")
+
+
+def _inline(text: str) -> str:
+    return escape_mdx_angle(str(text)).replace("\n", " ")
 
 
 def emit_cli_reference(help_data: dict, locale: str) -> str:
@@ -533,28 +551,29 @@ def emit_cli_reference(help_data: dict, locale: str) -> str:
         "",
         f"## {t['defaults']}",
         "",
-        f"| | |",
-        "|---|---|",
     ]
-    for key, label in (
-        ("config", t["config"]),
-        ("default_rest_base_url", t["rest"]),
-        ("default_mcp_url", t["mcp"]),
-    ):
-        if help_data.get(key):
-            out.append(f"| {label} | `{help_data[key]}` |")
+    out += emit_dl(
+        [
+            (label, f"`{help_data[key]}`" if help_data.get(key) else "")
+            for key, label in (
+                ("config", t["config"]),
+                ("default_rest_base_url", t["rest"]),
+                ("default_mcp_url", t["mcp"]),
+            )
+        ]
+    )
     out.append("")
     flags = help_data.get("global_flags") or []
     if flags:
-        out += [
-            f"## {t['global']}",
-            "",
-            f"| {t['flag']} | {t['aliases']} | {t['desc']} |",
-            "|---|---|---|",
-        ]
+        out += [f"## {t['global']}", ""]
+        pairs = []
         for f in flags:
-            aliases = ", ".join(f"`{a}`" for a in f.get("aliases") or []) or "—"
-            out.append(f"| `{f.get('flag', '')}` | {aliases} | {_cell(f.get('description', ''))} |")
+            term = f"`{f.get('flag', '')}`"
+            aliases = ", ".join(f"`{a}`" for a in f.get("aliases") or [])
+            if aliases:
+                term += f" ({t['aliases'].lower()}: {aliases})"
+            pairs.append((term, _inline(f.get("description", ""))))
+        out += emit_dl(pairs)
         out.append("")
     out += [f"## {t['commands']}", ""]
     for c in help_data.get("commands") or []:

@@ -5,8 +5,12 @@ description: "Coleções e vaults são eixos diferentes da memória: namespaces 
 
 Dois eixos diferentes, constantemente confundidos:
 
-- Uma **coleção** é um namespace de *conteúdo* dentro de um tenant: `team-notes`, `_valorbrain`, `baseline-2026-05-26`. Os documentos o carregam; buscas podem ser escopadas a ele.
-- Um **vault** é um store com nome que o engine tem na configuração (o mapa `vaults` do config). Várias ferramentas MCP aceitam um parâmetro `vault` opcional; sem ele, você trabalha no store padrão do tenant.
+<dl>
+<dt>Coleção</dt>
+<dd>Um namespace de *conteúdo* dentro de um tenant: `team-notes`, `_valorbrain`, `baseline-2026-05-26`. Os documentos o carregam; buscas podem ser escopadas a ele.</dd>
+<dt>Vault</dt>
+<dd>Um store com nome que o engine tem na configuração (o mapa `vaults` do config). Várias ferramentas MCP aceitam um parâmetro `vault` opcional; sem ele, você trabalha no store padrão do tenant.</dd>
+</dl>
 
 ## Coleções
 
@@ -21,7 +25,7 @@ Quatro comportamentos que vale a pena conhecer antes de desenhar namespaces:
 
 Endpoints: `GET /collections` (lista com contagens), `GET /collections/health` (estado de embedding/lifecycle por coleção), `POST /api/v1/collection-settings/{collection}` (política), `POST /api/v1/collection-settings/reindex` (reconstrução), `POST /collections/{id}/lifecycle` (executa o lifecycle de uma coleção).
 
-## Vaults
+## O que é um vault
 
 Um vault é um store que o engine abre pelo nome, a partir do mapa `vaults` do config:
 

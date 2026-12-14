@@ -10,94 +10,185 @@ Source: `src/tool-catalog.ts` in the engine. New tokens default to the **agent**
 
 ## agent
 
-- **`memory_retrieve`** · REST `POST /search` · top tool, 63% share with the next four
-- **`memory_recent`** · REST `GET /api/v1/memory/team-activity` · FB-0095: author+recency retrieval — 'what did agent X do recently'; topic search can't answer author questions
-- **`memory_prepare`** · REST `POST /api/v1/memory/prepare`
-- **`working_context`** · cheapest session-start orientation; covers what profile served — profile and the scratchpad slice retired 2026-09-29 (ClawMem-era, 0 customer calls in 60 days)
-- **`memory_grep`** · exact-match lookups (ids, values, dates)
-- **`get`** · absorbs multi_get via paths[] in WS3
-- **`multi_get`** · merge into get (WS3)
-- **`keyed_facts_as_of`** · temporal fact snapshots
-- **`memory_draft`** · ChatGPT profile only: HTTP signed, non-persistent draft; requires user identity and write scope
-- **`memory_store`** · REST `POST /api/v1/memory/store`
-- **`memory_used`** · quality feedback loop — skill must require it
-- **`upsert_keyed_fact`** · REST `POST /api/v1/keyed-facts` · action=proposals|approve|decline: fact proposals decided in the conversation; approve/decline need a person-bound token + human_order (REST twin: /api/v1/keyed-facts/proposals); action=check (or dry_run=true): similar keys before a write, writes nothing; high-similarity new keys refuse with similar_active_keys_exist unless confirm=true (FB-0540); action=retire: ends a key from as_of, today or later (same authority rule as a write; a human fact needs human_order); a fact_key ending in @AAAA-MM-DD is refused, the date goes in as_of
-- **`assert_authority_correction`** · correctability priority
-- **`authority_restore_demotion`** · FB-0092/0093 — undo prose demotion (restore confidence, unhide, cancel pending work) by fact_key/demotion_work_id
-- **`record_lesson`**
-- **`memory_curate`** · canonical pin/snooze/unpin/unsnooze (WS3); aliases memory_pin/memory_snooze removed 2026-09-28 (VAL-104) — zero external callers
-- **`memory_forget`** · REST `POST /documents/:id/forget` · 294 REST calls — never judge by MCP alone; stays standalone (reversibility boundary)
-- **`append_entity_card`** · KG write path agents actually use
-- **`diary`** · canonical read/write (WS3); write action is write-scope gated per action; aliases diary_read/diary_write removed 2026-09-28 (VAL-104)
-- **`task_state`** · WS5 flagship: goal/progress + J-Space ledger (checkpoint exige verificador+cobertura; open exige settled_by; Next nunca vazio); ledger persiste em keyed_fact ledger:&#123;session&#125;; aliases set_goal/report_progress removed 2026-09-28 (VAL-104); scratchpad (and its REST twin) retired 2026-09-29 — working state lives here; goal `status=complete` closes it: it leaves `__goals__` and `read` (VAL-230)
-- **`commitments`** · REST `GET/POST /api/v1/commitments` · registro de compromissos (ADR-087, migration 0272): promessas a quem é de fora da empresa; record por key, uma linha por promessa; close exige motivo (CHECK no banco); list open/due/overdue/closed/all; memory_prepare avisa os atrasados, os que vencem em 7 dias e os em_risco
-- **`team_briefing`**
-- **`team_handoff`** · WS3: gained action create|consume (default create); both verbs write-scoped as before; alias team_handoff_consume removed 2026-09-28 (VAL-104)
-- **`team_inbox`**
-- **`team_message`**
-- **`team_notify_human`**
-- **`team_roster`**
-- **`whoami`** · http-only
-- **`memory_health`** · REST `GET /api/v1/memory/health` · http-only
-- **`acl_me`** · REST `GET /api/v1/acl/me` · ADR-031 A4: domínios efetivos do chamador (união user+role+agent) com a fonte de cada grant — o trace real do simulador de governança
-- **`list_lessons`**
-- **`episodes`** · canonical list/get (WS3); moved agent←graph 2026-08-17 — episodic memory is core product, not curation; aliases list_memory_episodes/get_memory_episode removed 2026-09-28 (VAL-104)
-- **`notifications`** · canonical check/mark_read (WS3); mark_read is write-scope gated per action; aliases notifications_check/notifications_mark_read removed 2026-09-28 (VAL-104)
+<dl>
+<dt>`memory_retrieve`</dt>
+<dd>stable · REST `POST /search` · top tool, 63% share with the next four</dd>
+<dt>`memory_recent`</dt>
+<dd>stable · REST `GET /api/v1/memory/team-activity` · FB-0095: author+recency retrieval — 'what did agent X do recently'; topic search can't answer author questions</dd>
+<dt>`memory_prepare`</dt>
+<dd>stable · REST `POST /api/v1/memory/prepare`</dd>
+<dt>`working_context`</dt>
+<dd>stable · cheapest session-start orientation; covers what profile served — profile and the scratchpad slice retired 2026-09-29 (ClawMem-era, 0 customer calls in 60 days)</dd>
+<dt>`memory_grep`</dt>
+<dd>stable · exact-match lookups (ids, values, dates)</dd>
+<dt>`get`</dt>
+<dd>stable · absorbs multi_get via paths[] in WS3</dd>
+<dt>`multi_get`</dt>
+<dd>stable · merge into get (WS3)</dd>
+<dt>`keyed_facts_as_of`</dt>
+<dd>stable · temporal fact snapshots</dd>
+<dt>`memory_draft`</dt>
+<dd>stable · ChatGPT profile only: HTTP signed, non-persistent draft; requires user identity and write scope</dd>
+<dt>`memory_store`</dt>
+<dd>stable · REST `POST /api/v1/memory/store`</dd>
+<dt>`memory_used`</dt>
+<dd>stable · quality feedback loop — skill must require it</dd>
+<dt>`upsert_keyed_fact`</dt>
+<dd>stable · REST `POST /api/v1/keyed-facts` · action=proposals|approve|decline: fact proposals decided in the conversation; approve/decline need a person-bound token + human_order (REST twin: /api/v1/keyed-facts/proposals); action=check (or dry_run=true): similar keys before a write, writes nothing; high-similarity new keys refuse with similar_active_keys_exist unless confirm=true (FB-0540); action=retire: ends a key from as_of, today or later (same authority rule as a write; a human fact needs human_order); a fact_key ending in @AAAA-MM-DD is refused, the date goes in as_of</dd>
+<dt>`assert_authority_correction`</dt>
+<dd>stable · correctability priority</dd>
+<dt>`authority_restore_demotion`</dt>
+<dd>stable · FB-0092/0093 — undo prose demotion (restore confidence, unhide, cancel pending work) by fact_key/demotion_work_id</dd>
+<dt>`record_lesson`</dt>
+<dd>stable</dd>
+<dt>`memory_curate`</dt>
+<dd>stable · canonical pin/snooze/unpin/unsnooze (WS3); aliases memory_pin/memory_snooze removed 2026-09-28 (VAL-104) — zero external callers</dd>
+<dt>`memory_forget`</dt>
+<dd>stable · REST `POST /documents/:id/forget` · 294 REST calls — never judge by MCP alone; stays standalone (reversibility boundary)</dd>
+<dt>`append_entity_card`</dt>
+<dd>stable · KG write path agents actually use</dd>
+<dt>`diary`</dt>
+<dd>stable · canonical read/write (WS3); write action is write-scope gated per action; aliases diary_read/diary_write removed 2026-09-28 (VAL-104)</dd>
+<dt>`task_state`</dt>
+<dd>stable · WS5 flagship: goal/progress + J-Space ledger (checkpoint exige verificador+cobertura; open exige settled_by; Next nunca vazio); ledger persiste em keyed_fact ledger:&#123;session&#125;; aliases set_goal/report_progress removed 2026-09-28 (VAL-104); scratchpad (and its REST twin) retired 2026-09-29 — working state lives here; goal `status=complete` closes it: it leaves `__goals__` and `read` (VAL-230)</dd>
+<dt>`commitments`</dt>
+<dd>stable · REST `GET/POST /api/v1/commitments` · registro de compromissos (ADR-087, migration 0272): promessas a quem é de fora da empresa; record por key, uma linha por promessa; close exige motivo (CHECK no banco); list open/due/overdue/closed/all; memory_prepare avisa os atrasados, os que vencem em 7 dias e os em_risco</dd>
+<dt>`team_briefing`</dt>
+<dd>stable</dd>
+<dt>`team_handoff`</dt>
+<dd>stable · WS3: gained action create|consume (default create); both verbs write-scoped as before; alias team_handoff_consume removed 2026-09-28 (VAL-104)</dd>
+<dt>`team_inbox`</dt>
+<dd>stable</dd>
+<dt>`team_message`</dt>
+<dd>stable</dd>
+<dt>`team_notify_human`</dt>
+<dd>stable</dd>
+<dt>`team_roster`</dt>
+<dd>stable</dd>
+<dt>`whoami`</dt>
+<dd>stable · http-only</dd>
+<dt>`memory_health`</dt>
+<dd>stable · REST `GET /api/v1/memory/health` · http-only</dd>
+<dt>`acl_me`</dt>
+<dd>stable · REST `GET /api/v1/acl/me` · ADR-031 A4: domínios efetivos do chamador (união user+role+agent) com a fonte de cada grant — o trace real do simulador de governança</dd>
+<dt>`list_lessons`</dt>
+<dd>stable</dd>
+<dt>`episodes`</dt>
+<dd>stable · canonical list/get (WS3); moved agent←graph 2026-08-17 — episodic memory is core product, not curation; aliases list_memory_episodes/get_memory_episode removed 2026-09-28 (VAL-104)</dd>
+<dt>`notifications`</dt>
+<dd>stable · canonical check/mark_read (WS3); mark_read is write-scope gated per action; aliases notifications_check/notifications_mark_read removed 2026-09-28 (VAL-104)</dd>
+</dl>
 
 ## graph
 
-- **`timeline`** · REST `GET /timeline/:id` · retrieve auto-routes last-session; extended surface
-- **`find_similar`** · REST `GET /graph/similar/:id` · retrieve auto-routes related; extended
-- **`ripple_rag_retrieve`** · `beta` · VB-3203 experiment
-- **`decisions`** · canonical record/relate/trace/similar/list (WS3); record/relate write-scope gated per action; auto-populated by decision-extractor hook (119 calls)
-- **`record_decision`** · `alias` · → `decisions` · REST `POST /api/v1/decisions`
-- **`list_decisions`** · `alias` · → `decisions` · REST `GET /api/v1/decisions`
-- **`trace_decision_chain`** · `alias` · → `decisions` · REST `GET /api/v1/decisions/chain`
-- **`find_similar_decisions`** · `alias` · → `decisions` · REST `GET /api/v1/decisions/similar`
-- **`add_decision_relation`** · `alias` · → `decisions` · REST `POST /api/v1/decisions/relations`
-- **`kg_query`** · REST `/api/v1/kg/explore`
-- **`kg_explain`** · Datalog proof tree via pg_ripple.justify — reference docs/reference/kg-explain.md; proof_type: inferred | base (mirror-confirmed asserted) | absent | unverified | unknown (VAL-187). Derivation recording exists only in the pg_ripple semi-naive fixpoint (infer_with_stats/infer_goal/infer_wfs/remove_rule recalc) — the write path plain infer does not record, so runtime-derived facts answer unverified
-- **`kg_entity_resolve_report`**
-- **`kg_quarantine`** · canonical list/approve/reject (WS3); approve/reject write-scope gated per action
-- **`list_kg_quarantine`** · `alias` · → `kg_quarantine` · REST `/api/v1/kg/quarantine`
-- **`approve_kg_quarantine`** · `alias` · → `kg_quarantine`
-- **`reject_kg_quarantine`** · `alias` · → `kg_quarantine`
-- **`entity_cards`** · canonical: lista cards + curadoria de apelido (propose/merge/reject — o tenant decide); alias list_entity_cards removed 2026-09-28 (VAL-104)
-- **`find_causal_links`** · retrieve auto-routes why→causal
-- **`memory_evolution_status`** · curation niche
-- **`provenance`** · canonical trace/export (WS3); export `format` accepts `turtle` (default) or `jsonld` (PROV-JSON-LD)
-- **`trace_lineage`** · `alias` · → `provenance` · REST `/api/v1/provenance/lineage`
-- **`export_provenance`** · `alias` · → `provenance` · REST `/api/v1/provenance`
-- **`conflicts`** · canonical detect/list/resolve (WS3); resolve write-scope gated per action
-- **`detect_conflicts`** · `alias` · → `conflicts` · REST `POST /api/v1/conflicts/detect` · also auto-detected by consolidation tick
-- **`list_conflicts`** · `alias` · → `conflicts` · REST `GET /api/v1/conflicts`
-- **`resolve_conflict`** · `alias` · → `conflicts` · REST `POST /api/v1/conflicts/resolve`
-- **`memory_arcs`** · canonical create/list (WS3); create write-scope gated per action; kills the list_arcs≡list_memory_arcs duplicate
-- **`create_memory_arc`** · `alias` · → `memory_arcs` · orphan; re-teach after task_state lands
-- **`list_arcs`** · `alias` · → `memory_arcs` · DUPLICATE of list_memory_arcs — merge in WS3
-- **`list_memory_arcs`** · `alias` · → `memory_arcs`
+<dl>
+<dt>`timeline`</dt>
+<dd>stable · REST `GET /timeline/:id` · retrieve auto-routes last-session; extended surface</dd>
+<dt>`find_similar`</dt>
+<dd>stable · REST `GET /graph/similar/:id` · retrieve auto-routes related; extended</dd>
+<dt>`ripple_rag_retrieve`</dt>
+<dd>`beta` · VB-3203 experiment</dd>
+<dt>`decisions`</dt>
+<dd>stable · canonical record/relate/trace/similar/list (WS3); record/relate write-scope gated per action; auto-populated by decision-extractor hook (119 calls)</dd>
+<dt>`record_decision`</dt>
+<dd>`alias` · alias of `decisions` · REST `POST /api/v1/decisions`</dd>
+<dt>`list_decisions`</dt>
+<dd>`alias` · alias of `decisions` · REST `GET /api/v1/decisions`</dd>
+<dt>`trace_decision_chain`</dt>
+<dd>`alias` · alias of `decisions` · REST `GET /api/v1/decisions/chain`</dd>
+<dt>`find_similar_decisions`</dt>
+<dd>`alias` · alias of `decisions` · REST `GET /api/v1/decisions/similar`</dd>
+<dt>`add_decision_relation`</dt>
+<dd>`alias` · alias of `decisions` · REST `POST /api/v1/decisions/relations`</dd>
+<dt>`kg_query`</dt>
+<dd>stable · REST `/api/v1/kg/explore`</dd>
+<dt>`kg_explain`</dt>
+<dd>stable · Datalog proof tree via pg_ripple.justify — reference docs/reference/kg-explain.md; proof_type: inferred | base (mirror-confirmed asserted) | absent | unverified | unknown (VAL-187). Derivation recording exists only in the pg_ripple semi-naive fixpoint (infer_with_stats/infer_goal/infer_wfs/remove_rule recalc) — the write path plain infer does not record, so runtime-derived facts answer unverified</dd>
+<dt>`kg_entity_resolve_report`</dt>
+<dd>stable</dd>
+<dt>`kg_quarantine`</dt>
+<dd>stable · canonical list/approve/reject (WS3); approve/reject write-scope gated per action</dd>
+<dt>`list_kg_quarantine`</dt>
+<dd>`alias` · alias of `kg_quarantine` · REST `/api/v1/kg/quarantine`</dd>
+<dt>`approve_kg_quarantine`</dt>
+<dd>`alias` · alias of `kg_quarantine`</dd>
+<dt>`reject_kg_quarantine`</dt>
+<dd>`alias` · alias of `kg_quarantine`</dd>
+<dt>`entity_cards`</dt>
+<dd>stable · canonical: lista cards + curadoria de apelido (propose/merge/reject — o tenant decide); alias list_entity_cards removed 2026-09-28 (VAL-104)</dd>
+<dt>`find_causal_links`</dt>
+<dd>stable · retrieve auto-routes why→causal</dd>
+<dt>`memory_evolution_status`</dt>
+<dd>stable · curation niche</dd>
+<dt>`provenance`</dt>
+<dd>stable · canonical trace/export (WS3); export `format` accepts `turtle` (default) or `jsonld` (PROV-JSON-LD)</dd>
+<dt>`trace_lineage`</dt>
+<dd>`alias` · alias of `provenance` · REST `/api/v1/provenance/lineage`</dd>
+<dt>`export_provenance`</dt>
+<dd>`alias` · alias of `provenance` · REST `/api/v1/provenance`</dd>
+<dt>`conflicts`</dt>
+<dd>stable · canonical detect/list/resolve (WS3); resolve write-scope gated per action</dd>
+<dt>`detect_conflicts`</dt>
+<dd>`alias` · alias of `conflicts` · REST `POST /api/v1/conflicts/detect` · also auto-detected by consolidation tick</dd>
+<dt>`list_conflicts`</dt>
+<dd>`alias` · alias of `conflicts` · REST `GET /api/v1/conflicts`</dd>
+<dt>`resolve_conflict`</dt>
+<dd>`alias` · alias of `conflicts` · REST `POST /api/v1/conflicts/resolve`</dd>
+<dt>`memory_arcs`</dt>
+<dd>stable · canonical create/list (WS3); create write-scope gated per action; kills the list_arcs≡list_memory_arcs duplicate</dd>
+<dt>`create_memory_arc`</dt>
+<dd>`alias` · alias of `memory_arcs` · orphan; re-teach after task_state lands</dd>
+<dt>`list_arcs`</dt>
+<dd>`alias` · alias of `memory_arcs` · DUPLICATE of list_memory_arcs — merge in WS3</dd>
+<dt>`list_memory_arcs`</dt>
+<dd>`alias` · alias of `memory_arcs`</dd>
+</dl>
 
 ## ops
 
-- **`lifecycle_status`** · REST `GET /lifecycle/status` · MCP lifecycle_sweep retired 2026-09-29 (0 MCP calls in 60 days); the sweep stays on REST POST /lifecycle/sweep and the timer
-- **`lifecycle_restore`** · REST `POST /lifecycle/restore` · SaaS restore button lives here (94 REST calls)
-- **`reindex`** · vault_sync/list_vaults/beads_sync retired 2026-09-29 (ClawMem-era named vaults and Beads sync; near-zero use in 60 days)
-- **`index_stats`**
-- **`import_docs`**
-- **`export_docs`**
-- **`build_graphs`**
-- **`operations`** · canonical status/list/cancel (WS3); cancel keeps write scope via alias list until window closes
-- **`operation_status`** · `alias` · → `operations`
-- **`operation_list`** · `alias` · → `operations`
-- **`operation_cancel`** · `alias` · → `operations`
-- **`usage_report`**
-- **`harness_coverage`** · runtime delivery signal: MCP-active agents with zero ingestion — what file-level setup status cannot see
-- **`feedback`** · canonical submit/check (WS3); submit write-scope gated per action; alsoIn agent — contract item 5 mandates the defect loop on every agent connection (VAL-145)
-- **`feedback_submit`** · `alias` · → `feedback`
-- **`feedback_check`** · `alias` · → `feedback`
-- **`secrets`** · cofre: memória guarda referência secret://&lt;nome>, valor só sai por get auditado; escopo fail-closed secrets:read/secrets:write
-- **`mental_models`** · `beta` · resposta permanente materializada por pergunta recorrente (port Hindsight): memory_prepare serve o answer com SELECT, tick reescreve em background por watermark de dados; flag mental_models (default off)
-- **`acl_grants`** · REST `GET/POST/DELETE /api/v1/acl/grants` · ADR-031 A4: admin CRUD de grants do source ACL (user|role|agent → domínio, reason obrigatória, validade temporal); escopo fail-closed acl_grants:read/acl_grants:write; mutação vai ao mutation_audit
-- **`read_log`** · REST `GET /api/v1/read-log` · ADR-031 B3: trilha 'quem leu, qual versão' (1 linha por consulta; query só como hash — LGPD; docs_touched = pares hash+revisão); escopo fail-closed read_log:read; a própria consulta é auditada em mutation_audit
-- **`list_proposals`** · `deprecated` · http-only; memory_health already surfaces proposals — kill in WS3
-- **`store`** · `deprecated` · http-only duplicate of memory_store — kill in WS3
+<dl>
+<dt>`lifecycle_status`</dt>
+<dd>stable · REST `GET /lifecycle/status` · MCP lifecycle_sweep retired 2026-09-29 (0 MCP calls in 60 days); the sweep stays on REST POST /lifecycle/sweep and the timer</dd>
+<dt>`lifecycle_restore`</dt>
+<dd>stable · REST `POST /lifecycle/restore` · SaaS restore button lives here (94 REST calls)</dd>
+<dt>`reindex`</dt>
+<dd>stable · vault_sync/list_vaults/beads_sync retired 2026-09-29 (ClawMem-era named vaults and Beads sync; near-zero use in 60 days)</dd>
+<dt>`index_stats`</dt>
+<dd>stable</dd>
+<dt>`import_docs`</dt>
+<dd>stable</dd>
+<dt>`export_docs`</dt>
+<dd>stable</dd>
+<dt>`build_graphs`</dt>
+<dd>stable</dd>
+<dt>`operations`</dt>
+<dd>stable · canonical status/list/cancel (WS3); cancel keeps write scope via alias list until window closes</dd>
+<dt>`operation_status`</dt>
+<dd>`alias` · alias of `operations`</dd>
+<dt>`operation_list`</dt>
+<dd>`alias` · alias of `operations`</dd>
+<dt>`operation_cancel`</dt>
+<dd>`alias` · alias of `operations`</dd>
+<dt>`usage_report`</dt>
+<dd>stable</dd>
+<dt>`harness_coverage`</dt>
+<dd>stable · runtime delivery signal: MCP-active agents with zero ingestion — what file-level setup status cannot see</dd>
+<dt>`feedback`</dt>
+<dd>stable · canonical submit/check (WS3); submit write-scope gated per action; alsoIn agent — contract item 5 mandates the defect loop on every agent connection (VAL-145)</dd>
+<dt>`feedback_submit`</dt>
+<dd>`alias` · alias of `feedback`</dd>
+<dt>`feedback_check`</dt>
+<dd>`alias` · alias of `feedback`</dd>
+<dt>`secrets`</dt>
+<dd>stable · cofre: memória guarda referência secret://&lt;nome>, valor só sai por get auditado; escopo fail-closed secrets:read/secrets:write</dd>
+<dt>`mental_models`</dt>
+<dd>`beta` · resposta permanente materializada por pergunta recorrente (port Hindsight): memory_prepare serve o answer com SELECT, tick reescreve em background por watermark de dados; flag mental_models (default off)</dd>
+<dt>`acl_grants`</dt>
+<dd>stable · REST `GET/POST/DELETE /api/v1/acl/grants` · ADR-031 A4: admin CRUD de grants do source ACL (user|role|agent → domínio, reason obrigatória, validade temporal); escopo fail-closed acl_grants:read/acl_grants:write; mutação vai ao mutation_audit</dd>
+<dt>`read_log`</dt>
+<dd>stable · REST `GET /api/v1/read-log` · ADR-031 B3: trilha 'quem leu, qual versão' (1 linha por consulta; query só como hash — LGPD; docs_touched = pares hash+revisão); escopo fail-closed read_log:read; a própria consulta é auditada em mutation_audit</dd>
+<dt>`list_proposals`</dt>
+<dd>`deprecated` · http-only; memory_health already surfaces proposals — kill in WS3</dd>
+<dt>`store`</dt>
+<dd>`deprecated` · http-only duplicate of memory_store — kill in WS3</dd>
+</dl>

@@ -5,8 +5,12 @@ description: "Collections and vaults are two different axes of memory: content n
 
 Two different axes, constantly confused:
 
-- A **collection** is a *content* namespace inside a tenant: `team-notes`, `_valorbrain`, `baseline-2026-05-26`. Documents carry it; searches can be scoped to it.
-- A **vault** is a named store an engine is configured with (the `vaults` map in its config). Several MCP tools take an optional `vault` parameter; leave it out and you work on the tenant's default store.
+<dl>
+<dt>Collection</dt>
+<dd>A *content* namespace inside a tenant: `team-notes`, `_valorbrain`, `baseline-2026-05-26`. Documents carry it; searches can be scoped to it.</dd>
+<dt>Vault</dt>
+<dd>A named store an engine is configured with (the `vaults` map in its config). Several MCP tools take an optional `vault` parameter; leave it out and you work on the tenant's default store.</dd>
+</dl>
 
 ## Collections
 
@@ -21,7 +25,7 @@ Four behaviors worth knowing before you design namespaces:
 
 Endpoints: `GET /collections` (list with counts), `GET /collections/health` (per-collection embedding/lifecycle state), `POST /api/v1/collection-settings/{collection}` (policy), `POST /api/v1/collection-settings/reindex` (rebuild), `POST /collections/{id}/lifecycle` (run lifecycle for one collection).
 
-## Vaults
+## What is a vault
 
 A vault is a store the engine opens by name, from the `vaults` map in its config:
 
