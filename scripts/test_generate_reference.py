@@ -211,5 +211,59 @@ class PublicReferenceCheck(unittest.TestCase):
         self.assertEqual(rc, 0, out)
 
 
+class DefinitionLists(unittest.TestCase):
+    """Reference fields are served as <dl>: one term and one non-empty definition per pair."""
+
+    def test_emit_dl_drops_empty_definitions(self) -> None:
+        self.assertEqual(
+            gr.emit_dl([("Auth", "none"), ("Params", ""), ("operationId", "`x`")]),
+            ["<dl>", "<dt>Auth</dt>", "<dd>none</dd>", "<dt>operationId</dt>", "<dd>`x`</dd>", "</dl>"],
+        )
+
+    def test_emit_dl_emits_nothing_without_a_definition(self) -> None:
+        self.assertEqual(gr.emit_dl([("Params", ""), ("Body", "")]), [])
+
+    def test_rest_operation_fields_are_a_definition_list(self) -> None:
+        page = gr.emit_rest(fake_spec())
+        self.assertIn("<dt>Auth</dt>\n<dd>bearer</dd>", page)
+        self.assertIn("<dt>Body</dt>\n<dd>object( `content` (string) )</dd>", page)
+        self.assertIn("<dt>operationId</dt>\n<dd>`storeMemory`</dd>", page)
+        self.assertNotIn("<dt>Params</dt>", page)
+        self.assertNotIn("- Auth:", page)
+
+    def test_mcp_catalog_is_a_definition_list_with_the_tool_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "tool-catalog.ts"
+            src.write_text(
+                "\n".join(
+                    [
+                        '  E("memory_store", "agent", { restTwin: "POST /api/v1/memory/store" }),',
+                        '  E("team_inbox", "agent"),',
+                        '  E("diary_read", "agent", { status: "deprecated", aliasOf: "diary", note: "ledger:{session}" }),',
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            page = gr.emit_mcp(src)
+        self.assertIn("**3 tools** in the catalog", page)
+        self.assertIn("<dt>`memory_store`</dt>\n<dd>stable · REST `POST /api/v1/memory/store`</dd>", page)
+        self.assertIn("<dt>`team_inbox`</dt>\n<dd>stable</dd>", page)
+        self.assertIn(
+            "<dt>`diary_read`</dt>\n<dd>`deprecated` · alias of `diary` · ledger:&#123;session&#125;</dd>", page
+        )
+
+    def test_cli_defaults_and_global_flags_are_definition_lists(self) -> None:
+        data = json.loads(fake_help())
+        data["global_flags"].append({"flag": "--help", "aliases": ["-h"], "description": "this <help>"})
+        en = gr.emit_cli_reference(data, "en")
+        pt = gr.emit_cli_reference(data, "pt")
+        self.assertIn("<dt>Local config</dt>\n<dd>`~/.valorbrain/config.json`</dd>", en)
+        self.assertNotIn("<dt>Default REST</dt>", en)
+        self.assertIn("<dt>`--json`</dt>\n<dd>machine output</dd>", en)
+        self.assertIn("<dt>`--help` (aliases: `-h`)</dt>\n<dd>this &lt;help></dd>", en)
+        self.assertIn("<dt>`--help` (apelidos: `-h`)</dt>", pt)
+        self.assertNotIn("|---|", en)
+
+
 if __name__ == "__main__":
     unittest.main()

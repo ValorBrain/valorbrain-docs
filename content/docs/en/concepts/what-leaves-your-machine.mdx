@@ -148,13 +148,18 @@ Stop upload exists from the 0.10.1 hook on for Claude Code and Grok, and from
 version the engine pins, and an older hook does not make it even with the
 switch on.
 
-| | |
-|---|---|
-| Harnesses | Claude Code, Grok CLI, Codex, Gemini CLI, Kiro, Cursor and OpenCode. A Stop uploads only through its own harness's hook file: Cursor running Claude Code's `settings.json`, or Grok running Cursor's `hooks.json`, does not upload with the other harness's credential. (The exception for extraction hooks wired by hand, on any harness, is right below) |
-| What leaves | the session's transcript file (where the hook finds it, per harness, is in the next table), its whole content as the harness writes it, up to **8 MiB**. Above that, for a JSONL file only the end of the file is sent, and each line dropped from the head becomes an empty line; a single-file JSON transcript (older Gemini CLI) above 8 MiB is not cut and **is not sent**. Along with it: `sessionId`, `hookEventName: "Stop"`, `workingDir` (the session's directory) and, only for Claude Code with `CLAUDE_CODE_SESSION_ATTENDED=1`, `sessionAttended: "1"`, plus the headers listed under "Headers". OpenCode writes no transcript file: plugin v2 builds one on every `session.idle` at `~/.valorbrain/state/opencode/<session>.jsonl` (on your disk only, 0600) with what you typed, the assistant's text and the tool calls. Each tool's input (as JSON) and output are cut at **2,000 characters**, with a `…[truncated N chars]` marker: an edit or write carries the whole file in its input, and that content does not leave whole. Model reasoning, attached files and synthetic parts are left out. That file is what leaves, under the same rules. The plugin removes files in that directory that have been idle for more than **7 days** |
-| Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/run`, two calls per upload: `episode-extractor`, then `decision-extractor` |
-| When | at Stop, after **3** Stops of the session; later ones only when the file grew and **10 min** passed since the last upload. At most **8** uploads per 10 min per harness. Only a person's main session uploads: the runs left out are listed below the table. Also never for a continuation Stop (`stop_hook_active`), a Grok turn that did not end with `end_turn`, or a Cursor or OpenCode turn that did not end as `completed`. A 401, 403 or 413 pauses the harness's uploads for 6 h; a 429, for 30 min |
-| How | a separate (detached) process uploads; the hook does not wait for it. Each request is cut at 180 s. Failures go to `~/.valorbrain/connect.log`, one line, never content |
+<dl>
+<dt>Harnesses</dt>
+<dd>Claude Code, Grok CLI, Codex, Gemini CLI, Kiro, Cursor and OpenCode. A Stop uploads only through its own harness's hook file: Cursor running Claude Code's `settings.json`, or Grok running Cursor's `hooks.json`, does not upload with the other harness's credential. (The exception for extraction hooks wired by hand, on any harness, is right below)</dd>
+<dt>What leaves</dt>
+<dd>the session's transcript file (where the hook finds it, per harness, is in the next table), its whole content as the harness writes it, up to **8 MiB**. Above that, for a JSONL file only the end of the file is sent, and each line dropped from the head becomes an empty line; a single-file JSON transcript (older Gemini CLI) above 8 MiB is not cut and **is not sent**. Along with it: `sessionId`, `hookEventName: "Stop"`, `workingDir` (the session's directory) and, only for Claude Code with `CLAUDE_CODE_SESSION_ATTENDED=1`, `sessionAttended: "1"`, plus the headers listed under "Headers". OpenCode writes no transcript file: plugin v2 builds one on every `session.idle` at `~/.valorbrain/state/opencode/<session>.jsonl` (on your disk only, 0600) with what you typed, the assistant's text and the tool calls. Each tool's input (as JSON) and output are cut at **2,000 characters**, with a `…[truncated N chars]` marker: an edit or write carries the whole file in its input, and that content does not leave whole. Model reasoning, attached files and synthetic parts are left out. That file is what leaves, under the same rules. The plugin removes files in that directory that have been idle for more than **7 days**</dd>
+<dt>Endpoint</dt>
+<dd>`POST https://valorbrain-api.valor.digital/api/v1/hooks/run`, two calls per upload: `episode-extractor`, then `decision-extractor`</dd>
+<dt>When</dt>
+<dd>at Stop, after **3** Stops of the session; later ones only when the file grew and **10 min** passed since the last upload. At most **8** uploads per 10 min per harness. Only a person's main session uploads: the runs left out are listed below the table. Also never for a continuation Stop (`stop_hook_active`), a Grok turn that did not end with `end_turn`, or a Cursor or OpenCode turn that did not end as `completed`. A 401, 403 or 413 pauses the harness's uploads for 6 h; a 429, for 30 min</dd>
+<dt>How</dt>
+<dd>a separate (detached) process uploads; the hook does not wait for it. Each request is cut at 180 s. Failures go to `~/.valorbrain/connect.log`, one line, never content</dd>
+</dl>
 
 Where the hook finds the file:
 
@@ -337,14 +342,20 @@ Source: `/www/valorbrain-cli/packages/connect/hook.mjs`,
 
 ### Claude Code
 
-| | |
-|---|---|
-| Events | `SessionStart`, `UserPromptSubmit`, `Stop` and, from connect 0.14.0 on, `SubagentStart` with an empty `matcher`, that is, every subagent type (10 s timeout each) |
-| What leaves | start: ids; prompt: up to 8,000 characters; stop: counters only, and only when a checkpoint is due; subagent start: ids (see "Body per event"), and the block the engine returns goes into the subagent as `additionalContext`. With the transcript on (opt-in), stop also sends the session transcript (see "Transcript" above) |
-| Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
-| Credential | `Bearer` with the `vbm_…` token from the `claude-code` entry in `~/.valorbrain/connect.json` (full order above) |
-| Cadence | 1 call per session start, per prompt and per subagent; stop per the policy |
-| Turn off | hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness claude-code --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness claude-code --remove`; or delete the entries whose command runs `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on an `npx` install) in `~/.claude/settings.json`; checkpoint only: `npx -y @valorbrain/connect --harness claude-code --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
+<dl>
+<dt>Events</dt>
+<dd>`SessionStart`, `UserPromptSubmit`, `Stop` and, from connect 0.14.0 on, `SubagentStart` with an empty `matcher`, that is, every subagent type (10 s timeout each)</dd>
+<dt>What leaves</dt>
+<dd>start: ids; prompt: up to 8,000 characters; stop: counters only, and only when a checkpoint is due; subagent start: ids (see "Body per event"), and the block the engine returns goes into the subagent as `additionalContext`. With the transcript on (opt-in), stop also sends the session transcript (see "Transcript" above)</dd>
+<dt>Endpoint</dt>
+<dd>`POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`</dd>
+<dt>Credential</dt>
+<dd>`Bearer` with the `vbm_…` token from the `claude-code` entry in `~/.valorbrain/connect.json` (full order above)</dd>
+<dt>Cadence</dt>
+<dd>1 call per session start, per prompt and per subagent; stop per the policy</dd>
+<dt>Turn off</dt>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness claude-code --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness claude-code --remove`; or delete the entries whose command runs `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on an `npx` install) in `~/.claude/settings.json`; checkpoint only: `npx -y @valorbrain/connect --harness claude-code --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+</dl>
 
 SDK-driven Claude Code sessions (`CLAUDE_CODE_ENTRYPOINT` starting with `sdk`)
 never get a checkpoint and make no network call on stop. With the transcript
@@ -363,14 +374,20 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`claude-code` adapter),
 
 ### Codex
 
-| | |
-|---|---|
-| Events | `SessionStart`, `UserPromptSubmit`, `Stop` and, from connect 0.14.0 on, `SubagentStart` with an empty `matcher` (10 s timeout each) |
-| What leaves | same as Claude Code; at subagent start the engine's block goes in as plain text, developer context for the subagent. With the transcript on (opt-in, connect ≥ 0.12.0), stop also sends the session's rollout; `codex exec`, `codex mcp-server`, SDK clients and sub-agents never upload (see "Transcript" above) |
-| Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
-| Credential | `codex` entry in `~/.valorbrain/connect.json` |
-| Cadence | same as Claude Code |
-| Turn off | hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness codex --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness codex --remove`; or delete the entries whose command runs `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on an `npx` install) in `~/.codex/hooks.json`; checkpoint only: `npx -y @valorbrain/connect --harness codex --checkpoint off` (hooks from 0.9.0 on) or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
+<dl>
+<dt>Events</dt>
+<dd>`SessionStart`, `UserPromptSubmit`, `Stop` and, from connect 0.14.0 on, `SubagentStart` with an empty `matcher` (10 s timeout each)</dd>
+<dt>What leaves</dt>
+<dd>same as Claude Code; at subagent start the engine's block goes in as plain text, developer context for the subagent. With the transcript on (opt-in, connect ≥ 0.12.0), stop also sends the session's rollout; `codex exec`, `codex mcp-server`, SDK clients and sub-agents never upload (see "Transcript" above)</dd>
+<dt>Endpoint</dt>
+<dd>`POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`</dd>
+<dt>Credential</dt>
+<dd>`codex` entry in `~/.valorbrain/connect.json`</dd>
+<dt>Cadence</dt>
+<dd>same as Claude Code</dd>
+<dt>Turn off</dt>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness codex --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness codex --remove`; or delete the entries whose command runs `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on an `npx` install) in `~/.codex/hooks.json`; checkpoint only: `npx -y @valorbrain/connect --harness codex --checkpoint off` (hooks from 0.9.0 on) or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+</dl>
 
 Codex asks you to review and trust changed hooks once, in `/hooks`, and keeps a
 command it was not told about off until then. That is why self-heal never
@@ -393,14 +410,20 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`codexHooksArtifact`),
 
 ### Gemini CLI
 
-| | |
-|---|---|
-| Events | `SessionStart`, `BeforeAgent` (prompt), `AfterAgent` (stop), 10,000 ms timeout each |
-| What leaves | same as Claude Code. With the transcript on (opt-in, connect ≥ 0.12.0), `AfterAgent` also sends the session file; `gemini -p`, a query on the command line, CI and sub-agents never upload (see "Transcript" above) |
-| Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
-| Credential | `gemini-cli` entry in `~/.valorbrain/connect.json` (full order above). With Gemini's environment redaction on, `VALORBRAIN_TOKEN` does not reach the hook (its name contains `TOKEN`), and the file is what counts |
-| Cadence | same as Claude Code |
-| Turn off | hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness gemini-cli --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness gemini-cli --remove`; or delete the `valorbrain-*` entries under `hooks` in `~/.gemini/settings.json`; prompt: `npx -y @valorbrain/connect --harness gemini-cli --prompt off`; checkpoint: `npx -y @valorbrain/connect --harness gemini-cli --checkpoint off`; transcript (off by default): `--transcript on` / `--transcript off`. The `VALORBRAIN_SEND_PROMPT`, `VALORBRAIN_CHECKPOINT` and `VALORBRAIN_SEND_TRANSCRIPT` variables work too, except on a GitHub runner (below) |
+<dl>
+<dt>Events</dt>
+<dd>`SessionStart`, `BeforeAgent` (prompt), `AfterAgent` (stop), 10,000 ms timeout each</dd>
+<dt>What leaves</dt>
+<dd>same as Claude Code. With the transcript on (opt-in, connect ≥ 0.12.0), `AfterAgent` also sends the session file; `gemini -p`, a query on the command line, CI and sub-agents never upload (see "Transcript" above)</dd>
+<dt>Endpoint</dt>
+<dd>`POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`</dd>
+<dt>Credential</dt>
+<dd>`gemini-cli` entry in `~/.valorbrain/connect.json` (full order above). With Gemini's environment redaction on, `VALORBRAIN_TOKEN` does not reach the hook (its name contains `TOKEN`), and the file is what counts</dd>
+<dt>Cadence</dt>
+<dd>same as Claude Code</dd>
+<dt>Turn off</dt>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness gemini-cli --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness gemini-cli --remove`; or delete the `valorbrain-*` entries under `hooks` in `~/.gemini/settings.json`; prompt: `npx -y @valorbrain/connect --harness gemini-cli --prompt off`; checkpoint: `npx -y @valorbrain/connect --harness gemini-cli --checkpoint off`; transcript (off by default): `--transcript on` / `--transcript off`. The `VALORBRAIN_SEND_PROMPT`, `VALORBRAIN_CHECKPOINT` and `VALORBRAIN_SEND_TRANSCRIPT` variables work too, except on a GitHub runner (below)</dd>
+</dl>
 
 Gemini CLI (0.43) passes its hooks its own process environment, plus the
 `GEMINI_*` variables. It filters that environment in two cases only:
@@ -424,14 +447,20 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`geminiHooksArtifact`),
 
 ### Kiro
 
-| | |
-|---|---|
-| Events | V3 engine (default): `SessionStart`, `UserPromptSubmit`, `Stop` in the standalone file. Legacy engine (`--kiro-engine=legacy`): `agentSpawn`, `userPromptSubmit`, `stop` in the agent config, with `timeout: 10000` |
-| What leaves | same as Claude Code. With the transcript on (opt-in, connect ≥ 0.12.0), stop also sends the session file, which the hook finds by `session_id` under `~/.kiro/sessions/`; `kiro-cli chat --no-interactive` and, on the legacy engine, sessions opened by an ACP client never upload (see "Transcript" above) |
-| Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
-| Credential | `kiro` entry in `~/.valorbrain/connect.json` |
-| Cadence | same as Claude Code. Connect sets no timeout in the V3 file; Kiro's default is not determined in the code |
-| Turn off | hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness kiro --mcp-only`; everything: `npx -y @valorbrain/connect --harness kiro --remove` (MCP, rules, credential and the files of both modes); or delete `~/.kiro/hooks/valorbrain.json` and `~/.kiro/agents/valorbrain.json`; checkpoint only: `npx -y @valorbrain/connect --harness kiro --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
+<dl>
+<dt>Events</dt>
+<dd>V3 engine (default): `SessionStart`, `UserPromptSubmit`, `Stop` in the standalone file. Legacy engine (`--kiro-engine=legacy`): `agentSpawn`, `userPromptSubmit`, `stop` in the agent config, with `timeout: 10000`</dd>
+<dt>What leaves</dt>
+<dd>same as Claude Code. With the transcript on (opt-in, connect ≥ 0.12.0), stop also sends the session file, which the hook finds by `session_id` under `~/.kiro/sessions/`; `kiro-cli chat --no-interactive` and, on the legacy engine, sessions opened by an ACP client never upload (see "Transcript" above)</dd>
+<dt>Endpoint</dt>
+<dd>`POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`</dd>
+<dt>Credential</dt>
+<dd>`kiro` entry in `~/.valorbrain/connect.json`</dd>
+<dt>Cadence</dt>
+<dd>same as Claude Code. Connect sets no timeout in the V3 file; Kiro's default is not determined in the code</dd>
+<dt>Turn off</dt>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness kiro --mcp-only`; everything: `npx -y @valorbrain/connect --harness kiro --remove` (MCP, rules, credential and the files of both modes); or delete `~/.kiro/hooks/valorbrain.json` and `~/.kiro/agents/valorbrain.json`; checkpoint only: `npx -y @valorbrain/connect --harness kiro --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+</dl>
 
 With `--scope workspace`, the file goes to `.kiro/` inside the project.
 
@@ -440,14 +469,20 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`kiro` adapter),
 
 ### Cursor
 
-| | |
-|---|---|
-| Events | `sessionStart`, `stop` (10 s timeout each). No prompt hook: `beforeSubmitPrompt` can block a prompt but cannot add context |
-| What leaves | start: ids; stop: counters only. With the transcript on (opt-in, connect ≥ 0.12.0), stop also sends the conversation's `.jsonl` transcript; `cursor-agent -p` and turns that did not end as `completed` never upload (see "Transcript" above) |
-| Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
-| Credential | `cursor` entry in `~/.valorbrain/connect.json` |
-| Cadence | 1 call per session start; stop per the policy. Cursor itself caps follow-ups per conversation (`loop_limit`, default 5) |
-| Turn off | hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness cursor --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness cursor --remove`; or delete the entries containing `valorbrain` in `~/.cursor/hooks.json`; checkpoint only: `npx -y @valorbrain/connect --harness cursor --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
+<dl>
+<dt>Events</dt>
+<dd>`sessionStart`, `stop` (10 s timeout each). No prompt hook: `beforeSubmitPrompt` can block a prompt but cannot add context</dd>
+<dt>What leaves</dt>
+<dd>start: ids; stop: counters only. With the transcript on (opt-in, connect ≥ 0.12.0), stop also sends the conversation's `.jsonl` transcript; `cursor-agent -p` and turns that did not end as `completed` never upload (see "Transcript" above)</dd>
+<dt>Endpoint</dt>
+<dd>`POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`</dd>
+<dt>Credential</dt>
+<dd>`cursor` entry in `~/.valorbrain/connect.json`</dd>
+<dt>Cadence</dt>
+<dd>1 call per session start; stop per the policy. Cursor itself caps follow-ups per conversation (`loop_limit`, default 5)</dd>
+<dt>Turn off</dt>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness cursor --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness cursor --remove`; or delete the entries containing `valorbrain` in `~/.cursor/hooks.json`; checkpoint only: `npx -y @valorbrain/connect --harness cursor --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+</dl>
 
 Cursor also loads `~/.claude/settings.json`. When it fires Claude Code's prompt
 hook, the client recognizes Cursor from the payload and does not call
@@ -459,14 +494,20 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`cursorHooksArtifact`),
 
 ### Grok CLI
 
-| | |
-|---|---|
-| Events | `Stop` (10 s timeout). Grok discards the output of passive events, so start and prompt are not wired |
-| What leaves | counters only, and only when a checkpoint is due and the turn ended with `end_turn`. With the transcript on (opt-in), also the session transcript (see "Transcript" above). From connect 0.14.0 on, the Stop checkpoint of a `grok -p` carries `X-Run-Kind: routine` and never uploads the transcript; with connect 0.13.0 or earlier, set `VALORBRAIN_SEND_TRANSCRIPT=off` in a scheduled job |
-| Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` |
-| Credential | `grok` entry in `~/.valorbrain/connect.json` |
-| Cadence | stop per the policy |
-| Turn off | hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness grok --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness grok --remove`; or delete `~/.grok/hooks/valorbrain.json`; checkpoint only: `npx -y @valorbrain/connect --harness grok --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
+<dl>
+<dt>Events</dt>
+<dd>`Stop` (10 s timeout). Grok discards the output of passive events, so start and prompt are not wired</dd>
+<dt>What leaves</dt>
+<dd>counters only, and only when a checkpoint is due and the turn ended with `end_turn`. With the transcript on (opt-in), also the session transcript (see "Transcript" above). From connect 0.14.0 on, the Stop checkpoint of a `grok -p` carries `X-Run-Kind: routine` and never uploads the transcript; with connect 0.13.0 or earlier, set `VALORBRAIN_SEND_TRANSCRIPT=off` in a scheduled job</dd>
+<dt>Endpoint</dt>
+<dd>`POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`</dd>
+<dt>Credential</dt>
+<dd>`grok` entry in `~/.valorbrain/connect.json`</dd>
+<dt>Cadence</dt>
+<dd>stop per the policy</dd>
+<dt>Turn off</dt>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness grok --mcp-only`; everything (MCP, rules, hooks, credential): `npx -y @valorbrain/connect --harness grok --remove`; or delete `~/.grok/hooks/valorbrain.json`; checkpoint only: `npx -y @valorbrain/connect --harness grok --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+</dl>
 
 Grok also loads `~/.cursor/hooks.json`. A session start arriving through that
 file with Grok's payload does not call `hooks/cue`.
@@ -476,14 +517,20 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`grok` adapter),
 
 ### OpenCode
 
-| | |
-|---|---|
-| Events | plugin: `chat.message` (every user message). With the transcript on, also `session.idle` (end of each turn) of the main session. No session start |
-| What leaves | the message text, cut to 8,000 characters in the plugin and again in the client, plus `session_id`. With the transcript on (opt-in, plugin v2 and connect ≥ 0.12.0), the stop also sends the main session's transcript (see "Transcript" above). Off, the plugin does not read the session |
-| Endpoint | `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` (the plugin runs connect's hook client through the launcher: `node "~/.valorbrain/bin/connect/launcher.mjs" hook context-surfacing --format=text --harness=opencode`, or the `npx` command on an `npx` install). With the transcript on, the plugin also runs `hook stop --harness=opencode`, which uploads to `POST …/api/v1/hooks/run` |
-| Credential | `opencode` entry in `~/.valorbrain/connect.json` |
-| Cadence | 1 call per message; the plugin kills the process after 9 s. With the transcript on, 1 stop per turn of the main session, and the upload follows the "Transcript" rules above |
-| Turn off | `VALORBRAIN_OPENCODE_DISABLE=true`; plugin only: `npx -y @valorbrain/connect --token <vbm_…> --harness opencode --mcp-only`; everything (MCP, rules, plugin, credential): `npx -y @valorbrain/connect --harness opencode --remove`; or delete `~/.config/opencode/plugins/valorbrain.ts`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT` |
+<dl>
+<dt>Events</dt>
+<dd>plugin: `chat.message` (every user message). With the transcript on, also `session.idle` (end of each turn) of the main session. No session start</dd>
+<dt>What leaves</dt>
+<dd>the message text, cut to 8,000 characters in the plugin and again in the client, plus `session_id`. With the transcript on (opt-in, plugin v2 and connect ≥ 0.12.0), the stop also sends the main session's transcript (see "Transcript" above). Off, the plugin does not read the session</dd>
+<dt>Endpoint</dt>
+<dd>`POST https://valorbrain-api.valor.digital/api/v1/hooks/cue` (the plugin runs connect's hook client through the launcher: `node "~/.valorbrain/bin/connect/launcher.mjs" hook context-surfacing --format=text --harness=opencode`, or the `npx` command on an `npx` install). With the transcript on, the plugin also runs `hook stop --harness=opencode`, which uploads to `POST …/api/v1/hooks/run`</dd>
+<dt>Credential</dt>
+<dd>`opencode` entry in `~/.valorbrain/connect.json`</dd>
+<dt>Cadence</dt>
+<dd>1 call per message; the plugin kills the process after 9 s. With the transcript on, 1 stop per turn of the main session, and the upload follows the "Transcript" rules above</dd>
+<dt>Turn off</dt>
+<dd>`VALORBRAIN_OPENCODE_DISABLE=true`; plugin only: `npx -y @valorbrain/connect --token <vbm_…> --harness opencode --mcp-only`; everything (MCP, rules, plugin, credential): `npx -y @valorbrain/connect --harness opencode --remove`; or delete `~/.config/opencode/plugins/valorbrain.ts`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+</dl>
 
 The plugin fetches no manifest: on a hosted install, self-heal is the job of
 connect's hook client, which the plugin runs (see "Maintenance traffic"). Once
@@ -504,14 +551,20 @@ Hermes does not use the shared hook client. Connect writes a Python
 MemoryProvider plugin that, without a local `valorbrain` binary, runs the hooks
 on the engine.
 
-| | |
-|---|---|
-| Events | session start (`session-bootstrap`); every turn of 5 or more characters (`context-surfacing`, on a background thread); compression (`precompact-extract`, then `postcompact-inject` on the next turn); session end (`decision-extractor`, `handoff-generator`, `feedback-loop` in parallel) |
-| What leaves | on turns: `hook`, `sessionId`, `hookEventName` and the full `prompt` (no client-side cut). The **session transcript** (`~/.hermes/valorbrain-transcripts/<session>.jsonl`, up to **8 MiB**, every user message and every assistant reply) **leaves only with opt-in**: without it the plugin does not even write the file, and the session-end and compression extraction does not run |
-| Endpoint | `POST <VALORBRAIN_ENGINE_URL>/api/v1/hooks/run`. Fallbacks: `GET /api/v1/memory/working-context?format=md` at start and `POST /api/v1/memory/prepare` (`message` with the prompt, `recall_budget: 600`, `fast_mode: true`) per turn |
-| Credential | `Authorization: Bearer` with `VALORBRAIN_API_TOKEN`, which the installer writes under `env` in `~/.hermes/config.yaml` (the same `vbm_…` as MCP). Extra headers on every call: `X-Source-Agent` (`VALORBRAIN_SOURCE_AGENT`, else the Hermes profile name, else `hermes`), `X-Source-System` (default `hermes`) and, when known, `X-Run-Kind` (`routine` for a `cron` context or a oneshot/cron/batch/kanban/api session source, `pipeline` for a `webhook` source; `VALORBRAIN_RUN_KIND` wins), `X-Requested-By` and `X-Agent-Team`. On `hooks/run` and `runtimes/register` also `X-ValorBrain-Client: hermes-plugin/1.12.1`, `X-ValorBrain-Harness: hermes` and `X-ValorBrain-Install` (the random `install_id` of the `hermes` entry in `~/.valorbrain/connect.json`). In hosted mode (`VALORBRAIN_HOOKS_MODE=hosted`, which the installer writes) it sends no `X-Tenant-ID` or `X-User-ID`: the token decides tenant and user |
-| Cadence | timeouts: 30 s for lifecycle hooks, 90 s for `context-surfacing`, 5 s for REST calls |
-| Turn off | prompt: `npx -y @valorbrain/connect --harness hermes --prompt off` or `VALORBRAIN_SEND_PROMPT=off` in the `env` of `~/.hermes/config.yaml` (no per-turn recall). Transcript (opt-in): `--transcript on` or `VALORBRAIN_SEND_TRANSCRIPT=on`. Everything: `npx -y @valorbrain/connect --harness hermes --remove` (removes `mcp_servers.valorbrain`, `memory.provider`, the `env` keys and the plugin); or change `memory.provider` in `~/.hermes/config.yaml` |
+<dl>
+<dt>Events</dt>
+<dd>session start (`session-bootstrap`); every turn of 5 or more characters (`context-surfacing`, on a background thread); compression (`precompact-extract`, then `postcompact-inject` on the next turn); session end (`decision-extractor`, `handoff-generator`, `feedback-loop` in parallel)</dd>
+<dt>What leaves</dt>
+<dd>on turns: `hook`, `sessionId`, `hookEventName` and the full `prompt` (no client-side cut). The **session transcript** (`~/.hermes/valorbrain-transcripts/<session>.jsonl`, up to **8 MiB**, every user message and every assistant reply) **leaves only with opt-in**: without it the plugin does not even write the file, and the session-end and compression extraction does not run</dd>
+<dt>Endpoint</dt>
+<dd>`POST <VALORBRAIN_ENGINE_URL>/api/v1/hooks/run`. Fallbacks: `GET /api/v1/memory/working-context?format=md` at start and `POST /api/v1/memory/prepare` (`message` with the prompt, `recall_budget: 600`, `fast_mode: true`) per turn</dd>
+<dt>Credential</dt>
+<dd>`Authorization: Bearer` with `VALORBRAIN_API_TOKEN`, which the installer writes under `env` in `~/.hermes/config.yaml` (the same `vbm_…` as MCP). Extra headers on every call: `X-Source-Agent` (`VALORBRAIN_SOURCE_AGENT`, else the Hermes profile name, else `hermes`), `X-Source-System` (default `hermes`) and, when known, `X-Run-Kind` (`routine` for a `cron` context or a oneshot/cron/batch/kanban/api session source, `pipeline` for a `webhook` source; `VALORBRAIN_RUN_KIND` wins), `X-Requested-By` and `X-Agent-Team`. On `hooks/run` and `runtimes/register` also `X-ValorBrain-Client: hermes-plugin/1.12.1`, `X-ValorBrain-Harness: hermes` and `X-ValorBrain-Install` (the random `install_id` of the `hermes` entry in `~/.valorbrain/connect.json`). In hosted mode (`VALORBRAIN_HOOKS_MODE=hosted`, which the installer writes) it sends no `X-Tenant-ID` or `X-User-ID`: the token decides tenant and user</dd>
+<dt>Cadence</dt>
+<dd>timeouts: 30 s for lifecycle hooks, 90 s for `context-surfacing`, 5 s for REST calls</dd>
+<dt>Turn off</dt>
+<dd>prompt: `npx -y @valorbrain/connect --harness hermes --prompt off` or `VALORBRAIN_SEND_PROMPT=off` in the `env` of `~/.hermes/config.yaml` (no per-turn recall). Transcript (opt-in): `--transcript on` or `VALORBRAIN_SEND_TRANSCRIPT=on`. Everything: `npx -y @valorbrain/connect --harness hermes --remove` (removes `mcp_servers.valorbrain`, `memory.provider`, the `env` keys and the plugin); or change `memory.provider` in `~/.hermes/config.yaml`</dd>
+</dl>
 
 Hermes has no hooks in the manifest: `--mcp-only` changes nothing there. The
 memory plugin stays installed and sends the prompt of each turn; to stop it,
@@ -549,14 +602,20 @@ It talks HTTP to the engine directly (`fetch`), with no `npx` per event. Before
 that engine release, connect writes only the MCP entry and the rules, and there
 is no automatic traffic.
 
-| | |
-|---|---|
-| Events | `session_start`, `before_agent_start` (each user turn, main session only), `session_stop` (end of each turn), `session_shutdown` (end of session) |
-| What leaves | start: ids; prompt: the first 8,000 characters; turn end: counters only, and only when a checkpoint is due. The **session transcript** leaves only with opt-in: each user message and each assistant reply (text parts only; tool output cut at 500 characters; internal reasoning left out), with each turn's time, up to **8 MiB** (above that, the oldest lines are sent empty). Subagents never send |
-| Endpoint | context and checkpoint: `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`; transcript (opt-in): `POST https://valorbrain-api.valor.digital/api/v1/hooks/run` with `episode-extractor`, then `decision-extractor`, and `input` with `sessionId`, `hookEventName` and `workingDir` (the session's directory) |
-| Credential | `VALORBRAIN_TOKEN`, then the `omp` entry in `~/.valorbrain/connect.json`, then `api_key` in `~/.valorbrain/config.json`. The bridge only reads these files, never writes them |
-| Cadence | 1 call per session start and per prompt, each cut at 4 s; checkpoint per the policy. Transcript (opt-in): the first upload and the session-end upload only after at least 3 user turns since the previous upload, so a short run never uploads; mid-session, later uploads at least 10 min apart and only with new conversation. 2 calls per upload. `omp -p` (print and json modes) never uploads. The upload runs in a separate `bun` process so OMP's exit never waits on it; the token reaches that process through its environment, never the disk; a 401, 403, 413 or 429 stops the upload |
-| Turn off | prompt: `npx -y @valorbrain/connect --harness omp --prompt off` or `VALORBRAIN_SEND_PROMPT=off`; checkpoint: `--checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (opt-in, off by default): `--transcript on` or `VALORBRAIN_SEND_TRANSCRIPT=on` turn it on, `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT=off` turn it off; the bridge only: `npx -y @valorbrain/connect --token <vbm_…> --harness omp --mcp-only`; everything: `npx -y @valorbrain/connect --harness omp --remove`; or delete `~/.omp/agent/hooks/pre/valorbrain.ts` |
+<dl>
+<dt>Events</dt>
+<dd>`session_start`, `before_agent_start` (each user turn, main session only), `session_stop` (end of each turn), `session_shutdown` (end of session)</dd>
+<dt>What leaves</dt>
+<dd>start: ids; prompt: the first 8,000 characters; turn end: counters only, and only when a checkpoint is due. The **session transcript** leaves only with opt-in: each user message and each assistant reply (text parts only; tool output cut at 500 characters; internal reasoning left out), with each turn's time, up to **8 MiB** (above that, the oldest lines are sent empty). Subagents never send</dd>
+<dt>Endpoint</dt>
+<dd>context and checkpoint: `POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`; transcript (opt-in): `POST https://valorbrain-api.valor.digital/api/v1/hooks/run` with `episode-extractor`, then `decision-extractor`, and `input` with `sessionId`, `hookEventName` and `workingDir` (the session's directory)</dd>
+<dt>Credential</dt>
+<dd>`VALORBRAIN_TOKEN`, then the `omp` entry in `~/.valorbrain/connect.json`, then `api_key` in `~/.valorbrain/config.json`. The bridge only reads these files, never writes them</dd>
+<dt>Cadence</dt>
+<dd>1 call per session start and per prompt, each cut at 4 s; checkpoint per the policy. Transcript (opt-in): the first upload and the session-end upload only after at least 3 user turns since the previous upload, so a short run never uploads; mid-session, later uploads at least 10 min apart and only with new conversation. 2 calls per upload. `omp -p` (print and json modes) never uploads. The upload runs in a separate `bun` process so OMP's exit never waits on it; the token reaches that process through its environment, never the disk; a 401, 403, 413 or 429 stops the upload</dd>
+<dt>Turn off</dt>
+<dd>prompt: `npx -y @valorbrain/connect --harness omp --prompt off` or `VALORBRAIN_SEND_PROMPT=off`; checkpoint: `--checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (opt-in, off by default): `--transcript on` or `VALORBRAIN_SEND_TRANSCRIPT=on` turn it on, `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT=off` turn it off; the bridge only: `npx -y @valorbrain/connect --token <vbm_…> --harness omp --mcp-only`; everything: `npx -y @valorbrain/connect --harness omp --remove`; or delete `~/.omp/agent/hooks/pre/valorbrain.ts`</dd>
+</dl>
 
 Every bridge request (cue and transcript upload) carries
 `X-ValorBrain-Client: omp-bridge/6`, `X-ValorBrain-Harness: omp` and

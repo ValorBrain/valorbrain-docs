@@ -7,9 +7,12 @@ Numbers on this page come from the engine's benchmark register; the public mirro
 
 ## Two kinds of number
 
-**Retrieval recall (R@K)** — did the right evidence land in the top-K? Measured against gold evidence, no LLM in the loop.
-
-**Response accuracy** — did an LLM judge accept the answer? What commercial leaderboards usually publish.
+<dl>
+<dt>Retrieval recall (R@K)</dt>
+<dd>Did the right evidence land in the top-K? Measured against gold evidence, no LLM in the loop.</dd>
+<dt>Response accuracy</dt>
+<dd>Did an LLM judge accept the answer? What commercial leaderboards usually publish.</dd>
+</dl>
 
 Comparing ValorBrain's session-level recall@10 with someone else's judged accuracy is the most common wrong read of this page. When the engine publishes judged scores (BEAM via AMB), the label is average and binary.
 
