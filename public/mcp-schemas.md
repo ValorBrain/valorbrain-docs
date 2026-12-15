@@ -790,7 +790,7 @@ z.object({
 
 ## upsert_keyed_fact
 
-Write dated fact (omit action; pass fact_key, fact_value, as_of YYYY-MM-DD). Optional action: check|retire|proposals|approve|decline (proposal id+human_order).
+Write dated fact (fact_key, fact_value, as_of YYYY-MM-DD; authority=human needs human_order). Action: check|retire|proposals|approve|decline (id+human_order).
 
 ```
 z.object({
