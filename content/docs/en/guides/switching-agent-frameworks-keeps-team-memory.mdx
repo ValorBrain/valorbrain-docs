@@ -4,6 +4,19 @@ description: "Why moving a team from one agent runtime to another loses what was
 howto:
   name: "Switch agent frameworks and keep the team's memory"
   section: "The migration in four steps"
+faq:
+  - question: "Why does a team lose its decisions when it moves from Claude Code or Cursor to another runtime?"
+    answer: "The new runtime opens with an empty context. Ask where the decisions are and the answer is usually \"in the chat\", \"in the Notion page\", \"in Ana's head\". The chat history stays in the old tool, the Notion page describes what was true in March, and Ana's head does not sync. Only what was written outside the runtime, as facts, decisions and open handoffs, comes along, and only if the new runtime calls that same memory."
+  - question: "Should I paste the old chat logs or a memory file into the new runtime's folder?"
+    answer: "No. Walk the open questions and standing rules and write each as a keyed fact or a decision, for example deploy.target = fly-gru, as of 2026-11-18, decided by the owner. A dozen lines of prose is often three facts. Connect the new runtime to that same store over MCP. Two runtimes writing to one store is fine; each holding a private copy is the failure the guide is about."
+  - question: "What should go across in the migration, and what can stay behind?"
+    answer: "Prices, limits, owners, deploy targets, who approved what and what was rejected and why go across, since they change the next action. Long transcripts, debugging steps of a closed bug and the full text of a superseded spec stay. A wrong fact gets corrected, not parked next to its replacement: with two values for one key, the agent picks one and you will not know which."
+  - question: "Can the old and the new runtime run side by side?"
+    answer: "Yes, for a few days. Each piece of work crosses in a team_handoff with what was done, what is open and the next step, so the new agent starts without asking the old one. Handoffs close when consumed. One still open and unread after a week says the switch is not finished."
+  - question: "How do I check the new runtime is reading the shared memory and not its own context?"
+    answer: "Call memory_prepare with a real request, like \"Pick the deploy target for the new worker\", and see whether last week's decision is in the result. If it is missing, the wiring is wrong; fix it before moving the next agent. A week in, the usage counters show whether it uses the memory at all."
+  - question: "Did this work on a real team?"
+    answer: "On ours. We moved our agent team to a new runtime in November. Measured 2026-11-23 at 16:07 (UTC-3), over 7 days: 13 active agents, 1,012 memory reads, 155 memories written, 72 facts reused in a later session, 20 handoffs. One team, not a benchmark: it shows the loop ran daily across the switch, not that every answer was right."
 ---
 
 Teams switch agent frameworks more often than they admit. A Claude Code setup gets replaced by a chat-based runtime, a Cursor rule file is rewritten for Codex, a homemade orchestrator is retired after six months. Each switch looks like a tooling change. In practice it is a memory change: the new runtime starts with an empty context, and everything the team decided in the old one (a price, a retry limit, why a table was dropped) lives only in old chat logs nobody will reread.
@@ -67,6 +80,50 @@ We moved our own agent team to a new runtime in November, and the memory did not
 - 20 handoffs
 
 These are our numbers from one team, not a benchmark. They show the loop runs every day across the switch, not that every answer is right. The live page is at [team.valorbra.in/en](https://team.valorbra.in/en/) and the raw counts at [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
+
+## Frequently asked questions
+
+<details>
+<summary>Why does a team lose its decisions when it moves from Claude Code or Cursor to another runtime?</summary>
+
+The new runtime opens with an empty context. Ask where the decisions are and the answer is usually "in the chat", "in the Notion page", "in Ana's head". The chat history stays in the old tool, the Notion page describes what was true in March, and Ana's head does not sync. Only what was written outside the runtime, as facts, decisions and open handoffs, comes along, and only if the new runtime calls that same memory.
+
+</details>
+
+<details>
+<summary>Should I paste the old chat logs or a memory file into the new runtime's folder?</summary>
+
+No. Walk the open questions and standing rules and write each as a keyed fact or a decision, for example deploy.target = fly-gru, as of 2026-11-18, decided by the owner. A dozen lines of prose is often three facts. Connect the new runtime to that same store over MCP. Two runtimes writing to one store is fine; each holding a private copy is the failure the guide is about.
+
+</details>
+
+<details>
+<summary>What should go across in the migration, and what can stay behind?</summary>
+
+Prices, limits, owners, deploy targets, who approved what and what was rejected and why go across, since they change the next action. Long transcripts, debugging steps of a closed bug and the full text of a superseded spec stay. A wrong fact gets corrected, not parked next to its replacement: with two values for one key, the agent picks one and you will not know which.
+
+</details>
+
+<details>
+<summary>Can the old and the new runtime run side by side?</summary>
+
+Yes, for a few days. Each piece of work crosses in a team_handoff with what was done, what is open and the next step, so the new agent starts without asking the old one. Handoffs close when consumed. One still open and unread after a week says the switch is not finished.
+
+</details>
+
+<details>
+<summary>How do I check the new runtime is reading the shared memory and not its own context?</summary>
+
+Call memory_prepare with a real request, like "Pick the deploy target for the new worker", and see whether last week's decision is in the result. If it is missing, the wiring is wrong; fix it before moving the next agent. A week in, the usage counters show whether it uses the memory at all.
+
+</details>
+
+<details>
+<summary>Did this work on a real team?</summary>
+
+On ours. We moved our agent team to a new runtime in November. Measured 2026-11-23 at 16:07 (UTC-3), over 7 days: 13 active agents, 1,012 memory reads, 155 memories written, 72 facts reused in a later session, 20 handoffs. One team, not a benchmark: it shows the loop ran daily across the switch, not that every answer was right.
+
+</details>
 
 ## Checklist before you switch
 

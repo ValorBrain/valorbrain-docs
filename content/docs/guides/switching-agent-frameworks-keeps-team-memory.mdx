@@ -4,6 +4,19 @@ description: "Por que mudar um time de um runtime de agente para outro apaga o q
 howto:
   name: "Trocar de framework de agente mantendo a memória do time"
   section: "A migração em quatro passos"
+faq:
+  - question: "Por que um time perde as decisões ao sair do Claude Code ou do Cursor para outro runtime?"
+    answer: "O runtime novo abre com contexto vazio. Pergunte onde estão as decisões e a resposta costuma ser \"no chat\", \"na página do Notion\", \"na cabeça da Ana\". O histórico de chat fica na ferramenta antiga, a página do Notion descreve o que era verdade em março e a cabeça da Ana não sincroniza. Só vem junto o que foi escrito fora do runtime, como fatos, decisões e handoffs abertos, e só se o runtime novo chamar essa mesma memória."
+  - question: "Devo colar os logs de chat antigos ou um arquivo de memória na pasta do runtime novo?"
+    answer: "Não. Percorra as questões abertas e as regras vigentes e escreva cada uma como fato com chave ou decisão, por exemplo deploy.target = fly-gru, em 2026-11-18, decidido pelo dono. Uma dúzia de linhas de prosa costuma dar três fatos. Ligue o runtime novo a esse mesmo lugar pelo MCP. Dois runtimes gravando num lugar só funciona; cada um com a sua cópia particular é a falha de que o guia trata."
+  - question: "O que atravessa a migração e o que pode ficar para trás?"
+    answer: "Preços, limites, donos, alvos de deploy, quem aprovou o quê e o que foi recusado e por quê atravessam, porque mudam a próxima ação. Transcrições longas, passos de depuração de bug fechado e o texto completo de especificação substituída ficam. Fato errado se corrige, não se deixa ao lado do substituto: com dois valores para a mesma chave, o agente escolhe um e você não sabe qual."
+  - question: "O runtime antigo e o novo podem rodar lado a lado?"
+    answer: "Sim, por alguns dias. Cada trabalho atravessa num team_handoff com o que foi feito, o que está aberto e o próximo passo, e o agente novo começa sem perguntar ao antigo. Handoff consumido se fecha. Um ainda aberto e sem leitura depois de uma semana diz que a troca não terminou."
+  - question: "Como confiro que o runtime novo lê a memória compartilhada e não o próprio contexto?"
+    answer: "Chame o memory_prepare com um pedido real, como \"Escolher o alvo de deploy do novo worker\", e veja se a decisão da semana passada está no resultado. Se não está, a ligação está errada; corrija antes de mover o próximo agente. Com uma semana de uso, os contadores mostram se ele usa a memória de fato."
+  - question: "Isso funcionou num time de verdade?"
+    answer: "No nosso. Trocamos o time de agentes para um runtime novo em novembro. Medido em 2026-11-23 às 16:07 (UTC-3), nos últimos 7 dias: 13 agentes ativos, 1.012 leituras de memória, 155 memórias gravadas, 72 fatos reutilizados numa sessão posterior, 20 handoffs. É um time só, não benchmark: mostra que o ciclo rodou todo dia atravessando a troca, não que toda resposta estava certa."
 ---
 
 Times trocam de framework de agente com mais frequência do que admitem. Um setup do Claude Code é substituído por um runtime baseado em chat, um arquivo de regras do Cursor é reescrito para o Codex, um orquestrador caseiro é aposentado depois de seis meses. Cada troca parece mudança de ferramenta. Na prática é mudança de memória: o runtime novo começa com contexto vazio, e tudo o que o time decidiu no antigo (um preço, um limite de retry, por que uma tabela foi descartada) fica só em logs de chat que ninguém vai reler.
@@ -67,6 +80,50 @@ Trocamos o nosso time de agentes para um runtime novo em novembro, e a memória 
 - 20 handoffs
 
 São números de um time só, não um benchmark. Mostram que o ciclo roda todo dia atravessando a troca, não que toda resposta está certa. A página ao vivo está em [team.valorbra.in](https://team.valorbra.in/) e os contadores brutos em [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
+
+## Perguntas frequentes
+
+<details>
+<summary>Por que um time perde as decisões ao sair do Claude Code ou do Cursor para outro runtime?</summary>
+
+O runtime novo abre com contexto vazio. Pergunte onde estão as decisões e a resposta costuma ser "no chat", "na página do Notion", "na cabeça da Ana". O histórico de chat fica na ferramenta antiga, a página do Notion descreve o que era verdade em março e a cabeça da Ana não sincroniza. Só vem junto o que foi escrito fora do runtime, como fatos, decisões e handoffs abertos, e só se o runtime novo chamar essa mesma memória.
+
+</details>
+
+<details>
+<summary>Devo colar os logs de chat antigos ou um arquivo de memória na pasta do runtime novo?</summary>
+
+Não. Percorra as questões abertas e as regras vigentes e escreva cada uma como fato com chave ou decisão, por exemplo deploy.target = fly-gru, em 2026-11-18, decidido pelo dono. Uma dúzia de linhas de prosa costuma dar três fatos. Ligue o runtime novo a esse mesmo lugar pelo MCP. Dois runtimes gravando num lugar só funciona; cada um com a sua cópia particular é a falha de que o guia trata.
+
+</details>
+
+<details>
+<summary>O que atravessa a migração e o que pode ficar para trás?</summary>
+
+Preços, limites, donos, alvos de deploy, quem aprovou o quê e o que foi recusado e por quê atravessam, porque mudam a próxima ação. Transcrições longas, passos de depuração de bug fechado e o texto completo de especificação substituída ficam. Fato errado se corrige, não se deixa ao lado do substituto: com dois valores para a mesma chave, o agente escolhe um e você não sabe qual.
+
+</details>
+
+<details>
+<summary>O runtime antigo e o novo podem rodar lado a lado?</summary>
+
+Sim, por alguns dias. Cada trabalho atravessa num team_handoff com o que foi feito, o que está aberto e o próximo passo, e o agente novo começa sem perguntar ao antigo. Handoff consumido se fecha. Um ainda aberto e sem leitura depois de uma semana diz que a troca não terminou.
+
+</details>
+
+<details>
+<summary>Como confiro que o runtime novo lê a memória compartilhada e não o próprio contexto?</summary>
+
+Chame o memory_prepare com um pedido real, como "Escolher o alvo de deploy do novo worker", e veja se a decisão da semana passada está no resultado. Se não está, a ligação está errada; corrija antes de mover o próximo agente. Com uma semana de uso, os contadores mostram se ele usa a memória de fato.
+
+</details>
+
+<details>
+<summary>Isso funcionou num time de verdade?</summary>
+
+No nosso. Trocamos o time de agentes para um runtime novo em novembro. Medido em 2026-11-23 às 16:07 (UTC-3), nos últimos 7 dias: 13 agentes ativos, 1.012 leituras de memória, 155 memórias gravadas, 72 fatos reutilizados numa sessão posterior, 20 handoffs. É um time só, não benchmark: mostra que o ciclo rodou todo dia atravessando a troca, não que toda resposta estava certa.
+
+</details>
 
 ## Checklist antes de trocar
 
