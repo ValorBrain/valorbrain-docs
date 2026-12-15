@@ -172,6 +172,12 @@ HOWTO_REQUIRED = {
     "/en/docs/guides/scoped-token-one-collection-read-another-write": 5,
     "/docs/guides/org-claude-md-changes-running-sessions": 3,
     "/en/docs/guides/org-claude-md-changes-running-sessions": 3,
+    "/docs/guides/agents-md-size-limit-what-codex-cuts": 3,
+    "/en/docs/guides/agents-md-size-limit-what-codex-cuts": 3,
+    "/docs/guides/claude-code-auto-memory-what-the-team-does-not-get": 3,
+    "/en/docs/guides/claude-code-auto-memory-what-the-team-does-not-get": 3,
+    "/docs/guides/mcp-tool-result-too-large-what-the-model-sees": 3,
+    "/en/docs/guides/mcp-tool-result-too-large-what-the-model-sees": 3,
 }
 HOWTO_FORBIDDEN = {
     "/docs/guides/claude-side-sessions-cant-write-dotclaude",

@@ -1,6 +1,9 @@
 ---
 title: "A 40,000-character MCP tool result: what the model gets"
 description: "Codex keeps about 6 KB from each end; Claude Code moves anything past 50,000 characters to a file. A script to size your own tool's result, and what to change."
+howto:
+  name: "Measure how Claude Code and Codex pass on your MCP tool's results"
+  section: "How to size your own tool's results in two minutes"
 faq:
   - question: "How large can an MCP tool result be in Codex before it gets cut?"
     answer: "In our December 2, 2026 lab with codex-cli 0.156.1 at default settings, everything past 11,964 bytes was cut, whatever the model name. Codex kept the first 5,982 bytes and the last 5,982 bytes and dropped the middle. The limit is counted in bytes, so text with accents, CJK or emoji fits fewer characters: a 45,000-character Japanese result kept 4,022."
@@ -84,7 +87,7 @@ In no Codex case did the terminal mention the cut.
 
 **5. The fix that works is per tool, and it lives in two different places.** `anthropic/maxResultSizeChars` is set by whoever writes the MCP server and travels with the tool to every Claude Code user. Codex's `output_token_limit` is set in each user's `config.toml`, so every laptop and every CI runner has to carry it, and a machine without it cuts silently.
 
-## Size your own tool's results: two minutes
+## How to size your own tool's results in two minutes
 
 This calls one tool on a streamable HTTP MCP server, the way a client would, and says what each tool does with the result at default settings. It needs only Python's standard library.
 
@@ -150,9 +153,15 @@ Claude Code: passed whole
 Codex:       middle cut; the model gets the first and last ~5,982 bytes, 28,036 bytes never arrive
 ```
 
-Run it with the queries your agents actually send: the broad one at the start of a task ("deploy", "auth", "billing"), not the narrow one you would type while testing. Broad queries are the ones that come back long. The script does not cover stdio servers; for those, log the length of the result inside the server.
+Then, against your own server:
 
-## What to change
+1. Run it on each tool your agents call, with `-H` for the token if the server needs one, as in the usage line at the top of the script.
+2. Use the queries your agents actually send: the broad one at the start of a task ("deploy", "auth", "billing"), not the narrow one you would type while testing. Broad queries are the ones that come back long.
+3. For every line that does not say `passed whole`, go to the changes below.
+
+The script does not cover stdio servers; for those, log the length of the result inside the server.
+
+## How to fix a result that is too large
 
 **Make the server return less, on purpose.** The limits are per result, so the lasting fix is in the tool, not in every client's settings. Return the top matches with a short snippet and an id, and give the agent a second tool that fetches one item in full. Ten matches of 300 characters is 3 KB and passes everywhere; the agent asks for match 17 when it needs it.
 

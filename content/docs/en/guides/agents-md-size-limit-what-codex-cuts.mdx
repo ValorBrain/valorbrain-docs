@@ -1,6 +1,9 @@
 ---
 title: "AGENTS.md past 32 KiB: the rules Codex never reads"
 description: "Codex cuts mid-line, in the file closest to your work, with nothing on screen. Where it cuts, what Claude Code does with 200 KB, and a script that shows yours."
+howto:
+  name: "Find where Codex cuts your AGENTS.md files"
+  section: "How to find your own cut in two minutes"
 faq:
   - question: "What is the AGENTS.md size limit in Codex?"
     answer: "project_doc_max_bytes, 32 KiB (32,768 bytes) by default, for the project instruction files combined. In our runs with codex-cli 0.156.1, the global AGENTS.md in the Codex home reached the model whole and did not count against it."
@@ -91,7 +94,7 @@ In every Codex case the terminal said nothing about instruction files; the only 
 
 **5. Claude Code does not cut, it sends everything.** A 200 KB `CLAUDE.md` went whole into the first request. That is not a loss of text, it is a cost: every request carries the file, and Claude Code's own documentation says longer files reduce adherence. Grok Build documents the same choice, full load and no cap, which we did not run. A file that fits in Claude Code and Grok Build can still be cut in Codex, so the tool with the cap sets the real size limit for a team that uses more than one.
 
-## Find your own cut: two minutes
+## How to find your own cut in two minutes
 
 Run this from the directory where you start Codex. It walks from the git root down to where you are, picks the same file Codex would pick in each directory (`AGENTS.override.md`, then `AGENTS.md`, then any fallback names you pass) and prints where the budget runs out. It does not count your global file, as in our runs.
 
@@ -143,9 +146,13 @@ full        AGENTS.md (30700 bytes)
 CUT         services/api/AGENTS.md: keeps 2068 of 8100 bytes, stops inside line 21; ~61 lines after it never reach the model
 ```
 
-Codex cut that file inside line 21 too. Run it from each directory your team starts Codex in, and from the one your CI job uses. If you raised the limit, pass it: `python3 agents-md-budget.py 65536`. Then open each `CUT` or `NOT LOADED` file at the line it names and read what is below it.
+Codex cut that file inside line 21 too. Then, on your own repository:
 
-## What to do about it
+1. Run it from each directory your team starts Codex in, and from the one your CI job uses.
+2. If you raised the limit, pass it: `python3 agents-md-budget.py 65536`.
+3. Open each `CUT` or `NOT LOADED` file at the line it names and read what is below it.
+
+## How to keep every rule inside the limit
 
 **Raise the limit where Codex runs.** `project_doc_max_bytes = 65536` in `config.toml`, or `-c project_doc_max_bytes=65536` on a `codex exec` line in CI, brought back every rule in our 48 KB and 40 + 8 KB cases. It is a setting of each machine that runs Codex, so it has to be set on every laptop and every runner, and a machine that missed it cuts silently. It also makes the file cost more on every request, in Codex and in the tools without a cap.
 

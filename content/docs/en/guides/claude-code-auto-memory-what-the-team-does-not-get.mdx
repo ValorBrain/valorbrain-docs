@@ -1,6 +1,9 @@
 ---
 title: "Claude Code auto memory: what your team doesn't get"
 description: "Auto memory stays on the machine that learned it, so the teammate and the CI job hit the same wall. Where it loads, where it's cut, where a team keeps it."
+howto:
+  name: "Check what your Claude Code auto memory holds that the team needs"
+  section: "How to check your own auto memory in five minutes"
 faq:
   - question: "Is Claude Code auto memory shared with my team?"
     answer: "No. Claude Code's docs say auto memory is machine-local and files are not shared across machines or cloud environments. In our lab with Claude Code 2.1.329, a subdirectory and a git worktree loaded the index; another config directory, standing in for another laptop or a CI runner, and a second clone on the same machine loaded nothing."
@@ -92,7 +95,7 @@ One probe makes the newline explicit: 126 lines of 198 characters plus a newline
 
 **5. The off switches work, and a CI job should use one.** The environment variable, `--bare` and `autoMemoryEnabled: false` in the committed settings all kept the index out. On a fresh runner there is nothing to load anyway. On a self-hosted runner that keeps its home directory and checks out to the same path, what an earlier job left in that folder would load in the next one, by the same rule as the first table. We did not run a CI job to see it.
 
-## Where what one agent learns should go
+## How to split what one agent learns
 
 Split it by who needs it next.
 
@@ -105,20 +108,21 @@ Split it by who needs it next.
 
 The first column needs no product, only the habit: when the agent says it saved something that a teammate would need too, ask it to put it in `CLAUDE.md` or `AGENTS.md` and open the pull request. The second column is the one auto memory was never meant to cover.
 
-## Check your own auto memory: five minutes
+## How to check your own auto memory in five minutes
 
-List every auto memory index on your machine with its size:
+1. List every auto memory index on your machine with its size:
 
-```bash
-for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/memory/MEMORY.md; do
-  [ -f "$f" ] || continue
-  printf '%5d lines %7d chars  %s\n' "$(wc -l < "$f")" "$(wc -m < "$f")" "$f"
-done
-```
+   ```bash
+   for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/memory/MEMORY.md; do
+     [ -f "$f" ] || continue
+     printf '%5d lines %7d chars  %s\n' "$(wc -l < "$f")" "$(wc -m < "$f")" "$f"
+   done
+   ```
 
-`wc -m` counts newline characters, valid frontmatter and HTML comments too, even though Claude Code excludes those two blocks. Treat the number as a conservative upper bound, unless the index has emoji: `wc -m` counts each one once, Claude Code most likely twice. An index near 200 lines or 25,000 characters is already being cut, or soon will be, and the lines at the end are the ones the model no longer sees.
+   `wc -m` counts newline characters, valid frontmatter and HTML comments too, even though Claude Code excludes those two blocks. Treat the number as a conservative upper bound, unless the index has emoji: `wc -m` counts each one once, Claude Code most likely twice. An index near 200 lines or 25,000 characters is already being cut, or soon will be, and the lines at the end are the ones the model no longer sees.
 
-Then open the folder for the repository you work in most, with `/memory` in a session or in your editor, and read each line with one question: would a teammate's agent or the CI job need this too? Every yes is a line that only works on your laptop. Move it to the committed file or to the team's memory, and delete it here so the two copies do not drift apart.
+2. Open the folder for the repository you work in most, with `/memory` in a session or in your editor, and read each line with one question: would a teammate's agent or the CI job need this too? Every yes is a line that only works on your laptop.
+3. Move each of those lines to the committed file or to the team's memory, and delete it here so the two copies do not drift apart.
 
 ## The same setup with ValorBrain
 
