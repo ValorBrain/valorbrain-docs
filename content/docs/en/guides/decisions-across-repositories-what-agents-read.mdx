@@ -1,6 +1,19 @@
 ---
 title: "A decision in one repo, an agent in another"
 description: "What Claude Code, Codex and Grok Build read outside your repo, tested with --add-dir, imports, symlinks and a parent folder, and where shared rules go."
+faq:
+  - question: "Does Claude Code load AGENTS.md from a repository added with --add-dir?"
+    answer: "No. On December 1, 2026, with Claude Code 2.1.329, launching from web with --add-dir ../api loaded nothing from api. Adding CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 makes api/CLAUDE.md load, and api/AGENTS.md still stays out, which matches the documentation. A repository that moved to AGENTS.md so every tool reads one file is the one that disappears."
+  - question: "Does an @../api/AGENTS.md import or a symlinked rule reach the agent in claude -p?"
+    answer: "Not in our runs. The import in web/CLAUDE.md, the import inside the added api/CLAUDE.md and web/.claude/rules/api-decisions.md symlinked to api/AGENTS.md all point outside the working directory, so Claude Code treats them as external. At a keyboard that means an approval dialog the first time. In claude -p nobody approves, and the transcript showed the frozen-endpoint line never arrived."
+  - question: "Does a CLAUDE.md in ~/work, above every checkout, work?"
+    answer: "In Claude Code 2.1.329, yes, for CLAUDE.md and AGENTS.md alike, because it walks up past the git root. In codex-cli 0.156.1, no: Codex starts at the git root and walks down. Grok Build's Terminal UI documents the Codex walk; we did not run it. The file also sits in no repository, so it has no review, no history and usually no copy on the CI runner."
+  - question: "What did Codex read with api added and an AGENTS.md in three places?"
+    answer: "Only web/AGENTS.md. With AGENTS.md in web, in the parent folder and in api, plus --add-dir ../api, codex-cli 0.156.1 read the web file and nothing else. Remove web/AGENTS.md and it read nothing at all. Its --add-dir makes a directory writable alongside the workspace; the AGENTS.md page lists no other source."
+  - question: "Where does a frozen endpoint or a shared schema decision belong?"
+    answer: "Not in one repository's file. Contracts between repositories, deprecations and a shared environment's state go where every repository reads, with a date and who decided. The guide weighs a managed CLAUDE.md or ~/.codex/AGENTS.md per machine, a small decisions repository read with git show origin/main:decisions.md, and a keyed fact over MCP such as api.orders.v1. Build and test commands stay next to the code."
+  - question: "If the agent reads the decision, is the frozen endpoint safe?"
+    answer: "No. A line in a file or a memory tells the agent; it does not block the call. A CI check in web that fails on a new reference to /v1/orders blocks the merge. Keep the line so the agent knows why, and the check for what must not happen."
 ---
 
 The API team freezes `/v1/orders`. The pull request that does it also adds a line to `api/AGENTS.md`: "`/v1/orders` is frozen since 2026-11-20; new callers use `/v2/orders`." Reviewed, merged, done.
@@ -174,6 +187,50 @@ On Claude Code and Codex a hook fetches memory at session start and on each prom
 Nine Claude Code cases and two Codex cases, one run each, on one Linux machine, with throwaway repositories and dummy text. No model call ran in either tool: both were signed out that day, and both assemble instructions before the first request, which is what the lab measures. The Claude Code results come from the `InstructionsLoaded` hook and the debug log, and three of them (the two imports and the parent `CLAUDE.md`) were confirmed against the session transcript. We did not test the interactive approval dialog for external imports, so we do not know whether an approval given once at a keyboard carries over to later headless runs on that machine. We did not run Grok Build; its column is documentation only. Whether a model follows an instruction once it is loaded is a separate question that this lab does not answer.
 
 The lab script is a single bash file that builds the repositories under `/tmp`, runs each case and deletes everything after.
+
+## Frequently asked questions
+
+<details>
+<summary>Does Claude Code load AGENTS.md from a repository added with --add-dir?</summary>
+
+No. On December 1, 2026, with Claude Code 2.1.329, launching from web with --add-dir ../api loaded nothing from api. Adding CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 makes api/CLAUDE.md load, and api/AGENTS.md still stays out, which matches the documentation. A repository that moved to AGENTS.md so every tool reads one file is the one that disappears.
+
+</details>
+
+<details>
+<summary>Does an @../api/AGENTS.md import or a symlinked rule reach the agent in claude -p?</summary>
+
+Not in our runs. The import in web/CLAUDE.md, the import inside the added api/CLAUDE.md and web/.claude/rules/api-decisions.md symlinked to api/AGENTS.md all point outside the working directory, so Claude Code treats them as external. At a keyboard that means an approval dialog the first time. In claude -p nobody approves, and the transcript showed the frozen-endpoint line never arrived.
+
+</details>
+
+<details>
+<summary>Does a CLAUDE.md in ~/work, above every checkout, work?</summary>
+
+In Claude Code 2.1.329, yes, for CLAUDE.md and AGENTS.md alike, because it walks up past the git root. In codex-cli 0.156.1, no: Codex starts at the git root and walks down. Grok Build's Terminal UI documents the Codex walk; we did not run it. The file also sits in no repository, so it has no review, no history and usually no copy on the CI runner.
+
+</details>
+
+<details>
+<summary>What did Codex read with api added and an AGENTS.md in three places?</summary>
+
+Only web/AGENTS.md. With AGENTS.md in web, in the parent folder and in api, plus --add-dir ../api, codex-cli 0.156.1 read the web file and nothing else. Remove web/AGENTS.md and it read nothing at all. Its --add-dir makes a directory writable alongside the workspace; the AGENTS.md page lists no other source.
+
+</details>
+
+<details>
+<summary>Where does a frozen endpoint or a shared schema decision belong?</summary>
+
+Not in one repository's file. Contracts between repositories, deprecations and a shared environment's state go where every repository reads, with a date and who decided. The guide weighs a managed CLAUDE.md or ~/.codex/AGENTS.md per machine, a small decisions repository read with git show origin/main:decisions.md, and a keyed fact over MCP such as api.orders.v1. Build and test commands stay next to the code.
+
+</details>
+
+<details>
+<summary>If the agent reads the decision, is the frozen endpoint safe?</summary>
+
+No. A line in a file or a memory tells the agent; it does not block the call. A CI check in web that fails on a new reference to /v1/orders blocks the merge. Keep the line so the agent knows why, and the check for what must not happen.
+
+</details>
 
 ## Checklist
 
