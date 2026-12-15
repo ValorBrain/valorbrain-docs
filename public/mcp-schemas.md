@@ -73,6 +73,12 @@ z.object({
                 .optional()
                 .default('tenant')
                 .describe("'tenant' (default) or 'private'"),
+              triples: z.array(z.object({
+                subject: z.string(),
+                predicate: z.string(),
+                object: z.string(),
+                confidence: z.number().optional(),
+              })).max(10).optional().describe("SPO facts (uses|depends_on|resolved_by|adopted|prefers)"),
             }),
     }
 ```
@@ -682,7 +688,7 @@ z.object({
 
 ## record_lesson
 
-Record or verify a procedural lesson; dedupes on surface_id+content; verify=true bumps follow-through. approve_lesson_id approves a pending candidate; content refines it. retire_lesson_id retires a lesson (invalidated/superseded/archived).
+Record/verify procedural lesson (dedupes surface_id+content; verify=true bumps follow-through). approve_lesson_id approves pending; retire_lesson_id retires.
 
 ```
 z.object({
@@ -834,7 +840,7 @@ z.object({
 
 ## assert_authority_correction
 
-Correct wrong/stale memory: saves authority-keyed fact, supersedes prior values, soft-hides prose with losing_values (scope='tenant' opt-in; dry_run previews; >25 needs confirm_prose_demotion). Human needs authority='human'+human_order on personal token.
+Correct stale memory: saves authority-keyed fact, supersedes prior values, soft-hides prose via losing_values (scope='tenant'; dry_run; >25 needs confirm_prose_demotion). Human needs authority='human'+human_order.
 
 ```
 z.object({
@@ -1026,7 +1032,7 @@ z.object({
 
 ## secrets
 
-Cofre: a memória guarda só `secret://<nome>`; o valor só por get. put cria/atualiza (inline só credencial nova; máquina usa from_env/from_file); get exige nome exato (aproximado sugere, sem valor); list; rotate/delete. Falou credencial → put; perguntou → get. Nunca grave valor em memória. Exige escopos secrets:read/write.
+Cofre (`secret://<nome>`): put cria/atualiza (from_env/from_file; inline só credencial nova), get exige nome exato, list, rotate, delete. Nunca grave valor em memória. Escopos: secrets:read/write.
 
 ```
 z.object({
@@ -1044,7 +1050,7 @@ z.object({
 
 ## mental_models
 
-Standing answer for a recurring question: memory_prepare serves it via SELECT (no LLM); consolidation tick rewrites it when scoped memory changes (flag mental_models, default off). create needs question + scope_json ({collections?: string[]}; {} = whole tenant).
+Standing answer for recurring questions: served by memory_prepare via SELECT (no LLM); consolidation refreshes on scoped changes (flag mental_models). create: question + scope_json ({collections?} or {}).
 
 ```
 z.object({

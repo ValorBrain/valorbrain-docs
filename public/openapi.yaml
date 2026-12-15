@@ -1646,6 +1646,29 @@ paths:
                     type: string
                 confidence:
                   type: number
+                triples:
+                  type: array
+                  maxItems: 10
+                  description: 'Optional SPO semantic triples asserted by the caller
+                    harness ($0 server LLM cost). Validated against canonical predicates
+                    and persisted synchronously with PROV-O lineage.
+
+                    '
+                  items:
+                    type: object
+                    required:
+                    - subject
+                    - predicate
+                    - object
+                    properties:
+                      subject:
+                        type: string
+                      predicate:
+                        type: string
+                      object:
+                        type: string
+                      confidence:
+                        type: number
       responses:
         '200':
           description: 'Stored memory (path and docid). With "deduplicated" no new
@@ -1707,6 +1730,21 @@ paths:
                     type: string
                   title:
                     type: string
+                  triples:
+                    type: object
+                    description: 'Present when `triples` were supplied and persisted
+                      for the stored document.
+
+                      '
+                    properties:
+                      inserted:
+                        type: integer
+                      deduped:
+                        type: integer
+                      quarantined:
+                        type: integer
+                      skipped:
+                        type: integer
                   message:
                     type: string
         '400':
@@ -2099,6 +2137,31 @@ components:
           schema:
             $ref: '#/components/schemas/BillingEventErrorResponse'
   schemas:
+    Integration:
+      type: object
+      description: An integration credential with a keyed-fact keyspace mandate
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        keyspaces:
+          type: array
+          items:
+            type: string
+        expected_cadence_minutes:
+          type:
+          - integer
+          - 'null'
+        expires_at:
+          type: string
+          format: date-time
+        token_id:
+          type: string
+        token_prefix:
+          type:
+          - string
+          - 'null'
     Commitment:
       type: object
       description: A promise made to someone outside the company (ADR-087)
