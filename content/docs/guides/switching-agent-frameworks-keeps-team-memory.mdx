@@ -6,7 +6,7 @@ howto:
   section: "A migração em quatro passos"
 faq:
   - question: "Por que um time perde as decisões ao sair do Claude Code ou do Cursor para outro runtime?"
-    answer: "O runtime novo abre com contexto vazio. Pergunte onde estão as decisões e a resposta é \"no chat\", \"na página do Notion\", \"na cabeça da Ana\". O histórico de chat fica na ferramenta antiga, a página do Notion descreve março e a cabeça da Ana não sincroniza. Só vem junto o que foi escrito fora do runtime, como fatos, decisões e handoffs abertos."
+    answer: "O runtime novo abre com contexto vazio. Pergunte onde estão as decisões e a resposta costuma ser \"no chat\", \"na página do Notion\", \"na cabeça da Ana\". O histórico de chat fica na ferramenta antiga, a página do Notion descreve o que era verdade em março e a cabeça da Ana não sincroniza. Só vem junto o que foi escrito fora do runtime, como fatos, decisões e handoffs abertos, e só se o runtime novo chamar essa mesma memória."
   - question: "Devo colar os logs de chat antigos ou um arquivo de memória na pasta do runtime novo?"
     answer: "Não. Percorra as questões abertas e as regras vigentes e escreva cada uma como fato com chave ou decisão, por exemplo deploy.target = fly-gru, em 2026-11-18, decidido pelo dono. Uma dúzia de linhas de prosa costuma dar três fatos. Ligue o runtime novo a esse mesmo lugar pelo MCP. Dois runtimes gravando num lugar só funciona; cada um com a sua cópia particular é a falha de que o guia trata."
   - question: "O que atravessa a migração e o que pode ficar para trás?"
@@ -86,7 +86,7 @@ São números de um time só, não um benchmark. Mostram que o ciclo roda todo d
 <details>
 <summary>Por que um time perde as decisões ao sair do Claude Code ou do Cursor para outro runtime?</summary>
 
-O runtime novo abre com contexto vazio. Pergunte onde estão as decisões e a resposta é "no chat", "na página do Notion", "na cabeça da Ana". O histórico de chat fica na ferramenta antiga, a página do Notion descreve março e a cabeça da Ana não sincroniza. Só vem junto o que foi escrito fora do runtime, como fatos, decisões e handoffs abertos.
+O runtime novo abre com contexto vazio. Pergunte onde estão as decisões e a resposta costuma ser "no chat", "na página do Notion", "na cabeça da Ana". O histórico de chat fica na ferramenta antiga, a página do Notion descreve o que era verdade em março e a cabeça da Ana não sincroniza. Só vem junto o que foi escrito fora do runtime, como fatos, decisões e handoffs abertos, e só se o runtime novo chamar essa mesma memória.
 
 </details>
 
