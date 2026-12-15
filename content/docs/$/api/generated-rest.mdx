@@ -1268,11 +1268,12 @@ post:
               - collection:qa-reviews:write
             expires_in:
               type: string
-              pattern: ^[0-9]+[dhm]$
-              description: 'Lifetime from now: a number followed by `d` (days), `h`
-                (hours) or `m` (minutes), e.g. `30d`, `24h`. Omitted = no expiry.
-                A token minted by a non-admin never outlives the credential that minted
-                it. A value outside the pattern currently falls back to 30 days.'
+              pattern: ^0*[1-9][0-9]*[dhm]$
+              description: 'Lifetime from now: a positive whole number followed by
+                `d` (days), `h` (hours) or `m` (minutes), e.g. `30d`, `24h`. Omitted,
+                `null` or `""` = no expiry. A token minted by a non-admin never outlives
+                the credential that minted it. Any other value (`0d`, `1y`, `1.5d`,
+                a number) is refused with 400.'
               example: 90d
             scoped_access:
               type: boolean
