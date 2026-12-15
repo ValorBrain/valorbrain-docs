@@ -168,6 +168,8 @@ HOWTO_REQUIRED = {
     "/en/docs/integrations/claude-code": 4,
     "/docs/quickstart": 4,
     "/en/docs/quickstart": 4,
+    "/docs/guides/scoped-token-one-collection-read-another-write": 5,
+    "/en/docs/guides/scoped-token-one-collection-read-another-write": 5,
 }
 HOWTO_FORBIDDEN = {
     "/docs/guides/claude-side-sessions-cant-write-dotclaude",
