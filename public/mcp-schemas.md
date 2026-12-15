@@ -79,7 +79,7 @@ z.object({
 
 ## task_state
 
-Task state (not memory_store): goal = target; progress = step; read = goals+ledger (limit/offset). Ledger: checkpoint (verified_by+coverage), open_question (settled_by), next, open/close.
+goal = target, progress = step, read = goals (limit/offset) + ledger. Ledger: checkpoint (verified_by+coverage), open_question (settled_by), next, open/close.
 
 ```
 z.object({
@@ -89,6 +89,7 @@ z.object({
         status: z.string().optional().default("active").describe("goal: active|paused|complete"),
         detail: z.string().optional(),
         session: z.string().optional().describe("shared ledger; default token+agent"),
+        ledger_only: z.boolean().optional().describe("read without goals"),
         what: z.string().optional().describe("checkpoint/close: outcome"),
         verified_by: z.string().optional().describe("what verified it"),
         coverage: z.string().optional().describe("checkpoint: coverage scope"),
