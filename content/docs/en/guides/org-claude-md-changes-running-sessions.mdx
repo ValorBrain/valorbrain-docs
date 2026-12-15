@@ -5,18 +5,18 @@ faq:
   - question: "Does a running Claude Code session pick up a changed managed CLAUDE.md?"
     answer: "It depends on how the session runs. In our test on Claude Code 2.1.329, an interactive terminal session saw the new /etc/claude-code/CLAUDE.md on the next message. A headless session kept open with stream-json input still answered with the old text 15 seconds after the edit and only saw the new one after /compact. A new process, with or without --continue, read the new file."
   - question: "Why is my managed-settings.json ignored by Claude Code?"
-    answer: "If the machine also receives server-managed settings from the claude.ai console or a gateway, Claude Code by default uses only that higher-ranked source and skips the file without a warning. In our test, a claudeMd and a deny rule for Bash in the file were both ignored, and /status listed the file under Skipped sources."
+    answer: "If the machine also receives server-managed settings from the claude.ai console or a gateway, Claude Code by default takes most keys, claudeMd and permissions included, only from that higher-ranked source and skips the file without a warning. In our test, a claudeMd and a deny rule for Bash in the file were both ignored, and /status listed the file under Skipped sources."
   - question: "How do I check which managed settings source Claude Code is using?"
-    answer: "Open /status in a session and read Setting sources and Skipped sources, or run claude doctor and look for the managed settings lines. If your managed-settings.json is under Skipped sources, its claudeMd and permission rules don't apply on that machine."
+    answer: "Open /status in a session and read Setting sources and Skipped sources. claude doctor adds the entries Claude Code dropped and whether the server-managed settings were fetched. If your managed-settings.json is under Skipped sources, its claudeMd and permission rules don't apply on that machine."
   - question: "Should I use the claudeMd key or the /etc/claude-code/CLAUDE.md file?"
-    answer: "Both load ahead of user and project CLAUDE.md files. The claudeMd key lives in a managed settings source, so it is skipped when Claude Code selects another source. The managed CLAUDE.md file is not a settings source, and in our test it loaded with a server-managed policy in place. Use settings such as permissions.deny for rules that must be enforced."
+    answer: "Both load ahead of user and project CLAUDE.md files. The claudeMd key lives in a managed settings source, so it is skipped when Claude Code selects another source. The managed CLAUDE.md file is not a settings source, and in our test it loaded with a server-managed policy in place. For rules that must be enforced, use settings such as permissions.deny in the managed source the machine actually selects."
   - question: "Where should rules that change every week live for coding agents?"
-    answer: "Not only in CLAUDE.md, which a session loads at some point and keeps. Enforce hard rules with managed settings, and keep changing rules such as a release freeze as dated facts the agent looks up right before it merges, deploys or replies to a customer, for example a keyed fact in ValorBrain read with memory_retrieve or keyed_facts_as_of."
+    answer: "Not only in CLAUDE.md, which a session loads at some point and then decides with whatever copy it has. Enforce hard rules with settings in the managed source the machine actually selects, and keep changing rules such as a release freeze as dated facts the agent looks up right before it merges, deploys or replies to a customer, for example a keyed fact in ValorBrain read with memory_retrieve or keyed_facts_as_of."
 ---
 
 Friday afternoon your platform team changes the organization rules for Claude Code: release freeze from Monday, nobody merges into `main` without the release owner. The text goes into the managed `CLAUDE.md` on every laptop and into the `claudeMd` key of `managed-settings.json`, so each developer gets it twice.
 
-On Monday you find three kinds of session. The ones people work in by hand picked up the freeze on their next message. A review worker that has been running headless since Thursday still quotes the old rules. And on the laptops signed in to the company's Team plan, the `claudeMd` text and the `permissions.deny` next to it never reached Claude at all, and nothing on screen said so.
+On Monday you find three kinds of session. The ones people work in by hand picked up the freeze on their next message. A review worker that has been running headless since Thursday still quotes the old rules. And on the laptops signed in to the company's Team plan, where the admins also push settings from the claude.ai console, the `claudeMd` text and the `permissions.deny` next to it never reached Claude at all, and nothing on screen said so.
 
 We measured both on Claude Code 2.1.329 on Linux on December 15, 2026. This guide shows what happened, how to check your own machines in two commands, and which rules shouldn't live in `CLAUDE.md` in the first place.
 
@@ -86,12 +86,12 @@ On one machine per kind of setup (console-managed laptop, MDM laptop, CI runner)
 claude doctor 2>&1 | grep -i -A3 -E 'managed|policy'
 ```
 
-and open `/status` in a session. Read two lines:
+and open `/status` in a session. `/status` names the managed source Claude Code selected, and `claude doctor` lists the entries it dropped and whether the server-managed settings were fetched. In `/status`, read two lines:
 
 - **Setting sources** names the managed source Claude Code applied.
-- **Skipped sources** names the ones it ignored. If your `managed-settings.json` is listed there, its `claudeMd` and deny rules don't apply on that machine.
+- **Skipped sources** (v2.1.242 or later) names the ones it ignored. If your `managed-settings.json` is listed there, its `claudeMd` and deny rules don't apply on that machine.
 
-`claude doctor` also flags a managed file reached through a symlink outside `/etc/claude-code`. Claude Code still reads it, but the doctor suggests replacing the link with the file.
+`/status` and `claude doctor` also warn when a managed settings file is a symlink that leads outside `/etc/claude-code`. Claude Code still applies the policy. To clear the warning, point the link at a target inside that directory.
 
 ## Rules that change every week don't belong in CLAUDE.md
 
@@ -121,28 +121,28 @@ It depends on how the session runs. In our test on Claude Code 2.1.329, an inter
 <details>
 <summary>Why is my managed-settings.json ignored by Claude Code?</summary>
 
-If the machine also receives server-managed settings from the claude.ai console or a gateway, Claude Code by default uses only that higher-ranked source and skips the file without a warning. In our test, a claudeMd and a deny rule for Bash in the file were both ignored, and /status listed the file under Skipped sources.
+If the machine also receives server-managed settings from the claude.ai console or a gateway, Claude Code by default takes most keys, claudeMd and permissions included, only from that higher-ranked source and skips the file without a warning. In our test, a claudeMd and a deny rule for Bash in the file were both ignored, and /status listed the file under Skipped sources.
 
 </details>
 
 <details>
 <summary>How do I check which managed settings source Claude Code is using?</summary>
 
-Open /status in a session and read Setting sources and Skipped sources, or run claude doctor and look for the managed settings lines. If your managed-settings.json is under Skipped sources, its claudeMd and permission rules don't apply on that machine.
+Open /status in a session and read Setting sources and Skipped sources. claude doctor adds the entries Claude Code dropped and whether the server-managed settings were fetched. If your managed-settings.json is under Skipped sources, its claudeMd and permission rules don't apply on that machine.
 
 </details>
 
 <details>
 <summary>Should I use the claudeMd key or the /etc/claude-code/CLAUDE.md file?</summary>
 
-Both load ahead of user and project CLAUDE.md files. The claudeMd key lives in a managed settings source, so it is skipped when Claude Code selects another source. The managed CLAUDE.md file is not a settings source, and in our test it loaded with a server-managed policy in place. Use settings such as permissions.deny for rules that must be enforced.
+Both load ahead of user and project CLAUDE.md files. The claudeMd key lives in a managed settings source, so it is skipped when Claude Code selects another source. The managed CLAUDE.md file is not a settings source, and in our test it loaded with a server-managed policy in place. For rules that must be enforced, use settings such as permissions.deny in the managed source the machine actually selects.
 
 </details>
 
 <details>
 <summary>Where should rules that change every week live for coding agents?</summary>
 
-Not only in CLAUDE.md, which a session loads at some point and keeps. Enforce hard rules with managed settings, and keep changing rules such as a release freeze as dated facts the agent looks up right before it merges, deploys or replies to a customer, for example a keyed fact in ValorBrain read with memory_retrieve or keyed_facts_as_of.
+Not only in CLAUDE.md, which a session loads at some point and then decides with whatever copy it has. Enforce hard rules with settings in the managed source the machine actually selects, and keep changing rules such as a release freeze as dated facts the agent looks up right before it merges, deploys or replies to a customer, for example a keyed fact in ValorBrain read with memory_retrieve or keyed_facts_as_of.
 
 </details>
 
