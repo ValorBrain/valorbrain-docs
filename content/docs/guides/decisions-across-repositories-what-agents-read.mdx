@@ -5,13 +5,13 @@ faq:
   - question: "O Claude Code carrega o AGENTS.md de um repositório adicionado com --add-dir?"
     answer: "Não. Em 1º de dezembro de 2026, com o Claude Code 2.1.329, abrir no web com --add-dir ../api não carregou nada do api. Somando CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1, o api/CLAUDE.md carrega e o api/AGENTS.md continua de fora, como a documentação diz. O repositório que migrou para AGENTS.md para toda ferramenta ler um arquivo só é justamente o que some."
   - question: "Um import @../api/AGENTS.md ou uma regra por symlink chega ao agente no claude -p?"
-    answer: "Nos nossos runs, não. O import no web/CLAUDE.md, o import dentro do api/CLAUDE.md adicionado e o web/.claude/rules/api-decisions.md com symlink para api/AGENTS.md apontam para fora da pasta de trabalho, então o Claude Code os trata como externos. No teclado isso vira um diálogo de aprovação na primeira vez. No claude -p ninguém aprova, e o transcript mostrou que a linha do endpoint congelado nunca chegou."
+    answer: "Nos nossos runs, não. O import no web/CLAUDE.md, o import dentro do api/CLAUDE.md adicionado e o web/.claude/rules/api-decisions.md com symlink para api/AGENTS.md apontam para fora da pasta de trabalho, então o Claude Code os trata como externos. No teclado isso vira um diálogo de aprovação na primeira vez. No claude -p ninguém aprova, e nos dois imports o transcript da sessão mostrou que a linha do endpoint congelado nunca chegou. Não testamos se uma aprovação dada uma vez no teclado vale para runs headless posteriores."
   - question: "Um CLAUDE.md em ~/work, acima de todos os checkouts, funciona?"
-    answer: "No Claude Code 2.1.329, sim, tanto CLAUDE.md quanto AGENTS.md, porque ele sobe além da raiz do git. No codex-cli 0.156.1, não: o Codex começa na raiz do git e desce. A Terminal UI do Grok Build documenta o caminho do Codex; não rodamos. O arquivo também não está em repositório nenhum, então não tem revisão nem histórico e quase nunca tem cópia no runner de CI."
+    answer: "No Claude Code 2.1.329, sim, tanto CLAUDE.md quanto AGENTS.md, porque ele sobe além da raiz do git. No codex-cli 0.156.1, um AGENTS.md nessa pasta não carregou: o Codex começa na raiz do git e desce. A Terminal UI do Grok Build documenta o caminho do Codex; não rodamos. O arquivo também não está em repositório nenhum, então não tem revisão nem histórico e quase nunca tem cópia no runner de CI."
   - question: "O que o Codex leu com o api adicionado e AGENTS.md em três lugares?"
     answer: "Só o web/AGENTS.md. Com AGENTS.md no web, na pasta de cima e no api, mais --add-dir ../api, o codex-cli 0.156.1 leu o arquivo do web e mais nada. Sem o web/AGENTS.md, não leu nada. O --add-dir dele deixa uma pasta gravável junto do workspace; a página do AGENTS.md não lista outra fonte."
   - question: "Onde fica a decisão de um endpoint congelado ou de um schema compartilhado?"
-    answer: "Fora do arquivo de um repositório só. Contratos entre repositórios, descontinuações e o estado de um ambiente compartilhado vão num lugar que todo repositório lê, com data e quem decidiu. O guia compara um CLAUDE.md gerenciado ou ~/.codex/AGENTS.md por máquina, um repositório pequeno de decisões lido com git show origin/main:decisions.md e um fato com chave via MCP, como api.orders.v1. Comandos de build e teste ficam junto do código."
+    answer: "Fora do arquivo de um repositório só. Contratos entre repositórios, descontinuações e o estado de um ambiente compartilhado vão num lugar que todo repositório lê, com data e quem decidiu. O guia compara um CLAUDE.md gerenciado ou ~/.codex/AGENTS.md, que existem por máquina e não têm data, um repositório pequeno de decisões lido com git show origin/main:decisions.md e um fato com chave via MCP, como api.orders.v1. Comandos de build e teste ficam junto do código."
   - question: "Se o agente lê a decisão, o endpoint congelado está protegido?"
     answer: "Não. Uma linha num arquivo ou numa memória avisa o agente; não barra a chamada. Um check no CI do web que falha com uma nova referência a /v1/orders barra o merge. Mantenha a linha para o agente saber o porquê, e o check para o que não pode acontecer."
 ---
@@ -200,14 +200,14 @@ Não. Em 1º de dezembro de 2026, com o Claude Code 2.1.329, abrir no web com --
 <details>
 <summary>Um import @../api/AGENTS.md ou uma regra por symlink chega ao agente no claude -p?</summary>
 
-Nos nossos runs, não. O import no web/CLAUDE.md, o import dentro do api/CLAUDE.md adicionado e o web/.claude/rules/api-decisions.md com symlink para api/AGENTS.md apontam para fora da pasta de trabalho, então o Claude Code os trata como externos. No teclado isso vira um diálogo de aprovação na primeira vez. No claude -p ninguém aprova, e o transcript mostrou que a linha do endpoint congelado nunca chegou.
+Nos nossos runs, não. O import no web/CLAUDE.md, o import dentro do api/CLAUDE.md adicionado e o web/.claude/rules/api-decisions.md com symlink para api/AGENTS.md apontam para fora da pasta de trabalho, então o Claude Code os trata como externos. No teclado isso vira um diálogo de aprovação na primeira vez. No claude -p ninguém aprova, e nos dois imports o transcript da sessão mostrou que a linha do endpoint congelado nunca chegou. Não testamos se uma aprovação dada uma vez no teclado vale para runs headless posteriores.
 
 </details>
 
 <details>
 <summary>Um CLAUDE.md em ~/work, acima de todos os checkouts, funciona?</summary>
 
-No Claude Code 2.1.329, sim, tanto CLAUDE.md quanto AGENTS.md, porque ele sobe além da raiz do git. No codex-cli 0.156.1, não: o Codex começa na raiz do git e desce. A Terminal UI do Grok Build documenta o caminho do Codex; não rodamos. O arquivo também não está em repositório nenhum, então não tem revisão nem histórico e quase nunca tem cópia no runner de CI.
+No Claude Code 2.1.329, sim, tanto CLAUDE.md quanto AGENTS.md, porque ele sobe além da raiz do git. No codex-cli 0.156.1, um AGENTS.md nessa pasta não carregou: o Codex começa na raiz do git e desce. A Terminal UI do Grok Build documenta o caminho do Codex; não rodamos. O arquivo também não está em repositório nenhum, então não tem revisão nem histórico e quase nunca tem cópia no runner de CI.
 
 </details>
 
@@ -221,7 +221,7 @@ Só o web/AGENTS.md. Com AGENTS.md no web, na pasta de cima e no api, mais --add
 <details>
 <summary>Onde fica a decisão de um endpoint congelado ou de um schema compartilhado?</summary>
 
-Fora do arquivo de um repositório só. Contratos entre repositórios, descontinuações e o estado de um ambiente compartilhado vão num lugar que todo repositório lê, com data e quem decidiu. O guia compara um CLAUDE.md gerenciado ou ~/.codex/AGENTS.md por máquina, um repositório pequeno de decisões lido com git show origin/main:decisions.md e um fato com chave via MCP, como api.orders.v1. Comandos de build e teste ficam junto do código.
+Fora do arquivo de um repositório só. Contratos entre repositórios, descontinuações e o estado de um ambiente compartilhado vão num lugar que todo repositório lê, com data e quem decidiu. O guia compara um CLAUDE.md gerenciado ou ~/.codex/AGENTS.md, que existem por máquina e não têm data, um repositório pequeno de decisões lido com git show origin/main:decisions.md e um fato com chave via MCP, como api.orders.v1. Comandos de build e teste ficam junto do código.
 
 </details>
 
