@@ -1602,7 +1602,7 @@ Persist a typed memory (decision, observation, lesson…) — REST mirror of the
 <dt>Auth</dt>
 <dd>bearer</dd>
 <dt>Body</dt>
-<dd>object( `type` (string), `title`* (string), `content`* (string), `collection` (string), `tags` (array[string]), `confidence` (number) )</dd>
+<dd>object( `type` (string), `title`* (string), `content`* (string), `collection` (string), `tags` (array[string]), `confidence` (number), `triples` (array[object( `subject`* (string), `predicate`* (string), `object`* (string), `confidence` (number) )]) )</dd>
 <dt>operationId</dt>
 <dd>`memoryStore`</dd>
 </dl>
@@ -1644,6 +1644,29 @@ post:
                 type: string
             confidence:
               type: number
+            triples:
+              type: array
+              maxItems: 10
+              description: 'Optional SPO semantic triples asserted by the caller harness
+                ($0 server LLM cost). Validated against canonical predicates and persisted
+                synchronously with PROV-O lineage.
+
+                '
+              items:
+                type: object
+                required:
+                - subject
+                - predicate
+                - object
+                properties:
+                  subject:
+                    type: string
+                  predicate:
+                    type: string
+                  object:
+                    type: string
+                  confidence:
+                    type: number
   responses:
     '200':
       description: 'Stored memory (path and docid). With "deduplicated" no new document
@@ -1703,6 +1726,21 @@ post:
                 type: string
               title:
                 type: string
+              triples:
+                type: object
+                description: 'Present when `triples` were supplied and persisted for
+                  the stored document.
+
+                  '
+                properties:
+                  inserted:
+                    type: integer
+                  deduped:
+                    type: integer
+                  quarantined:
+                    type: integer
+                  skipped:
+                    type: integer
               message:
                 type: string
     '400':
