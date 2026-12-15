@@ -1,6 +1,9 @@
 ---
 title: "Auto memory do Claude Code: o que o time não recebe"
 description: "A auto memory fica na máquina de quem aprendeu, e o colega e o CI batem na mesma parede. Onde ela carrega, onde é cortada e onde o time deve guardar."
+howto:
+  name: "Conferir o que a sua auto memory do Claude Code guarda e o time precisa"
+  section: "Como conferir a sua auto memory em cinco minutos"
 faq:
   - question: "A auto memory do Claude Code é compartilhada com o time?"
     answer: "Não. A documentação do Claude Code diz que a auto memory é local da máquina e que os arquivos não vão para outras máquinas nem ambientes de nuvem. No nosso laboratório com o Claude Code 2.1.329, uma subpasta e um git worktree carregaram o índice; outra pasta de configuração, no lugar de outro notebook ou do CI, e um segundo clone na mesma máquina não carregaram nada."
@@ -92,7 +95,7 @@ Uma sonda deixa a quebra de linha explícita: 126 linhas de 198 caracteres mais 
 
 **5. As chaves de desligar funcionam, e um job de CI deve usar uma.** A variável de ambiente, o `--bare` e o `autoMemoryEnabled: false` nas configurações commitadas deixaram o índice de fora. Num runner novo não há nada para carregar mesmo. Num runner próprio que mantém a pasta home e faz checkout sempre no mesmo caminho, o que um job anterior deixou nessa pasta carregaria no seguinte, pela mesma regra da primeira tabela. Não rodamos um job de CI para ver isso.
 
-## Onde deve ficar o que um agente aprende
+## Como separar o que um agente aprende
 
 Separe pelo que precisa saber a seguir.
 
@@ -105,20 +108,21 @@ Separe pelo que precisa saber a seguir.
 
 A primeira coluna não precisa de produto, só do hábito: quando o agente disser que salvou algo de que um colega também precisaria, peça que ele coloque no `CLAUDE.md` ou no `AGENTS.md` e abra o pull request. A segunda coluna é a que a auto memory nunca pretendeu cobrir.
 
-## Confira a sua auto memory: cinco minutos
+## Como conferir a sua auto memory em cinco minutos
 
-Liste todo índice de auto memory da sua máquina com o tamanho:
+1. Liste todo índice de auto memory da sua máquina com o tamanho:
 
-```bash
-for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/memory/MEMORY.md; do
-  [ -f "$f" ] || continue
-  printf '%5d lines %7d chars  %s\n' "$(wc -l < "$f")" "$(wc -m < "$f")" "$f"
-done
-```
+   ```bash
+   for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/memory/MEMORY.md; do
+     [ -f "$f" ] || continue
+     printf '%5d lines %7d chars  %s\n' "$(wc -l < "$f")" "$(wc -m < "$f")" "$f"
+   done
+   ```
 
-O `wc -m` conta as quebras de linha, o frontmatter válido e os comentários HTML também, embora o Claude Code exclua esses dois blocos. Trate o número como um teto conservador, a menos que o índice tenha emoji: o `wc -m` conta cada um uma vez, o Claude Code muito provavelmente duas. Um índice perto de 200 linhas ou de 25.000 caracteres já está sendo cortado, ou vai ser logo, e as linhas do fim são as que o modelo deixou de ver.
+   O `wc -m` conta as quebras de linha, o frontmatter válido e os comentários HTML também, embora o Claude Code exclua esses dois blocos. Trate o número como um teto conservador, a menos que o índice tenha emoji: o `wc -m` conta cada um uma vez, o Claude Code muito provavelmente duas. Um índice perto de 200 linhas ou de 25.000 caracteres já está sendo cortado, ou vai ser logo, e as linhas do fim são as que o modelo deixou de ver.
 
-Depois abra a pasta do repositório em que você mais trabalha, com `/memory` numa sessão ou no seu editor, e leia cada linha com uma pergunta: o agente de um colega ou o job de CI também precisaria disso? Cada sim é uma linha que só funciona no seu notebook. Mova para o arquivo commitado ou para a memória do time, e apague daqui para as duas cópias não divergirem.
+2. Abra a pasta do repositório em que você mais trabalha, com `/memory` numa sessão ou no seu editor, e leia cada linha com uma pergunta: o agente de um colega ou o job de CI também precisaria disso? Cada sim é uma linha que só funciona no seu notebook.
+3. Mova cada uma dessas linhas para o arquivo commitado ou para a memória do time, e apague daqui para as duas cópias não divergirem.
 
 ## O mesmo setup com o ValorBrain
 

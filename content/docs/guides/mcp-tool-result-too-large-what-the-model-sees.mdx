@@ -1,6 +1,9 @@
 ---
 title: "Resultado MCP de 40.000 caracteres: o que o modelo recebe"
 description: "O Codex guarda uns 6 KB de cada ponta; o Claude Code manda para arquivo o que passa de 50.000 caracteres. Um script mede a sua ferramenta e diz o que mudar."
+howto:
+  name: "Medir como o Claude Code e o Codex repassam os resultados da sua ferramenta MCP"
+  section: "Como medir os resultados da sua ferramenta em dois minutos"
 faq:
   - question: "Qual o tamanho máximo de um resultado de ferramenta MCP no Codex antes do corte?"
     answer: "No nosso laboratório de 2 de dezembro de 2026, com o codex-cli 0.156.1 nas configurações padrão, tudo o que passou de 11.964 bytes foi cortado, qualquer que fosse o modelo. O Codex guardou os primeiros 5.982 bytes e os últimos 5.982 e jogou fora o meio. O limite conta bytes, então texto com acento, CJK ou emoji cabe em menos caracteres: um resultado de 45.000 caracteres em japonês ficou com 4.022."
@@ -84,7 +87,7 @@ Em nenhum caso do Codex o terminal mencionou o corte.
 
 **5. A correção que funciona é por ferramenta, e mora em dois lugares diferentes.** O `anthropic/maxResultSizeChars` é definido por quem escreve o servidor MCP e vai junto com a ferramenta para todo usuário do Claude Code. O `output_token_limit` do Codex fica no `config.toml` de cada usuário, então todo notebook e todo runner de CI precisa ter, e uma máquina sem ele corta em silêncio.
 
-## Meça os resultados da sua ferramenta: dois minutos
+## Como medir os resultados da sua ferramenta em dois minutos
 
 Este script chama uma ferramenta num servidor MCP em streamable HTTP, do jeito que um cliente chamaria, e diz o que cada ferramenta faz com o resultado na configuração padrão. Só precisa da biblioteca padrão do Python.
 
@@ -150,9 +153,15 @@ Claude Code: passed whole
 Codex:       middle cut; the model gets the first and last ~5,982 bytes, 28,036 bytes never arrive
 ```
 
-Rode com as buscas que os seus agentes mandam de verdade: a ampla, do começo da tarefa ("deploy", "auth", "billing"), não a estreita que você digitaria testando. As buscas amplas são as que voltam longas. O script não cobre servidores stdio; para eles, registre o tamanho do resultado dentro do próprio servidor.
+Depois, contra o seu servidor:
 
-## O que mudar
+1. Rode em cada ferramenta que os seus agentes chamam, com `-H` para o token se o servidor pedir um, como na linha de uso no topo do script.
+2. Use as buscas que os seus agentes mandam de verdade: a ampla, do começo da tarefa ("deploy", "auth", "billing"), não a estreita que você digitaria testando. As buscas amplas são as que voltam longas.
+3. Para cada linha que não diz `passed whole`, vá para as mudanças abaixo.
+
+O script não cobre servidores stdio; para eles, registre o tamanho do resultado dentro do próprio servidor.
+
+## Como corrigir um resultado que é cortado
 
 **Faça o servidor devolver menos, de propósito.** Os limites são por resultado, então a correção que dura está na ferramenta, não na configuração de cada cliente. Devolva os melhores resultados com um trecho curto e um id, e dê ao agente uma segunda ferramenta que traz um item inteiro. Dez resultados de 300 caracteres são 3 KB e passam em qualquer lugar; o agente pede o resultado 17 quando precisar.
 

@@ -1,6 +1,9 @@
 ---
 title: "AGENTS.md acima de 32 KiB: as regras que o Codex não lê"
 description: "O Codex corta no meio da linha, sem nada na tela, no arquivo mais perto do seu trabalho. O que o Claude Code faz com 200 KB e um script que mostra o seu corte."
+howto:
+  name: "Achar onde o Codex corta os seus arquivos AGENTS.md"
+  section: "Como achar o seu corte em dois minutos"
 faq:
   - question: "Qual é o limite de tamanho do AGENTS.md no Codex?"
     answer: "O project_doc_max_bytes, 32 KiB (32.768 bytes) por padrão, somando os arquivos de instrução do projeto. Nas nossas rodadas com o codex-cli 0.156.1, o AGENTS.md global da pasta do Codex chegou inteiro ao modelo e não entrou nessa conta."
@@ -91,7 +94,7 @@ Em nenhum caso o terminal do Codex disse algo sobre os arquivos de instrução; 
 
 **5. O Claude Code não corta, ele manda tudo.** Um `CLAUDE.md` de 200 KB foi inteiro na primeira requisição. Isso não é perda de texto, é custo: toda requisição leva o arquivo, e a própria documentação do Claude Code diz que arquivos mais longos reduzem a aderência. O Grok Build documenta a mesma escolha, carga inteira e sem teto, que não rodamos. Um arquivo que cabe no Claude Code e no Grok Build ainda pode ser cortado no Codex, então a ferramenta com teto define o tamanho real para um time que usa mais de uma.
 
-## Ache o seu corte: dois minutos
+## Como achar o seu corte em dois minutos
 
 Rode isto na pasta em que você abre o Codex. Ele desce da raiz do git até onde você está, escolhe em cada pasta o mesmo arquivo que o Codex escolheria (`AGENTS.override.md`, depois `AGENTS.md`, depois os nomes de fallback que você passar) e mostra onde o orçamento acaba. Ele não conta o seu arquivo global, como nas nossas rodadas.
 
@@ -143,9 +146,13 @@ full        AGENTS.md (30700 bytes)
 CUT         services/api/AGENTS.md: keeps 2068 of 8100 bytes, stops inside line 21; ~61 lines after it never reach the model
 ```
 
-O Codex também cortou esse arquivo dentro da linha 21. Rode o script em cada pasta em que o seu time abre o Codex, e na que o job de CI usa. Se você subiu o limite, passe o valor: `python3 agents-md-budget.py 65536`. Depois abra cada arquivo marcado `CUT` ou `NOT LOADED` na linha indicada e leia o que está abaixo dela.
+O Codex também cortou esse arquivo dentro da linha 21. Depois, no seu repositório:
 
-## O que fazer
+1. Rode o script em cada pasta em que o seu time abre o Codex, e na que o job de CI usa.
+2. Se você subiu o limite, passe o valor: `python3 agents-md-budget.py 65536`.
+3. Abra cada arquivo marcado `CUT` ou `NOT LOADED` na linha indicada e leia o que está abaixo dela.
+
+## Como manter todas as regras dentro do limite
 
 **Suba o limite onde o Codex roda.** `project_doc_max_bytes = 65536` no `config.toml`, ou `-c project_doc_max_bytes=65536` na linha do `codex exec` no CI, trouxe de volta todas as regras nos nossos casos de 48 KB e de 40 + 8 KB. É uma configuração de cada máquina que roda o Codex, então precisa estar em todo notebook e todo runner, e a máquina que ficar sem ela corta em silêncio. E o arquivo passa a custar mais em toda requisição, no Codex e nas ferramentas sem teto.
 
