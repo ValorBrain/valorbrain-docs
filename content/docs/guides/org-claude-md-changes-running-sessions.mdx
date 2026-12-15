@@ -1,0 +1,159 @@
+---
+title: "Mudou o CLAUDE.md da empresa? O que as sessões abertas ainda veem"
+description: "Mudamos o CLAUDE.md gerenciado do Claude Code com sessões abertas e vimos um managed-settings.json ser ignorado sem aviso. Medido na 2.1.329."
+faq:
+  - question: "Uma sessão do Claude Code em andamento pega o CLAUDE.md gerenciado alterado?"
+    answer: "Depende de como a sessão roda. No nosso teste no Claude Code 2.1.329, uma sessão interativa no terminal viu o novo /etc/claude-code/CLAUDE.md na mensagem seguinte. Uma sessão headless mantida aberta com entrada stream-json ainda respondia com o texto antigo 15 segundos depois da edição e só viu o novo depois de /compact. Um processo novo, com ou sem --continue, leu o arquivo novo."
+  - question: "Por que o Claude Code ignora o meu managed-settings.json?"
+    answer: "Se a máquina também recebe configurações gerenciadas pelo servidor, do console do claude.ai ou de um gateway, o Claude Code por padrão lê a maioria das chaves, claudeMd e permissions incluídas, só dessa fonte, que tem prioridade maior, e pula o arquivo sem aviso. No nosso teste, um claudeMd e uma regra de deny para Bash no arquivo foram ignorados, e o /status mostrou o arquivo em Skipped sources."
+  - question: "Como confiro qual fonte de configurações gerenciadas o Claude Code está usando?"
+    answer: "Abra /status numa sessão e leia Setting sources e Skipped sources. O claude doctor acrescenta as entradas que o Claude Code descartou e se as configurações do servidor foram buscadas. Se o seu managed-settings.json aparece em Skipped sources, o claudeMd e as regras de permissão dele não valem naquela máquina."
+  - question: "Uso a chave claudeMd ou o arquivo /etc/claude-code/CLAUDE.md?"
+    answer: "Os dois carregam antes dos CLAUDE.md de usuário e de projeto. A chave claudeMd mora numa fonte de configurações gerenciadas, então é descartada quando o Claude Code escolhe outra fonte. O arquivo CLAUDE.md gerenciado não é fonte de configurações e, no nosso teste, carregou com uma política do servidor ativa. Para regra que precisa ser imposta, use configurações como permissions.deny na fonte gerenciada que a máquina de fato escolhe."
+  - question: "Onde deve ficar uma regra que muda toda semana para agentes de código?"
+    answer: "Não só no CLAUDE.md, que a sessão carrega em algum momento e depois decide com a cópia que tem. Imponha regras duras com configurações na fonte gerenciada que a máquina de fato escolhe e mantenha regras que mudam, como um congelamento de release, como fatos datados que o agente consulta logo antes de fazer merge, deploy ou responder um cliente, por exemplo um fato com chave no ValorBrain lido com memory_retrieve ou keyed_facts_as_of."
+---
+
+Sexta à tarde o time de plataforma muda as regras da empresa para o Claude Code: congelamento de release a partir de segunda, ninguém faz merge em `main` sem o dono da release. O texto vai para o `CLAUDE.md` gerenciado em todo notebook e para a chave `claudeMd` do `managed-settings.json`, então cada dev recebe a regra duas vezes.
+
+Na segunda você encontra três tipos de sessão. As que as pessoas usam na mão pegaram o congelamento na mensagem seguinte. Um worker de revisão que roda headless desde quinta ainda cita a regra antiga. E nos notebooks logados no plano Team da empresa, onde os admins também mandam configurações pelo console do claude.ai, o texto do `claudeMd` e o `permissions.deny` ao lado dele nunca chegaram ao Claude, sem nenhum aviso na tela.
+
+Medimos as duas coisas no Claude Code 2.1.329, em Linux, em 15 de dezembro de 2026. Este guia mostra o que aconteceu, como conferir as suas máquinas com dois comandos e quais regras nem deveriam morar no `CLAUDE.md`.
+
+## Dois jeitos de distribuir instruções da empresa
+
+O Claude Code tem dois lugares para o texto que a empresa quer em toda sessão, e a [documentação de memória](https://code.claude.com/docs/en/memory#deploy-organization-wide-claude-md) dá a mesma precedência aos dois: eles carregam antes dos `CLAUDE.md` de usuário e de projeto.
+
+- **O arquivo `CLAUDE.md` gerenciado**: `/etc/claude-code/CLAUDE.md` em Linux e WSL, `/Library/Application Support/ClaudeCode/CLAUDE.md` no macOS, `C:\Program Files\ClaudeCode\CLAUDE.md` no Windows. O dev não consegue excluir esse arquivo com `claudeMdExcludes`.
+- **A chave `claudeMd`** nas configurações gerenciadas: o mesmo texto, como string, dentro do `managed-settings.json`, de um perfil de MDM ou das configurações gerenciadas pelo servidor no console do claude.ai. A [referência de configurações](https://code.claude.com/docs/en/settings-reference) diz que ela só vale em configurações gerenciadas e de política.
+
+A mesma documentação traça a linha a que voltamos no final: configurações para impor regra técnica, `CLAUDE.md` para orientar comportamento. Uma regra de `permissions.deny` é imposta pelo cliente, decida o Claude o que decidir. Uma frase no `CLAUDE.md` é orientação.
+
+## O managed-settings.json que foi ignorado
+
+A nossa máquina de teste entra numa organização Claude Team que entrega configurações gerenciadas pelo servidor. Pusemos isto em `/etc/claude-code/managed-settings.json`:
+
+```json
+{
+  "permissions": { "deny": ["Bash"] },
+  "claudeMd": "The org codename is ALFA."
+}
+```
+
+Depois pedimos ao Claude para rodar `echo hi` e dizer o codinome da empresa. O comando rodou, e o Claude disse que não havia codinome nas instruções dele. Nenhuma das duas chaves tinha sido aplicada. O `/status` mostrou o motivo:
+
+```text
+Setting sources:     User settings, Enterprise managed settings (remote)
+Skipped sources:     Enterprise managed settings (file)
+```
+
+É o comportamento padrão documentado. [Deploy managed settings](https://code.claude.com/docs/en/managed-settings) ordena as fontes gerenciadas (primeiro as configurações remotas do claude.ai ou de um gateway, depois MDM, depois os arquivos) e, no modo padrão `"first-wins"`, usa a fonte mais alta que entrega pelo menos uma chave de política e ignora as outras, sem juntar. E completa: o Claude Code não mostra aviso para as fontes que pula. Só uma lista curta de chaves (as travas de sandbox, `forceRemoteSettingsRefresh`, o `env` juntado por variável e mais algumas) é lida de toda fonte de admin. Nem `claudeMd` nem `permissions` estão nela.
+
+Então, numa máquina que recebe qualquer política do servidor, um `claudeMd` ou uma regra de deny distribuídos por arquivo viram texto morto. Há três saídas:
+
+- **Pôr o texto na fonte que é escolhida.** Se a empresa usa o console do claude.ai, o `claudeMd` e as regras de deny vão para lá.
+- **Juntar as fontes.** Defina `managedSourcesBehavior` como `"merge"` na fonte mais alta que você distribui (v2.1.242 ou mais nova). A documentação avisa que as entradas de lista de uma fonte mais baixa, como `permissions.allow`, passam a entrar na política, então só ligue isso quando toda fonte abaixo estiver sob controle de um administrador.
+- **Usar o arquivo `CLAUDE.md` gerenciado para o texto de orientação.** Ele não é uma fonte de configurações, então a ordenação não o descarta. Com a mesma política remota ativa, o nosso `/etc/claude-code/CLAUDE.md` carregou em toda sessão que abrimos.
+
+## O que uma sessão aberta vê depois que o arquivo muda
+
+No segundo teste escrevemos `Org rules version: ALFA-1. The org codename is ALFA.` no `CLAUDE.md` gerenciado, abrimos uma sessão, perguntamos o codinome, trocamos o arquivo para `BRAVO-2` por fora da sessão, esperamos 15 segundos e perguntamos de novo. Toda pergunta foi feita com as ferramentas de arquivo desligadas, então a resposta vem do que o Claude Code carregou no contexto.
+
+| Como a sessão roda | Depois da edição |
+| --- | --- |
+| Sessão interativa no terminal | BRAVO na mensagem seguinte |
+| Sessão headless mantida aberta (`claude -p --input-format stream-json`) | Ainda ALFA 15 segundos depois. BRAVO só depois de `/compact` |
+| Processo novo com `--continue` numa sessão que tinha carregado ALFA | BRAVO, e o Claude citou ALFA como uma cópia anterior que tinha visto na mesma conversa |
+| Processo novo sem `--continue` | BRAVO desde o começo |
+
+A sessão interativa é o caso fácil. A headless é onde vivem os workers de longa duração: um bot de revisão, um consumidor de fila, um app do SDK que mantém uma sessão aberta por horas. Esses ficam com as instruções com que começaram até algo reconstruir o contexto, o que no nosso teste foi `/compact` ou um processo novo.
+
+A linha do `--continue` merece uma segunda leitura. O processo novo leu o arquivo novo, mas o texto antigo continuava na transcrição retomada. O Claude escolheu o mais novo e avisou. Numa mudança mais sutil que um codinome, por exemplo uma regra que foi removida em vez de trocada, a versão antiga continua no histórico que o modelo lê.
+
+## O que não testamos: o caminho do console
+
+Não mudamos o `claudeMd` no console da nossa organização. Todo agente das nossas máquinas entra nessa organização, então um valor de teste chegaria a todos. O que a documentação e o rastreador de issues dizem sobre esse caminho:
+
+- As configurações gerenciadas pelo servidor são buscadas na inicialização e consultadas mais ou menos de hora em hora enquanto a sessão roda, segundo [Server-managed settings](https://code.claude.com/docs/en/server-managed-settings). Algumas chaves só valem no próximo início, e a [página de configurações](https://code.claude.com/docs/en/settings) diz que uma mudança vinda de MDM ou do console chega à sessão em andamento num cronograma, não no momento em que é salva.
+- [#115748](https://github.com/anthropics/claude-code/issues/115748), aberta desde 9 de dezembro: no app desktop do Claude, sessões novas da aba Code ficam com as configurações antigas do servidor até o app ser fechado de vez pelo ícone da barra de menus ou da bandeja. Fechar a janela não basta.
+- Nenhuma página diz se um `claudeMd` alterado no console substitui o texto que já está no contexto de uma sessão em andamento. Pelo que vimos com o arquivo numa sessão headless, planeje como se não substituísse.
+
+## Confira as suas máquinas
+
+Em uma máquina de cada tipo de configuração (notebook gerenciado pelo console, notebook com MDM, runner de CI), rode:
+
+```bash
+claude doctor 2>&1 | grep -i -A3 -E 'managed|policy'
+```
+
+e abra `/status` numa sessão. O `/status` diz qual fonte gerenciada o Claude Code escolheu, e o `claude doctor` lista as entradas que ele descartou e se as configurações do servidor foram buscadas. No `/status`, leia duas linhas:
+
+- **Setting sources** diz qual fonte gerenciada o Claude Code aplicou.
+- **Skipped sources** (v2.1.242 ou mais nova) diz quais ele ignorou. Se o seu `managed-settings.json` aparece ali, o `claudeMd` e as regras de deny dele não valem naquela máquina.
+
+O `/status` e o `claude doctor` também avisam quando um arquivo de configurações gerenciadas é um link simbólico que sai de `/etc/claude-code`. O Claude Code aplica a política mesmo assim. Para tirar o aviso, aponte o link para um destino dentro desse diretório.
+
+## Regra que muda toda semana não mora no CLAUDE.md
+
+Todos os resultados acima vêm do mesmo fato: o `CLAUDE.md`, gerenciado ou não, é texto carregado no contexto em algum momento, e a sessão decide com a cópia que tem. Isso funciona para regras que mudam poucas vezes por ano: estilo de código, qual comando de teste rodar, como nomear branches.
+
+Não funciona para as regras que mudam numa sexta à tarde: congelamento de release, quem é o dono da release nesta semana, qual cliente está numa janela de migração, qual branch está fechado. Para essas, duas camadas funcionam melhor que uma:
+
+- **Imponha com configurações.** "Ninguém faz merge em `main`" como regra de `permissions.deny` na fonte gerenciada que as suas máquinas de fato escolhem. O cliente impõe a regra, lembre a sessão do que lembrar.
+- **Consulte a regra na hora em que o agente age.** Guarde o fato, com a data, num lugar que o agente lê logo antes da ação, não no início da sessão. No ValorBrain, o time de plataforma grava uma vez como fato com chave (`release.freeze` = "de segunda 12h até o dono da release liberar", com a data em que foi definido) e o agente consulta com `memory_retrieve` ou `keyed_facts_as_of` logo antes de fazer merge, deploy ou responder um cliente. Um worker aberto desde quinta lê então o valor de segunda, e a resposta vem com a data em que a regra foi definida.
+
+O `CLAUDE.md` gerenciado só precisa de uma linha estável: antes de merge, deploy ou mensagem a cliente, consulte as regras vigentes.
+
+## O que rodamos e o que não rodamos
+
+- **Rodamos:** Claude Code 2.1.329 em Linux, 15 de dezembro de 2026, com Haiku como modelo. O `/etc` era um overlay dentro de um namespace de usuário e de montagem sem privilégio, então os arquivos gerenciados existiam só para o processo de teste e nunca no host. Duas execuções com o `managed-settings.json` ignorado (uma só com `claudeMd`, outra com uma regra de deny a mais, as duas conferidas com `/status` e `claude doctor`). A edição do `CLAUDE.md` gerenciado numa sessão headless mantida aberta, num processo novo com e sem `--continue` e numa sessão interativa no tmux.
+- **Não rodamos:** mudança de `claudeMd` no console do claude.ai, o app desktop do Claude, perfis de MDM nem `managedSourcesBehavior: "merge"`. Também não testamos a troca de uma regra de deny no meio da sessão num arquivo gerenciado que o Claude Code de fato escolhe: na nossa máquina a política remota sempre vence.
+
+## Perguntas frequentes
+
+<details>
+<summary>Uma sessão do Claude Code em andamento pega o CLAUDE.md gerenciado alterado?</summary>
+
+Depende de como a sessão roda. No nosso teste no Claude Code 2.1.329, uma sessão interativa no terminal viu o novo /etc/claude-code/CLAUDE.md na mensagem seguinte. Uma sessão headless mantida aberta com entrada stream-json ainda respondia com o texto antigo 15 segundos depois da edição e só viu o novo depois de /compact. Um processo novo, com ou sem --continue, leu o arquivo novo.
+
+</details>
+
+<details>
+<summary>Por que o Claude Code ignora o meu managed-settings.json?</summary>
+
+Se a máquina também recebe configurações gerenciadas pelo servidor, do console do claude.ai ou de um gateway, o Claude Code por padrão lê a maioria das chaves, claudeMd e permissions incluídas, só dessa fonte, que tem prioridade maior, e pula o arquivo sem aviso. No nosso teste, um claudeMd e uma regra de deny para Bash no arquivo foram ignorados, e o /status mostrou o arquivo em Skipped sources.
+
+</details>
+
+<details>
+<summary>Como confiro qual fonte de configurações gerenciadas o Claude Code está usando?</summary>
+
+Abra /status numa sessão e leia Setting sources e Skipped sources. O claude doctor acrescenta as entradas que o Claude Code descartou e se as configurações do servidor foram buscadas. Se o seu managed-settings.json aparece em Skipped sources, o claudeMd e as regras de permissão dele não valem naquela máquina.
+
+</details>
+
+<details>
+<summary>Uso a chave claudeMd ou o arquivo /etc/claude-code/CLAUDE.md?</summary>
+
+Os dois carregam antes dos CLAUDE.md de usuário e de projeto. A chave claudeMd mora numa fonte de configurações gerenciadas, então é descartada quando o Claude Code escolhe outra fonte. O arquivo CLAUDE.md gerenciado não é fonte de configurações e, no nosso teste, carregou com uma política do servidor ativa. Para regra que precisa ser imposta, use configurações como permissions.deny na fonte gerenciada que a máquina de fato escolhe.
+
+</details>
+
+<details>
+<summary>Onde deve ficar uma regra que muda toda semana para agentes de código?</summary>
+
+Não só no CLAUDE.md, que a sessão carrega em algum momento e depois decide com a cópia que tem. Imponha regras duras com configurações na fonte gerenciada que a máquina de fato escolhe e mantenha regras que mudam, como um congelamento de release, como fatos datados que o agente consulta logo antes de fazer merge, deploy ou responder um cliente, por exemplo um fato com chave no ValorBrain lido com memory_retrieve ou keyed_facts_as_of.
+
+</details>
+
+## Checklist
+
+- O `/status` em cada tipo de máquina mostra a fonte gerenciada que você acha que distribui, e nenhuma fonte ignorada da qual você dependa.
+- Regras de deny e `claudeMd` ficam na fonte gerenciada que essas máquinas escolhem, ou o `managedSourcesBehavior` está em `"merge"` de propósito.
+- Regra que precisa valer decida o Claude o que decidir é configuração, não frase.
+- Sessões headless de longa duração são reiniciadas ou compactadas depois que uma regra da empresa muda.
+- Regra que muda de uma semana para outra é fato datado que o agente consulta antes de agir, não texto no `CLAUDE.md`.
+
+Fontes, lidas em 15 de dezembro de 2026: documentação do Claude Code, [Memory: deploy organization-wide CLAUDE.md](https://code.claude.com/docs/en/memory#deploy-organization-wide-claude-md), [Deploy managed settings](https://code.claude.com/docs/en/managed-settings), [Server-managed settings](https://code.claude.com/docs/en/server-managed-settings), [Settings](https://code.claude.com/docs/en/settings) e [Settings reference](https://code.claude.com/docs/en/settings-reference); GitHub, issue [#115748](https://github.com/anthropics/claude-code/issues/115748) de anthropics/claude-code.
+
+Próximos: [O que sobrevive à compactação de contexto](/docs/guides/what-survives-context-compaction-agent-sessions), [Agente em cron ou CI](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) para ver com o que uma execução sem ninguém olhando começa, e [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório](/docs/guides/claude-md-agents-md-cursor-rules-one-source).

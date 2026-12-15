@@ -41,6 +41,7 @@
     "save-before-session-ends-stop-hook",
     "memory-notes-subagent-premises",
     "claude-code-separate-accounts-interface-contract",
-    "scheduled-agent-ran-twice-claim-before-side-effects"
+    "scheduled-agent-ran-twice-claim-before-side-effects",
+    "org-claude-md-changes-running-sessions"
   ]
 }
