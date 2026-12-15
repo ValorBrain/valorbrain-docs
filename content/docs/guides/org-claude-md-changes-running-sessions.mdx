@@ -1,6 +1,9 @@
 ---
 title: "Mudou o CLAUDE.md da empresa? O que as sessões abertas ainda veem"
 description: "Mudamos o CLAUDE.md gerenciado do Claude Code com sessões abertas e vimos um managed-settings.json ser ignorado sem aviso. Medido na 2.1.329."
+howto:
+  name: "Conferir qual fonte de configurações gerenciadas o Claude Code usa numa máquina"
+  section: "Como conferir qual fonte gerenciada a máquina usa"
 faq:
   - question: "Uma sessão do Claude Code em andamento pega o CLAUDE.md gerenciado alterado?"
     answer: "Depende de como a sessão roda. No nosso teste no Claude Code 2.1.329, uma sessão interativa no terminal viu o novo /etc/claude-code/CLAUDE.md na mensagem seguinte. Uma sessão headless mantida aberta com entrada stream-json ainda respondia com o texto antigo 15 segundos depois da edição e só viu o novo depois de /compact. Um processo novo, com ou sem --continue, leu o arquivo novo."
@@ -24,8 +27,12 @@ Medimos as duas coisas no Claude Code 2.1.329, em Linux, em 15 de dezembro de 20
 
 O Claude Code tem dois lugares para o texto que a empresa quer em toda sessão, e a [documentação de memória](https://code.claude.com/docs/en/memory#deploy-organization-wide-claude-md) dá a mesma precedência aos dois: eles carregam antes dos `CLAUDE.md` de usuário e de projeto.
 
-- **O arquivo `CLAUDE.md` gerenciado**: `/etc/claude-code/CLAUDE.md` em Linux e WSL, `/Library/Application Support/ClaudeCode/CLAUDE.md` no macOS, `C:\Program Files\ClaudeCode\CLAUDE.md` no Windows. O dev não consegue excluir esse arquivo com `claudeMdExcludes`.
-- **A chave `claudeMd`** nas configurações gerenciadas: o mesmo texto, como string, dentro do `managed-settings.json`, de um perfil de MDM ou das configurações gerenciadas pelo servidor no console do claude.ai. A [referência de configurações](https://code.claude.com/docs/en/settings-reference) diz que ela só vale em configurações gerenciadas e de política.
+<dl>
+<dt>O arquivo `CLAUDE.md` gerenciado</dt>
+<dd>`/etc/claude-code/CLAUDE.md` em Linux e WSL, `/Library/Application Support/ClaudeCode/CLAUDE.md` no macOS, `C:\Program Files\ClaudeCode\CLAUDE.md` no Windows. O dev não consegue excluir esse arquivo com `claudeMdExcludes`.</dd>
+<dt>A chave `claudeMd` nas configurações gerenciadas</dt>
+<dd>O mesmo texto, como string, dentro do `managed-settings.json`, de um perfil de MDM ou das configurações gerenciadas pelo servidor no console do claude.ai. A [referência de configurações](https://code.claude.com/docs/en/settings-reference) diz que ela só vale em configurações gerenciadas e de política.</dd>
+</dl>
 
 A mesma documentação traça a linha a que voltamos no final: configurações para impor regra técnica, `CLAUDE.md` para orientar comportamento. Uma regra de `permissions.deny` é imposta pelo cliente, decida o Claude o que decidir. Uma frase no `CLAUDE.md` é orientação.
 
@@ -78,22 +85,22 @@ Não mudamos o `claudeMd` no console da nossa organização. Todo agente das nos
 - [#115748](https://github.com/anthropics/claude-code/issues/115748), aberta desde 9 de dezembro: no app desktop do Claude, sessões novas da aba Code ficam com as configurações antigas do servidor até o app ser fechado de vez pelo ícone da barra de menus ou da bandeja. Fechar a janela não basta.
 - Nenhuma página diz se um `claudeMd` alterado no console substitui o texto que já está no contexto de uma sessão em andamento. Pelo que vimos com o arquivo numa sessão headless, planeje como se não substituísse.
 
-## Confira as suas máquinas
+## Como conferir qual fonte gerenciada a máquina usa
 
-Em uma máquina de cada tipo de configuração (notebook gerenciado pelo console, notebook com MDM, runner de CI), rode:
+O `/status` diz qual fonte gerenciada o Claude Code escolheu, e o `claude doctor` lista as entradas que ele descartou e se as configurações do servidor foram buscadas. Em uma máquina de cada tipo de configuração (notebook gerenciado pelo console, notebook com MDM, runner de CI):
 
-```bash
-claude doctor 2>&1 | grep -i -A3 -E 'managed|policy'
-```
+1. Rode o `claude doctor` e fique com as linhas sobre configurações gerenciadas:
 
-e abra `/status` numa sessão. O `/status` diz qual fonte gerenciada o Claude Code escolheu, e o `claude doctor` lista as entradas que ele descartou e se as configurações do servidor foram buscadas. No `/status`, leia duas linhas:
+   ```bash
+   claude doctor 2>&1 | grep -i -A3 -E 'managed|policy'
+   ```
 
-- **Setting sources** diz qual fonte gerenciada o Claude Code aplicou.
-- **Skipped sources** (v2.1.242 ou mais nova) diz quais ele ignorou. Se o seu `managed-settings.json` aparece ali, o `claudeMd` e as regras de deny dele não valem naquela máquina.
+2. Abra `/status` numa sessão e leia **Setting sources**. Ela diz qual fonte gerenciada o Claude Code aplicou.
+3. No mesmo `/status`, leia **Skipped sources** (v2.1.242 ou mais nova). Ela diz quais o Claude Code ignorou. Se o seu `managed-settings.json` aparece ali, o `claudeMd` e as regras de deny dele não valem naquela máquina.
 
 O `/status` e o `claude doctor` também avisam quando um arquivo de configurações gerenciadas é um link simbólico que sai de `/etc/claude-code`. O Claude Code aplica a política mesmo assim. Para tirar o aviso, aponte o link para um destino dentro desse diretório.
 
-## Regra que muda toda semana não mora no CLAUDE.md
+## Por que regra que muda toda semana não mora no CLAUDE.md
 
 Todos os resultados acima vêm do mesmo fato: o `CLAUDE.md`, gerenciado ou não, é texto carregado no contexto em algum momento, e a sessão decide com a cópia que tem. Isso funciona para regras que mudam poucas vezes por ano: estilo de código, qual comando de teste rodar, como nomear branches.
 

@@ -1,6 +1,9 @@
 ---
 title: "Changed the org CLAUDE.md? What open sessions still see"
 description: "We changed Claude Code's managed CLAUDE.md under open sessions and ran a managed-settings.json that was skipped without a warning. Measured on 2.1.329."
+howto:
+  name: "Check which managed settings source Claude Code uses on a machine"
+  section: "How to check which managed source a machine uses"
 faq:
   - question: "Does a running Claude Code session pick up a changed managed CLAUDE.md?"
     answer: "It depends on how the session runs. In our test on Claude Code 2.1.329, an interactive terminal session saw the new /etc/claude-code/CLAUDE.md on the next message. A headless session kept open with stream-json input still answered with the old text 15 seconds after the edit and only saw the new one after /compact. A new process, with or without --continue, read the new file."
@@ -24,8 +27,12 @@ We measured both on Claude Code 2.1.329 on Linux on December 15, 2026. This guid
 
 Claude Code has two places for text an organization wants in every session, and the [memory docs](https://code.claude.com/docs/en/memory#deploy-organization-wide-claude-md) give them the same precedence: they load ahead of user and project `CLAUDE.md` files.
 
-- **The managed `CLAUDE.md` file**: `/etc/claude-code/CLAUDE.md` on Linux and WSL, `/Library/Application Support/ClaudeCode/CLAUDE.md` on macOS, `C:\Program Files\ClaudeCode\CLAUDE.md` on Windows. A developer can't exclude it with `claudeMdExcludes`.
-- **The `claudeMd` key** in managed settings: the same text as a string inside `managed-settings.json`, an MDM profile or the server-managed settings from the claude.ai console. The [settings reference](https://code.claude.com/docs/en/settings-reference) says it is honored only in managed and policy settings.
+<dl>
+<dt>The managed `CLAUDE.md` file</dt>
+<dd>`/etc/claude-code/CLAUDE.md` on Linux and WSL, `/Library/Application Support/ClaudeCode/CLAUDE.md` on macOS, `C:\Program Files\ClaudeCode\CLAUDE.md` on Windows. A developer can't exclude it with `claudeMdExcludes`.</dd>
+<dt>The `claudeMd` key in managed settings</dt>
+<dd>The same text as a string inside `managed-settings.json`, an MDM profile or the server-managed settings from the claude.ai console. The [settings reference](https://code.claude.com/docs/en/settings-reference) says it is honored only in managed and policy settings.</dd>
+</dl>
 
 The same docs draw the line we come back to at the end: "Use settings for technical enforcement and CLAUDE.md for behavioral guidance". A `permissions.deny` rule is enforced by the client whatever Claude decides. A sentence in `CLAUDE.md` is guidance.
 
@@ -78,22 +85,22 @@ We didn't change the `claudeMd` in our organization's console. Every agent on ou
 - [#115748](https://github.com/anthropics/claude-code/issues/115748), open since December 9: in the Claude desktop app, new Code tab sessions keep the old server-managed settings until the app is fully quit from the menu bar or tray icon. Closing the window isn't enough.
 - None of the pages says whether a changed `claudeMd` from the console replaces the text already in a running session's context. Given what we saw with the file in a headless session, plan as if it doesn't.
 
-## Check your machines
+## How to check which managed source a machine uses
 
-On one machine per kind of setup (console-managed laptop, MDM laptop, CI runner), run:
+`/status` names the managed source Claude Code selected, and `claude doctor` lists the entries it dropped and whether the server-managed settings were fetched. On one machine per kind of setup (console-managed laptop, MDM laptop, CI runner):
 
-```bash
-claude doctor 2>&1 | grep -i -A3 -E 'managed|policy'
-```
+1. Run `claude doctor` and keep the lines about managed settings:
 
-and open `/status` in a session. `/status` names the managed source Claude Code selected, and `claude doctor` lists the entries it dropped and whether the server-managed settings were fetched. In `/status`, read two lines:
+   ```bash
+   claude doctor 2>&1 | grep -i -A3 -E 'managed|policy'
+   ```
 
-- **Setting sources** names the managed source Claude Code applied.
-- **Skipped sources** (v2.1.242 or later) names the ones it ignored. If your `managed-settings.json` is listed there, its `claudeMd` and deny rules don't apply on that machine.
+2. Open `/status` in a session and read **Setting sources**. It names the managed source Claude Code applied.
+3. In the same `/status`, read **Skipped sources** (v2.1.242 or later). It names the ones Claude Code ignored. If your `managed-settings.json` is listed there, its `claudeMd` and deny rules don't apply on that machine.
 
 `/status` and `claude doctor` also warn when a managed settings file is a symlink that leads outside `/etc/claude-code`. Claude Code still applies the policy. To clear the warning, point the link at a target inside that directory.
 
-## Rules that change every week don't belong in CLAUDE.md
+## Why rules that change every week don't belong in CLAUDE.md
 
 Every result above follows from the same fact: `CLAUDE.md`, managed or not, is text loaded into the context at some point, and a session decides with whatever copy it has. That works for rules that change a few times a year: code style, which test command to run, how to name branches.
 
