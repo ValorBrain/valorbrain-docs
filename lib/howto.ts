@@ -58,7 +58,7 @@ function headingParts(node: Heading): { text: string; anchor?: string } {
   return match ? { text: normalize(raw.slice(0, match.index)), anchor: match[1] } : { text: normalize(raw) };
 }
 
-/** Visible text of a block: paragraphs, list items, table cells and code, one space between blocks. Raw HTML is left out. */
+/** Visible text of a block: paragraphs, list items, table cells and code. Raw HTML is left out. */
 function blockText(node: Nodes): string {
   switch (node.type) {
     case 'html':
@@ -66,15 +66,16 @@ function blockText(node: Nodes): string {
     case 'thematicBreak':
       return '';
     case 'code':
-      return node.value;
+      return node.value.replace(/\s+$/u, '');
     case 'list':
     case 'listItem':
     case 'blockquote':
+      return node.children.map((child) => blockText(child)).filter(Boolean).join('\n\n');
     case 'table':
     case 'tableRow':
       return node.children.map((child) => blockText(child)).filter(Boolean).join(' ');
     default:
-      return toString(node);
+      return normalize(toString(node));
   }
 }
 
@@ -90,7 +91,7 @@ function scopeOf(children: RootContent[], section: string | undefined): RootCont
 
 function listSteps(scope: RootContent[]): ExtractedStep[] | undefined {
   const list = scope.find((node): node is List => node.type === 'list' && node.ordered === true && node.children.length >= MIN_STEPS);
-  return list?.children.map((item) => ({ text: normalize(blockText(item)) }));
+  return list?.children.map((item) => ({ text: blockText(item).replace(/^\n+/u, '') }));
 }
 
 function numbered(node: Heading): { n: number; name: string; anchor?: string } | undefined {
@@ -114,7 +115,7 @@ function headingSteps(scope: RootContent[]): ExtractedStep[] | undefined {
     if (!step || step.n !== steps.length + 1) continue;
     const body: string[] = [];
     for (let j = i + 1; j < scope.length && scope[j].type !== 'heading'; j++) body.push(blockText(scope[j]));
-    steps.push({ name: step.name, text: normalize(body.filter(Boolean).join(' ')) || step.name, anchor: step.anchor });
+    steps.push({ name: step.name, text: body.filter(Boolean).join('\n\n').replace(/^\n+/u, '') || step.name, anchor: step.anchor });
   }
   return steps;
 }
