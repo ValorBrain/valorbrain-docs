@@ -161,7 +161,7 @@ Depois, contra o seu servidor:
 
 O script não cobre servidores stdio; para eles, registre o tamanho do resultado dentro do próprio servidor.
 
-## Como corrigir um resultado que é cortado
+## Como corrigir um resultado grande demais
 
 **Faça o servidor devolver menos, de propósito.** Os limites são por resultado, então a correção que dura está na ferramenta, não na configuração de cada cliente. Devolva os melhores resultados com um trecho curto e um id, e dê ao agente uma segunda ferramenta que traz um item inteiro. Dez resultados de 300 caracteres são 3 KB e passam em qualquer lugar; o agente pede o resultado 17 quando precisar.
 

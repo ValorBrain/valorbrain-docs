@@ -161,7 +161,7 @@ Then, against your own server:
 
 The script does not cover stdio servers; for those, log the length of the result inside the server.
 
-## How to fix a result that gets cut
+## How to fix a result that is too large
 
 **Make the server return less, on purpose.** The limits are per result, so the lasting fix is in the tool, not in every client's settings. Return the top matches with a short snippet and an id, and give the agent a second tool that fetches one item in full. Ten matches of 300 characters is 3 KB and passes everywhere; the agent asks for match 17 when it needs it.
 
