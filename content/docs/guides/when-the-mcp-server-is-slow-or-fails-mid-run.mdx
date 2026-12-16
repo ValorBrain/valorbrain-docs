@@ -1,6 +1,9 @@
 ---
 title: "O run saiu com 0 e nada foi salvo: MCP lento ou fora do ar"
 description: "O que Claude Code e Codex fazem quando o servidor MCP dá 500, trava ou cai no meio do run, medido em 23 runs, e a trava que faz a perda falhar o job."
+howto:
+  name: "Fazer um job agendado do Claude Code falhar quando a gravação na memória MCP falhou"
+  section: "Como fazer o job falhar com uma trava que lê o stream"
 faq:
   - question: "O claude -p sai com erro quando uma chamada de ferramenta MCP falha?"
     answer: "Não. No nosso laboratório, em 30 de novembro de 2026, com o Claude Code 2.1.329, o código de saída foi 0 nos dez runs em que a nota não foi salva: HTTP 500, 429 e 401, socket fechado, gravação rejeitada, timeout e servidor que nunca conectou. O modelo disse isso na última frase todas as vezes. Um job que confere só o código de saída registra os dez como sucesso."
@@ -123,7 +126,7 @@ O Codex, com o mesmo servidor em `~/.codex/config.toml`. O nosso Codex não esta
 
 **6. O Codex não esperou um servidor opcional, e esperou mais que o documentado por um obrigatório.** Sem `required = true`, o run seguiu com o handshake de 15 segundos ainda aberto, como diz a tolerância de 1 segundo da página dele. Com `required = true`, um handshake de 15 segundos foi esperado e um de 40 falhou "after 30s", onde a página dá um padrão de 10. Com `startup_timeout_sec = 5` falhou depois de 5. Se o número importa para você, defina o número e não conte com o padrão.
 
-## Ponha um teto na chamada muda
+## Como pôr um teto na chamada muda
 
 Adicione `timeout`, em milissegundos, na entrada do servidor. É a configuração que transformou um run de 308 segundos num de 18:
 
@@ -166,7 +169,7 @@ tool_timeout_sec = 30
 
 O `required = true` é o que transforma um servidor que não subiu num run que não começa: saída 1 e uma linha com o nome do servidor e o motivo. Sem ele, o nosso run não esperou um servidor que precisava de 15 segundos. O `startup_timeout_sec` foi obedecido quando definimos. O `tool_timeout_sec` está documentado com padrão de 60 segundos; não conseguimos medir, porque uma chamada de ferramenta precisa de um Codex logado.
 
-## Uma trava que lê o stream
+## Como fazer o job falhar com uma trava que lê o stream
 
 O código de saída não vai contar, então leia o run. O `--output-format stream-json --verbose` escreve um evento JSON por linha: o evento `init` traz o status de cada servidor, cada chamada de ferramenta tem um id, e cada resultado de ferramenta diz se foi erro. Este script faz o job falhar quando o servidor não estava conectado no início, ou quando a última chamada a uma das ferramentas dele terminou em erro:
 
@@ -209,6 +212,12 @@ Rodamos o script sobre a saída de todos os runs do Claude Code do laboratório,
 | A primeira gravação falhou, a nova tentativa funcionou (próxima seção) | `ok: memory connected, 3 calls, 1 failed and recovered` | 0 |
 
 O que ela não pega: um run em que o modelo nem chamou o servidor, e um servidor que responde sucesso e não guarda nada. Ela lê só a saída do `claude -p`; não escrevemos a equivalente para o Codex.
+
+Então, em cada job agendado que grava na memória:
+
+1. Rode o `claude -p` com `--output-format stream-json --verbose` e mande a saída para um arquivo, o `run.jsonl` acima.
+2. Salve o script acima como `check-memory-run.sh`, torne-o executável e rode `./check-memory-run.sh run.jsonl memory` logo depois do `claude -p`, com o nome do seu servidor na config como segundo argumento.
+3. Deixe o código de saída da trava ser o do job: 2 quer dizer que o servidor não estava conectado quando o run começou, 3 quer dizer que a última chamada a uma das ferramentas dele terminou em erro.
 
 ## Diga ao agente o que fazer quando uma gravação falha
 

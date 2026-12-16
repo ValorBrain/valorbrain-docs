@@ -1,6 +1,9 @@
 ---
 title: "Claude Code encerra sem salvar: um hook que pede antes"
 description: "O CLAUDE.md manda salvar a cada veredito e a sessão acaba sem isso. Hook de Stop que pede uma vez, nota para a próxima sessão e 9 testes no Claude Code 2.1.329."
+howto:
+  name: "Instalar um hook do Claude Code que pede para salvar na memória antes de a sessão acabar"
+  section: "Como instalar o script"
 faq:
   - question: "Por que o Claude Code encerra a sessão sem salvar na memória, mesmo com o CLAUDE.md mandando?"
     answer: "Uma regra no CLAUDE.md ou num arquivo de memória é uma instrução para o modelo, e o modelo decide quando segui-la. Nada no Claude Code confere se um salvamento aconteceu antes de um turno ou de uma sessão terminar. A issue #108351, que relatava isso, foi fechada como duplicata da #108349, que segue aberta, e a #114641 reabriu o assunto em 6 de dezembro de 2026. Para o salvamento virar condição e não pedido, confira num hook."
@@ -37,7 +40,7 @@ Quatro eventos de hook importam aqui, e cada um se comporta de um jeito. Pela [r
 
 Dois detalhes decidem como a checagem tem de ser escrita. Um hook de `Stop` recebe `stop_hook_active: true` quando o Claude já está continuando por causa de um stop hook. O Claude Code encerra o turno de qualquer jeito depois de 8 continuações seguidas (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` muda isso), mas a contagem zera a cada vez que o Claude chama uma ferramenta. Um hook que bloqueia toda vez por um salvamento que continua falhando nunca chega a esse limite: cada nova tentativa é uma chamada de ferramenta, e o turno pode seguir até alguém interromper. Por isso o script bloqueia uma vez só e lê o `stop_hook_active`. E numa sessão interativa o `Stop` roda no fim de cada resposta, não só da última, então uma checagem ali pede depois de cada turno que trabalhou sem salvar. É o que "depois de cada veredito" quer dizer, então é o comportamento certo, mas ele só deve disparar quando houver o que salvar.
 
-## O script
+## Como instalar o script
 
 O [`save-guard.py`](/guides/save-guard.py) é um arquivo para cinco eventos, Python 3.8 ou mais novo, só biblioteca padrão:
 
@@ -73,6 +76,12 @@ Depois, o `.claude/settings.json`:
 
 O `timeout: 5` no `SessionEnd` sobe o orçamento de 1,5 segundo, que um Python frio num disco lento pode gastar inteiro. Se o seu tracker é um arquivo, defina a variável no ambiente em que o Claude Code começa, por exemplo `SAVE_GUARD_FILE=TRACKER.md claude`. O estado fica em `.claude/save-guard/`; quem grava é o processo do hook, não uma chamada de ferramenta do Claude, então as checagens de caminho protegido do `.claude/` não se aplicam.
 
+Então, em cada repositório onde as sessões devem salvar antes de acabar:
+
+1. Baixe o `save-guard.py` para `.claude/hooks/` e ponha `.claude/save-guard/` no `.gitignore`, com os três comandos acima.
+2. Adicione os cinco eventos no `.claude/settings.json`, com `timeout: 5` no `SessionEnd`.
+3. Deixe o `SAVE_GUARD_TOOLS` sem definir se o padrão já casa com a sua ferramenta de salvar (`memory_store`, `upsert_keyed_fact` e `add_observations` casam). Se não casa, defina-o com a sua ferramenta, ou defina `SAVE_GUARD_FILE` com o seu arquivo de tracker, no ambiente em que o Claude Code começa.
+
 ## O que medimos
 
 Rodamos o Claude Code 2.1.329 no Linux com `claude -p` contra uma Messages API falsa local. O servidor falso toca um roteiro fixo de turnos do modelo (uma chamada `Bash` que imprime o veredito de uma revisão, depois "done", depois o que o caso pede), então nenhum modelo foi chamado e o que muda entre as execuções são só os hooks. A ferramenta de salvar era o `memory_store` de um servidor MCP local por HTTP, que podia responder normal ou com `isError`. Cada execução teve um repositório git novo e uma pasta de config nova, em 7 de dezembro de 2026.
@@ -93,7 +102,7 @@ O caso 1 é a issue: uma execução pode terminar limpa, com exit 0, sem deixar 
 
 No terminal, um bloqueio de hook de `Stop` aparece como "stop hook problem", e no `claude -p` o motivo chega ao modelo como "Stop hook blocking error from command: ...". Nenhum dos dois é erro no seu hook; é o rótulo que o Claude Code dá a um bloqueio.
 
-## Onde salvar, para a próxima sessão achar
+## Como salvar para a próxima sessão achar
 
 O hook confere que um salvamento aconteceu. Para onde o salvamento vai decide quem consegue ler.
 

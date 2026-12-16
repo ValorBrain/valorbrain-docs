@@ -190,6 +190,10 @@ HOWTO_REQUIRED = {
     "/en/docs/guides/decisions-across-repositories-what-agents-read": 3,
     "/docs/guides/memory-mcp-server-context-cost": 3,
     "/en/docs/guides/memory-mcp-server-context-cost": 3,
+    "/docs/guides/when-the-mcp-server-is-slow-or-fails-mid-run": 3,
+    "/en/docs/guides/when-the-mcp-server-is-slow-or-fails-mid-run": 3,
+    "/docs/guides/save-before-session-ends-stop-hook": 3,
+    "/en/docs/guides/save-before-session-ends-stop-hook": 3,
 }
 HOWTO_FORBIDDEN = {
     "/docs/guides/claude-side-sessions-cant-write-dotclaude",
