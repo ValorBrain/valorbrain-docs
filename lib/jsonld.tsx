@@ -40,7 +40,7 @@ export const ORGANIZATION_EMAIL = 'valorbrain@valor.digital';
  * Agent Readiness audit counts a schema telephone only when the same text is
  * visible on the page. Same value as valorbrain-site `src/lib/jsonld.ts`.
  */
-export const ORGANIZATION_TELEPHONE = '+55 47 9178-7270';
+export const ORGANIZATION_TELEPHONE = '+55 47 99178-7270';
 const ORGANIZATION_SAME_AS = ['https://github.com/ValorBrain', 'https://www.instagram.com/valorbra.in/'];
 const FOUNDER_SAME_AS = ['https://www.linkedin.com/in/gustavoiucksh/', 'https://x.com/iucksh'];
 

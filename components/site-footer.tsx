@@ -19,10 +19,12 @@ const footerCopy = {
 
 // The company's WhatsApp, the business number the team answers (not a person's own phone).
 // Same number as valorbrain.com.br src/content/sales-channels.ts; scripts/check-seo.py checks the link.
+// The link carries the account's JID, registered before the ninth digit; the text is the phone
+// with the 9 after the area code (#563), and check-contact.py fails a build that publishes it without.
 // WHATSAPP_DISPLAY is also the Organization telephone of the JSON-LD (ORGANIZATION_TELEPHONE in
 // lib/jsonld.tsx), word for word: the audit counts the schema phone only when this text matches it.
 const WHATSAPP_URL = 'https://wa.me/554791787270';
-const WHATSAPP_DISPLAY = '+55 47 9178-7270';
+const WHATSAPP_DISPLAY = '+55 47 99178-7270';
 
 export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const copy = footerCopy[locale === 'en' ? 'en' : 'pt'];

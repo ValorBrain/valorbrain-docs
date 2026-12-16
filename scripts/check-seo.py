@@ -108,7 +108,7 @@ CONTACT_WHATSAPP = "https://wa.me/554791787270"
 ORGANIZATION_ID = "https://valorbrain.com.br/#organization"
 ORGANIZATION_EMAIL = "valorbrain@valor.digital"
 # The business WhatsApp (CONTACT_WHATSAPP) as the footer shows it; ORGANIZATION_TELEPHONE in lib/jsonld.tsx.
-ORGANIZATION_TELEPHONE = "+55 47 9178-7270"
+ORGANIZATION_TELEPHONE = "+55 47 99178-7270"
 # The description valorbrain.com.br / valorbrain.si give the same @id, per language (IDENTITY_BY_LANG in
 # lib/jsonld.tsx). With it and the ContactPoint the Organization has 6 of the 7 fields the Agent Readiness
 # schema-completeness counts (86%, "strong"); without them it had 4 (57%, page score 55).
