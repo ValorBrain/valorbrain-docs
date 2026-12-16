@@ -214,7 +214,7 @@ What it does not catch: a run where the model never called the server at all, an
 So, in each scheduled job that writes to memory:
 
 1. Run `claude -p` with `--output-format stream-json --verbose` and send the output to a file, `run.jsonl` above.
-2. Run `./check-memory-run.sh run.jsonl memory` right after it, with your server's name in the config as the second argument.
+2. Save the script above as `check-memory-run.sh`, make it executable, and run `./check-memory-run.sh run.jsonl memory` right after `claude -p`, with your server's name in the config as the second argument.
 3. Let the gate's exit code be the job's: 2 means the server was not connected when the run started, 3 means the last call to one of its tools ended in an error.
 
 ## Tell the agent what to do when a write fails
