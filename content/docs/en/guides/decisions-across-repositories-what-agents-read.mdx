@@ -1,6 +1,9 @@
 ---
 title: "A decision in one repo, an agent in another"
 description: "What Claude Code, Codex and Grok Build read outside your repo, tested with --add-dir, imports, symlinks and a parent folder, and where shared rules go."
+howto:
+  name: "Check which cross-repository decisions your coding agents load"
+  section: "How to check what your agents load in ten minutes"
 faq:
   - question: "Does Claude Code load AGENTS.md from a repository added with --add-dir?"
     answer: "No. On December 1, 2026, with Claude Code 2.1.329, launching from web with --add-dir ../api loaded nothing from api. Adding CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 makes api/CLAUDE.md load, and api/AGENTS.md still stays out, which matches the documentation. A repository that moved to AGENTS.md so every tool reads one file is the one that disappears."
@@ -79,7 +82,7 @@ claude -p hi --settings ./instructions-log.json --debug-file ./debug.log
 
 **5. Even the cases that load read whatever is on disk.** The `api` checkout next to `web` on a laptop is as old as its last `git pull`. If it was cloned three weeks ago, the agent gets the rule as it was three weeks ago, with no date on the line to tell it so.
 
-## Where a cross-repository decision goes
+## How to decide where a cross-repository decision goes
 
 Split decisions by who has to see them.
 
@@ -100,7 +103,7 @@ For the right column there are three honest options.
 
 Whichever you pick, add a gate for what must not happen. A check in the `web` repository's CI that fails on a new reference to `/v1/orders` stops the call. A sentence, in a file or in a memory, does not.
 
-## Check what your agents load: ten minutes
+## How to check what your agents load in ten minutes
 
 Save this as `instructions-log.json` anywhere:
 
@@ -133,7 +136,11 @@ grep -o 'AGENTS.md loaded: .*' /tmp/cc-debug.log
 
 The log lists every `CLAUDE.md`, rule and import that loaded, with `load_reason` (`session_start` or `include`) and the file that imported it. The `grep` shows the `AGENTS.md` files the built-in reader loaded, which the hook does not report. For Codex, ask the same question in `codex exec` and compare the answer with the files you expected.
 
-Then write down, for each decision that crosses repositories, which of your repositories can see it. Any blank cell is a frozen endpoint waiting to be called.
+Then, for each decision that crosses repositories:
+
+1. Look for it in what each session loaded: the hook log for `CLAUDE.md` files, rules and imports, the `grep` line for `AGENTS.md`, the `codex exec` answer for Codex.
+2. Write down which of your repositories can see it. Any blank cell is a frozen endpoint waiting to be called.
+3. Move each decision with a blank cell to one of the three places in the section above, and add a CI gate for what must not happen.
 
 ## The same setup with ValorBrain
 

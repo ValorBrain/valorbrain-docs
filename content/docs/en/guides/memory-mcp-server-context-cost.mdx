@@ -1,6 +1,9 @@
 ---
 title: "What a memory MCP server costs in context"
 description: "Its tool definitions ride in every session of every agent. An 89-line script that measures tools/list on any MCP server, plus ValorBrain's own numbers."
+howto:
+  name: "Measure what an MCP server's tool definitions cost in context"
+  section: "How to measure a server's tool definitions"
 faq:
   - question: "How many tokens does a memory MCP server add to each session?"
     answer: "Measured on November 28, 2026: ValorBrain's default toolset has 36 tools whose definitions come to about 6,767 estimated tokens, plus about 670 for the server instructions. The reference memory server has 9 tools at about 2,012. The estimates are characters divided by four; in Claude Code, /context gives the real number."
@@ -33,7 +36,7 @@ Two answers from the server can reach the model before the first message:
 
 Both are fixed: they do not depend on the task. What a tool call returns is the variable part, and it is the one you already control with limits and budgets.
 
-## Measure it
+## How to measure a server's tool definitions
 
 The script is a single file with no dependencies. It speaks MCP over Streamable HTTP or stdio, calls `initialize` and `tools/list`, and prints the sizes. Read it before you run it, since it will hold your token: [mcp-tools-cost.mjs](/guides/mcp-tools-cost.mjs).
 
@@ -66,6 +69,12 @@ largest five:
 The token figures are characters divided by four. That is an estimate, and the real count depends on the model's tokenizer and on how the harness wraps each definition. Use the estimate to compare servers and settings. For the real number in a Claude Code session, run `/context`.
 
 `SHOW_INSTRUCTIONS=1` also prints the instructions text. You will want it further down.
+
+So, for each server your agents load:
+
+1. Run the script against it, with `MCP_URL` and `MCP_TOKEN` for a remote server or `--` and the command for a stdio one.
+2. Note the definitions and server instructions lines: they are the fixed part, the same whatever the task.
+3. In a Claude Code session, run `/context` for the real number, since the script's tokens are characters divided by four.
 
 ## Two servers, measured
 
@@ -126,7 +135,7 @@ Those nine definitions measure 9,135 characters, about 2,284 estimated tokens, a
 
 **Grok Build**: in the Agents Window's two MCP pages and the Terminal UI's MCP servers page, we found no setting for deferral or for a tool limit. Trimming is by hand. The help page says "Toggle tools on or off by clicking the tool name in the tools list at the top of the chat panel", and the docs page says a disabled server "won't load or appear in chat", which it suggests for "reducing tool clutter". Enterprise admins can set an MCP policy for the team.
 
-## The catch for a memory server
+## Why deferral is harder on a memory server
 
 Deferral fits most servers well. The user mentions a ticket, the model searches for ticket tools, the definition loads. Nobody opens a session by asking the agent to consult the team's memory. The agent is asked what the staging database is called, and it has to know, without being told, that there is a place to look before it answers. With definitions deferred, what it has to go on is a list of tool names and the server instructions.
 

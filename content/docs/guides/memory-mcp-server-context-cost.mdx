@@ -1,6 +1,9 @@
 ---
 title: "Quanto um servidor MCP de memória custa em contexto"
 description: "As definições de ferramentas pesam em toda sessão de todo agente. Um script de 89 linhas que mede o tools/list de qualquer MCP e os números do ValorBrain."
+howto:
+  name: "Medir quanto as definições de ferramentas de um servidor MCP custam em contexto"
+  section: "Como medir as definições de ferramentas de um servidor"
 faq:
   - question: "Quantos tokens um servidor MCP de memória soma a cada sessão?"
     answer: "Medido em 28 de novembro de 2026: o conjunto padrão do ValorBrain tem 36 ferramentas, com definições de uns 6.767 tokens estimados, mais uns 670 das instruções do servidor. O servidor de memória de referência tem 9 ferramentas, com uns 2.012. As estimativas são caracteres divididos por quatro; no Claude Code, o /context dá o número real."
@@ -33,7 +36,7 @@ Duas respostas do servidor podem chegar ao modelo antes da primeira mensagem:
 
 As duas são fixas: não dependem da tarefa. O que uma chamada de ferramenta devolve é a parte variável, e é a que você já controla com limites e orçamentos.
 
-## Meça
+## Como medir as definições de ferramentas de um servidor
 
 O script é um arquivo só, sem dependências. Fala MCP por Streamable HTTP ou por stdio, chama `initialize` e `tools/list` e imprime os tamanhos. Leia antes de rodar, porque ele vai receber o seu token: [mcp-tools-cost.mjs](/guides/mcp-tools-cost.mjs).
 
@@ -66,6 +69,12 @@ largest five:
 Os tokens são caracteres divididos por quatro. É uma estimativa: a contagem real depende do tokenizador do modelo e de como o harness embrulha cada definição. Use a estimativa para comparar servidores e configurações. Para o número real numa sessão do Claude Code, rode `/context`.
 
 Com `SHOW_INSTRUCTIONS=1` ele também imprime o texto das instruções. Você vai precisar dele mais abaixo.
+
+Então, para cada servidor que os seus agentes carregam:
+
+1. Rode o script contra ele, com `MCP_URL` e `MCP_TOKEN` para um servidor remoto ou `--` e o comando para um stdio.
+2. Anote as linhas das definições e das instruções do servidor: são a parte fixa, a mesma qualquer que seja a tarefa.
+3. Numa sessão do Claude Code, rode `/context` para o número real, já que os tokens do script são caracteres divididos por quatro.
 
 ## Dois servidores, medidos
 
@@ -126,7 +135,7 @@ Essas nove definições medem 9.135 caracteres, uns 2.284 tokens estimados, um t
 
 **Grok Build**: nas duas páginas de MCP da Agents Window e na página de servidores MCP da Terminal UI, não encontramos configuração de adiamento nem de limite de ferramentas. O corte é à mão. A página de ajuda diz "Toggle tools on or off by clicking the tool name in the tools list at the top of the chat panel", e a de documentação diz que um servidor desativado "won't load or appear in chat", o que ela sugere para "reducing tool clutter". No plano Enterprise, o admin pode definir uma política de MCP para o time.
 
-## A pegadinha para um servidor de memória
+## Por que adiar as definições pesa mais num servidor de memória
 
 O adiamento serve bem à maioria dos servidores. O usuário cita um ticket, o modelo busca as ferramentas de ticket, a definição carrega. Só que ninguém abre uma sessão pedindo ao agente que consulte a memória do time. Perguntam como se chama o banco de staging, e ele precisa saber, sem ninguém avisar, que existe um lugar para olhar antes de responder. Com as definições adiadas, o que ele tem em mãos é uma lista de nomes de ferramenta e as instruções do servidor.
 

@@ -1,6 +1,9 @@
 ---
 title: "Your MCP server ships a skill. Which sessions load it?"
 description: "Skills over MCP is in beta in Claude Code and off by default on Team plans. claude -p, CI, the Agent SDK and gateways never load it. A preflight script."
+howto:
+  name: "Check that a Claude Code session will load skills from your MCP server"
+  section: "How to check a session before you count on it"
 faq:
   - question: "Does claude -p load skills from an MCP server?"
     answer: "No. Anthropic's docs list claude -p, GitHub Actions, the Agent SDK, cloud sessions and claude remote-control server mode among the sessions where MCP skills are not supported. A rule a CI job must follow belongs in the committed instruction file or in a tool result."
@@ -59,7 +62,7 @@ The same row catches organizations that followed Anthropic's own recipe to [turn
 
 A clean CI container is a first session on every run, so it starts without the flags an earlier session saved. On a runner, though, `claude -p` already rules skills out.
 
-## Two switches on Team and Enterprise
+## How to turn MCP skills on for Team and Enterprise
 
 The docs split servers in two, and each half has its own switch:
 
@@ -97,7 +100,7 @@ The `allow` rule has a catch for teams. It works in user or managed settings, fo
 
 Anthropic scans skills from some connectors before a version loads. It "doesn't scan skills from other connectors or servers, including Directory servers added with `claude mcp add`". The changelog puts the consequence plainly: "a skill can direct Claude to run code, so use servers you trust".
 
-## Check a session before you count on it
+## How to check a session before you count on it
 
 [`mcp-skills-preflight.py`](/guides/mcp-skills-preflight.py) checks the conditions from the table above that can be read from outside Claude Code. That's the CLI version, the four flag-fetching variables (plus `DISABLE_GROWTHBOOK`, the older name of `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`), cloud provider variables, `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN`, each in the shell and in the `env` block of every settings file, managed ones included. Then `apiKeyHelper` in the settings files, `disableDirectMcpSkills` in this machine's managed files, a CI environment and the model setting. It prints variable names, file paths, the CLI version and the model name, never a token, a URL or any other value, and uses only the standard library. Run it where the session runs: your shell, the dev container, the CI step.
 
@@ -130,6 +133,12 @@ exit=1
 ```
 
 The script can't see your plan, how you signed in, MDM profiles or server-managed settings. Inside Claude Code, `/status` shows a **Features** row when a variable turned flag fetching off, and `/skills` lists what actually loaded. `claude --debug=mcp` logs the rest.
+
+So, for each place your team's sessions run:
+
+1. Run `python3 mcp-skills-preflight.py` there (your shell, the dev container, the CI step) and clear every `BLOCK` line; it exits 0 when there are none.
+2. Inside Claude Code, read the **Features** row of `/status` and the **Protocol** row of `/mcp`, which confirm what the script can't see from outside.
+3. Run `/skills` to see what actually loaded, and `claude --debug=mcp` when a skill you expected isn't there.
 
 ## What a skill is good for, and what it can't carry
 
