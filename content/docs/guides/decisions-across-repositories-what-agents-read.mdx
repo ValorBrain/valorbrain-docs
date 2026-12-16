@@ -1,6 +1,9 @@
 ---
 title: "A decisão num repositório, o agente em outro"
 description: "O que Claude Code, Codex e Grok Build leem fora do repositório aberto, medido com --add-dir, imports, symlinks e pasta-pai, e onde guardar a regra entre repos."
+howto:
+  name: "Conferir quais decisões entre repositórios os seus agentes de código carregam"
+  section: "Como conferir o que seus agentes carregam em dez minutos"
 faq:
   - question: "O Claude Code carrega o AGENTS.md de um repositório adicionado com --add-dir?"
     answer: "Não. Em 1º de dezembro de 2026, com o Claude Code 2.1.329, abrir no web com --add-dir ../api não carregou nada do api. Somando CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1, o api/CLAUDE.md carrega e o api/AGENTS.md continua de fora, como a documentação diz. O repositório que migrou para AGENTS.md para toda ferramenta ler um arquivo só é justamente o que some."
@@ -79,7 +82,7 @@ claude -p hi --settings ./instructions-log.json --debug-file ./debug.log
 
 **5. Até os casos que carregam leem o que está no disco.** O checkout do `api` ao lado do `web` num notebook tem a idade do último `git pull`. Se foi clonado há três semanas, o agente recebe a regra como ela era há três semanas, sem uma data na linha para avisar.
 
-## Onde fica uma decisão entre repositórios
+## Como decidir onde fica uma decisão entre repositórios
 
 Separe as decisões por quem precisa vê-las.
 
@@ -100,7 +103,7 @@ Para a coluna da direita há três opções honestas.
 
 Qualquer que seja a escolha, ponha uma trava no que não pode acontecer. Um check no CI do repositório `web` que falha com uma nova referência a `/v1/orders` barra a chamada. Uma frase, num arquivo ou numa memória, não barra.
 
-## Confira o que seus agentes carregam: dez minutos
+## Como conferir o que seus agentes carregam em dez minutos
 
 Salve isto como `instructions-log.json` em qualquer lugar:
 
@@ -133,7 +136,11 @@ grep -o 'AGENTS.md loaded: .*' /tmp/cc-debug.log
 
 O log lista cada `CLAUDE.md`, regra e import que carregou, com o `load_reason` (`session_start` ou `include`) e o arquivo que o importou. O `grep` mostra os `AGENTS.md` que o leitor embutido carregou, que o hook não informa. No Codex, faça a mesma pergunta num `codex exec` e compare a resposta com os arquivos que você esperava.
 
-Depois anote, para cada decisão que atravessa repositórios, quais repositórios conseguem vê-la. Cada célula vazia é um endpoint congelado esperando ser chamado.
+Depois, para cada decisão que atravessa repositórios:
+
+1. Procure a decisão no que cada sessão carregou: o log do hook para `CLAUDE.md`, regras e imports, a linha do `grep` para o `AGENTS.md`, a resposta do `codex exec` para o Codex.
+2. Anote quais dos seus repositórios conseguem vê-la. Cada célula vazia é um endpoint congelado esperando ser chamado.
+3. Leve cada decisão com célula vazia para uma das três opções da seção acima, e ponha uma trava no CI para o que não pode acontecer.
 
 ## O mesmo cenário com o ValorBrain
 

@@ -184,6 +184,12 @@ HOWTO_REQUIRED = {
     "/en/docs/guides/secrets-coding-agents-write-into-repo-files": 3,
     "/docs/guides/claude-dispatch-retirement-what-to-save": 3,
     "/en/docs/guides/claude-dispatch-retirement-what-to-save": 3,
+    "/docs/guides/mcp-skills-which-team-sessions-load-them": 3,
+    "/en/docs/guides/mcp-skills-which-team-sessions-load-them": 3,
+    "/docs/guides/decisions-across-repositories-what-agents-read": 3,
+    "/en/docs/guides/decisions-across-repositories-what-agents-read": 3,
+    "/docs/guides/memory-mcp-server-context-cost": 3,
+    "/en/docs/guides/memory-mcp-server-context-cost": 3,
 }
 HOWTO_FORBIDDEN = {
     "/docs/guides/claude-side-sessions-cant-write-dotclaude",

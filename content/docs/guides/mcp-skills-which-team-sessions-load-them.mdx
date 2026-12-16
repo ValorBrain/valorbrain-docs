@@ -1,6 +1,9 @@
 ---
 title: "Seu servidor MCP entrega uma skill. Quais sessões carregam?"
 description: "Skills over MCP está em beta no Claude Code. No plano Team vem desligado, e claude -p, CI, o Agent SDK e gateways de LLM nunca carregam. Um script de checagem."
+howto:
+  name: "Conferir se uma sessão do Claude Code vai carregar as skills do seu servidor MCP"
+  section: "Como conferir uma sessão antes de contar com ela"
 faq:
   - question: "O claude -p carrega skills de um servidor MCP?"
     answer: "Não. A documentação da Anthropic põe claude -p, GitHub Actions, Agent SDK, sessões na nuvem e claude remote-control em modo servidor entre as sessões em que skills MCP não têm suporte. Regra que um job de CI precisa seguir vai no arquivo de instruções versionado ou num resultado de ferramenta."
@@ -59,7 +62,7 @@ A mesma linha pega as organizações que seguiram a receita da própria Anthropi
 
 Um container de CI limpo é primeira sessão em todo run, então começa sem as flags que uma sessão anterior salvou. Num runner, porém, o `claude -p` já tira as skills do jogo.
 
-## Duas chaves no Team e no Enterprise
+## Como ligar as skills de MCP no Team e no Enterprise
 
 A documentação divide os servidores em dois, e cada metade tem a sua chave:
 
@@ -97,7 +100,7 @@ A regra `allow` tem um porém para times. Ela vale em configurações de usuári
 
 A Anthropic analisa skills de alguns connectors antes de uma versão carregar. Ela "doesn't scan skills from other connectors or servers, including Directory servers added with `claude mcp add`". O changelog diz a consequência sem rodeio: "a skill can direct Claude to run code, so use servers you trust".
 
-## Confira uma sessão antes de contar com ela
+## Como conferir uma sessão antes de contar com ela
 
 [`mcp-skills-preflight.py`](/guides/mcp-skills-preflight.py) confere as condições da tabela que dá para ler de fora do Claude Code: a versão da CLI, as quatro variáveis da busca de flags (mais `DISABLE_GROWTHBOOK`, o nome antigo de `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`), as variáveis de provedor de nuvem, `ANTHROPIC_BASE_URL` e `ANTHROPIC_AUTH_TOKEN`, cada uma no shell e no bloco `env` de todo arquivo de configuração, gerenciados inclusive. Depois, `apiKeyHelper` nos arquivos de configuração, `disableDirectMcpSkills` nos arquivos gerenciados da máquina, ambiente de CI e a configuração de modelo. Ele imprime nomes de variáveis, caminhos de arquivo, a versão da CLI e o nome do modelo, nunca um token, uma URL ou outro valor, e usa só a biblioteca padrão. Rode onde a sessão roda: no seu shell, no dev container, no passo do CI.
 
@@ -130,6 +133,12 @@ exit=1
 ```
 
 O script não enxerga o seu plano, como você entrou, perfis MDM nem configurações gerenciadas pelo servidor. Dentro do Claude Code, o `/status` mostra uma linha **Features** quando alguma variável desligou a busca de flags, e o `/skills` lista o que carregou de fato. O `claude --debug=mcp` registra o resto.
+
+Então, em cada lugar onde as sessões do time rodam:
+
+1. Rode `python3 mcp-skills-preflight.py` ali (no seu shell, no dev container, no passo do CI) e resolva cada linha `BLOCK`; ele sai com 0 quando não sobra nenhuma.
+2. Dentro do Claude Code, procure no `/status` uma linha **Features**, que aparece quando alguma variável desligou a busca de flags, e na página do servidor em `/mcp` uma linha **Protocol**: sem ela, o servidor não fala a revisão 2026-07-28 do MCP ou mais nova.
+3. Rode `/skills` para ver o que carregou de fato, e `claude --debug=mcp` quando faltar uma skill que você esperava.
 
 ## Para que serve uma skill, e o que ela não carrega
 
