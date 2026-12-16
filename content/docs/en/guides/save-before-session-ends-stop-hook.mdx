@@ -80,7 +80,7 @@ So, in each repository where sessions should save before they end:
 
 1. Download `save-guard.py` into `.claude/hooks/` and add `.claude/save-guard/` to `.gitignore`, with the three commands above.
 2. Add the five events to `.claude/settings.json`, with `timeout: 5` on `SessionEnd`.
-3. Make `SAVE_GUARD_TOOLS` match your save tool, or set `SAVE_GUARD_FILE` to your tracker file, in the environment Claude Code starts with.
+3. Leave `SAVE_GUARD_TOOLS` unset if the default pattern already matches your save tool (`memory_store`, `upsert_keyed_fact` and `add_observations` do). If it doesn't, set it to your tool, or set `SAVE_GUARD_FILE` to your tracker file, in the environment Claude Code starts with.
 
 ## What we measured
 

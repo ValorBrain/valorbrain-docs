@@ -216,7 +216,7 @@ O que ela não pega: um run em que o modelo nem chamou o servidor, e um servidor
 Então, em cada job agendado que grava na memória:
 
 1. Rode o `claude -p` com `--output-format stream-json --verbose` e mande a saída para um arquivo, o `run.jsonl` acima.
-2. Rode `./check-memory-run.sh run.jsonl memory` logo depois, com o nome do seu servidor na config como segundo argumento.
+2. Salve o script acima como `check-memory-run.sh`, torne-o executável e rode `./check-memory-run.sh run.jsonl memory` logo depois do `claude -p`, com o nome do seu servidor na config como segundo argumento.
 3. Deixe o código de saída da trava ser o do job: 2 quer dizer que o servidor não estava conectado quando o run começou, 3 quer dizer que a última chamada a uma das ferramentas dele terminou em erro.
 
 ## Diga ao agente o que fazer quando uma gravação falha
