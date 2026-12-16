@@ -96,13 +96,13 @@ lines that read like team rules or decisions: 4
   acc-1111/org-2222/agent/memory/preferences.md:2 [always] Always run the test suite before opening a pull request in the api repo.
 ```
 
+The third line is the reminder that memory exports carry whatever Claude wrote down. If a credential shows up, rotate it before the export goes anywhere; [The password your coding agent wrote down](/en/docs/guides/secrets-coding-agents-write-into-repo-files) has a sweep for the other places agents leave them.
+
 Then, before you press either button:
 
-1. Run `python3 dispatch-data-check.py` on the folder, or on the zip from **Download files**, and note every note or chat log flagged as over a limit.
+1. Run `python3 dispatch-data-check.py`, which looks in the default folder for your OS, and note every note or chat log flagged as over a limit.
 2. Run it with `--team` and read the lines that read like a team rule or decision; the next section says where each kind goes.
 3. Run it with `--backup ~/dispatch-backup` to keep a dated copy of memory, chat logs and any schedule file, with a SHA-256 per file in `MANIFEST.json`.
-
-The third line is the reminder that memory exports carry whatever Claude wrote down. If a credential shows up, rotate it before the export goes anywhere; [The password your coding agent wrote down](/en/docs/guides/secrets-coding-agents-write-into-repo-files) has a sweep for the other places agents leave them.
 
 ## The part your team never had
 
