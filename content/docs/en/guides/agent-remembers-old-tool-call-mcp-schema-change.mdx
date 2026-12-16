@@ -1,6 +1,9 @@
 ---
 title: "Your agent remembers the old way to call the tool: what happens when an MCP server renames a field"
 description: "An MCP server renames a field and the agent calls it the old way. What six models did, how Claude Code, Codex and the SDKs react, and a script to catch it."
+howto:
+  name: "Catch an MCP server's tool schema change before your agents do"
+  section: "How to notice the change before your agents do"
 faq:
   - question: "What happens when an MCP server renames a field and the agent sends the old name?"
     answer: "In the case this guide follows, the server ignored the field it no longer knew, answered that the event was created, and the agent told the user it had scheduled the meeting with Paul and Maya. The event had no participants. In the Experience Rot paper, with complete documentation available, 347 of 348 failed runs reported the task as done."
@@ -90,7 +93,7 @@ So with the default code from either SDK, the old field disappears without a tra
 
 **5. The fixes that work sit next to the request.** An instruction in the task message beat the same instruction in the system prompt by 70 points, but only when the documentation had the answer. A read-back after the write caught 94 of 97 failures, and as an instruction it held up with incomplete documentation too, at more than twice the model calls.
 
-## Notice the change before your agents do
+## How to notice the change before your agents do
 
 This script takes a snapshot of a server's `tools/list` (tool names, fields, types, required fields, allowed values), compares it with the last one you saved and prints what changed. With `--grep` it also searches your memory files for the names that were removed. Standard library only, HTTP or stdio. Read it before you run it, because it gets your headers: [mcp-tool-drift.py](/guides/mcp-tool-drift.py).
 
@@ -122,9 +125,15 @@ memory still mentions removed names ['attendees']: 1 line(s)
 CLAUDE.md:2: To add people to an event, pass attendees: ["a@x.com"].
 ```
 
-It exits with 1 when something changed, 0 when nothing did, 2 on an error, so it fits a CI job or a cron that runs before your scheduled agents. Commit the snapshots next to the agent config and a change shows up in review as a diff. It sees only what the schema says: a number that changes meaning (priority 1 becoming the lowest) with the same field and type is invisible to it, as it is to the model. For those, read the changelog.
+Then, for each server your agents use:
 
-## What to change
+1. Save a first snapshot and commit it next to the agent config, so a change shows up in review as a diff.
+2. Run the compare in a CI job or a cron that runs before your scheduled agents: it exits with 1 when something changed, 0 when nothing did, 2 on an error.
+3. Pass `--grep` with the files your agents read (`CLAUDE.md`, `AGENTS.md`, `.claude/skills`) and open each line it prints that still names a removed field.
+
+It sees only what the schema says: a number that changes meaning (priority 1 becoming the lowest) with the same field and type is invisible to it, as it is to the model. For those, read the changelog.
+
+## How to keep a renamed field from failing silently
 
 **If you write MCP servers: reject what you do not know.** In the TypeScript SDK, `z.strictObject` instead of a plain shape. In the Python SDK, keep the old name as a parameter that raises `ToolError` with the new name in the message (a plain `ValueError` loses the message on the way to the model). Keep the old name working for a while if you can, and when you drop it, return an error that names the new field: "`attendees` was renamed to `guests`".
 
