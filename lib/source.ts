@@ -19,6 +19,18 @@ export const LOCALES = ['pt', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = 'pt';
 
+/**
+ * Source locale for a language tag a search client sends. The search index is
+ * keyed by the source locales above and filters on the exact string, so a BCP 47
+ * tag (pt-BR, en-US: what <html lang> and browsers say) found nothing (#564).
+ * Exact or by primary subtag, case-insensitive, `-` or `_`; anything else falls
+ * back to the default locale, as the loader does for a page missing in a locale.
+ */
+export function searchLocale(tag: string): Locale {
+  const primary = tag.trim().toLowerCase().split(/[-_]/)[0];
+  return (LOCALES as readonly string[]).includes(primary) ? (primary as Locale) : DEFAULT_LOCALE;
+}
+
 const guideFaqSchema = z.object({
   question: z.string().min(1),
   answer: z.string().min(1),

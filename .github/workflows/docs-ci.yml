@@ -53,6 +53,9 @@ jobs:
       # BreadcrumbList on every sitemap page (the signals the GEO audit reads).
       - name: Structured data and share tags (GEO)
         run: python3 scripts/check-seo.py http://127.0.0.1:3012
+      # pt and en search answer in their own tree, with or without a BCP 47 tag (#564).
+      - name: Search answers in the page's language
+        run: python3 scripts/check-search.py http://127.0.0.1:3012
       - name: Markdown twin survives the tunnel's X-Forwarded-Proto
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://127.0.0.1:3012/docs/quickstart.md)
