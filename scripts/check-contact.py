@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build guard: what the docs publish never carries a person's own phone, only the business WhatsApp.
+"""Build guard: what the docs publish never carries a person's own phone, only the business WhatsApp,
+and writes that WhatsApp with its ninth digit.
 
     python3 scripts/check-contact.py [dir ...]      # default: .next and public
 
@@ -16,10 +17,16 @@ still counts. It stays anchored on digits, so a longer number that
 only contains the sequence is not a hit. The number is never written whole here (nor in the tests), so
 the repo scan of test_contact_whatsapp.py never matches this file.
 
+In the same read (#563) it fails on the company's WhatsApp written without the ninth digit: a mobile in
+area 47 has nine digits since 2016, so the eight-digit form is a wrong number for whoever copies it.
+The wa.me link keeps the account's id (JID), registered before the ninth digit, and passes: the pattern
+needs a separator between the two blocks of four, which only the written form has.
+
 Tests: python3 -m unittest discover -s scripts -p 'test_*.py'
 """
 from __future__ import annotations
 
+import html
 import os
 import re
 import sys
@@ -36,6 +43,26 @@ _AREA = r"(?:\+?55" + _SEP + r"{0,3})?(?:\(?47\)?" + _SEP + r"{0,3})?"
 PERSONAL = re.compile(
     r"(?<!\d)" + _AREA + "(?:9" + _SEP + "{0,6})?" + "91" + "58" + _SEP + "{0,6}" + "21" + "70" + r"(?!\d)"
 )
+
+# #563: the company's WhatsApp as it is written (WHATSAPP_DISPLAY in components/site-footer.tsx).
+COMPANY_DISPLAY = "+55 47 99178-7270"
+# The same number without the ninth digit: the two blocks of four with a separator between them, not
+# right after a digit or after a 9 and up to six separators ("99178-7270", "9 9178-7270" are right).
+# Python lookbehinds have a fixed width, hence one per separator count; entities and \\uXXXX escapes
+# are decoded first (company_8_digits), so they read as the characters they stand for. In pieces, so
+# this file never matches itself.
+COMPANY_8_DIGITS = re.compile(
+    r"(?<!\d)" + "".join(rf"(?<!9[^\d\n]{{{k}}})" for k in range(1, 7))
+    + "91" + "78" + r"[^\d\n]{1,6}" + "72" + "70" + r"(?!\d)"
+)
+_JSON_ESCAPE = re.compile(r"\\u([0-9a-fA-F]{4})")
+
+
+def company_8_digits(line: str) -> bool:
+    """True when the line writes the company's WhatsApp without the ninth digit."""
+    text = html.unescape(_JSON_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), line))
+    return COMPANY_8_DIGITS.search(text) is not None
+
 
 # Text the server sends: pages, RSC payloads and route bodies, JSON-LD and cards, JS, feeds, markdown.
 TEXT_SUFFIXES = frozenset({
@@ -56,9 +83,11 @@ def text_files(root: Path):
                 yield path
 
 
-def find_personal(roots: list[Path]) -> tuple[list[str], int]:
-    """file:line of every hit under roots, and how many prerendered pages (.html) were read."""
+def find_hits(roots: list[Path]) -> tuple[list[str], list[str], int]:
+    """file:line of every personal-number hit and of every eight-digit company WhatsApp under roots,
+    and how many prerendered pages (.html) were read."""
     hits: list[str] = []
+    short: list[str] = []
     pages = 0
     for root in roots:
         for path in text_files(root):
@@ -70,7 +99,9 @@ def find_personal(roots: list[Path]) -> tuple[list[str], int]:
             for n, line in enumerate(text.splitlines(), 1):
                 if PERSONAL.search(line):
                     hits.append(f"{path.as_posix()}:{n}")
-    return hits, pages
+                if company_8_digits(line):
+                    short.append(f"{path.as_posix()}:{n}")
+    return hits, short, pages
 
 
 def main(argv: list[str]) -> int:
@@ -79,16 +110,22 @@ def main(argv: list[str]) -> int:
     if missing:
         print(f"[contact] pasta ausente: {', '.join(missing)} (rode depois do next build)")
         return 1
-    hits, pages = find_personal(roots)
+    hits, short, pages = find_hits(roots)
     if hits:
         print(f"[contact] número pessoal em {len(hits)} linha(s) do que o build publica; troque pelo WhatsApp da empresa:")
         for hit in hits:
             print("  -", hit)
+    if short:
+        print(f"[contact] WhatsApp da empresa sem o nono dígito em {len(short)} linha(s) do que o build publica; "
+              f"escreva {COMPANY_DISPLAY} (o link wa.me segue com o id da conta):")
+        for hit in short:
+            print("  -", hit)
+    if hits or short:
         return 1
     if not pages:
         print("[contact] nenhuma página pré-renderizada (.html) lida: a trava não checou nada")
         return 1
-    print(f"[contact] ok: {pages} páginas e os demais arquivos de texto de {', '.join(a.name for a in roots)} sem o número pessoal")
+    print(f"[contact] ok: {pages} páginas e os demais arquivos de texto de {', '.join(a.name for a in roots)} sem o número pessoal e sem o WhatsApp da empresa de 8 dígitos")
     return 0
 
 

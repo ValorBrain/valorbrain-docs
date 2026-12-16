@@ -17,7 +17,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUSINESS_URL = "https://wa.me/554791787270"
-BUSINESS_DISPLAY = "+55 47 9178-7270"
+BUSINESS_DISPLAY = "+55 47 99178-7270"
+# #563: the wa.me id is the account's JID, registered before the ninth digit: the phone without the 9
+# after the area code. The text always carries the 9; the JID is never a way to write the number.
+BUSINESS_JID = BUSINESS_URL.rsplit("/", 1)[1]
 
 
 def load_script(name: str, module: str):
@@ -29,7 +32,8 @@ def load_script(name: str, module: str):
 
 # The personal number in any spelling (with or without 55, spaces, dashes, parentheses, entities),
 # the build guard's own pattern, so the source scan and the build fail on the same spellings.
-PERSONAL = load_script("check-contact.py", "check_contact").PERSONAL
+CONTACT = load_script("check-contact.py", "check_contact")
+PERSONAL = CONTACT.PERSONAL
 TEXT = {".ts", ".tsx", ".js", ".mjs", ".py", ".md", ".mdx", ".json", ".yml", ".yaml", ".html", ".txt", ".css"}
 SKIP_DIRS = {"node_modules", "__pycache__", "out", "build"}
 
@@ -58,6 +62,16 @@ class ContactWhatsapp(unittest.TestCase):
                 if PERSONAL.search(line)]
         self.assertEqual(hits, [])
 
+    def test_no_file_outside_the_tests_writes_the_business_number_with_eight_digits(self):
+        # #563: the tests write the wrong form on purpose; everything else carries the 9.
+        hits = [f"{f.relative_to(ROOT).as_posix()}:{n}"
+                for f in repo_files()
+                if not (f.parent == ROOT / "scripts" and f.name.startswith("test_"))
+                for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1)
+                if CONTACT.company_8_digits(line)]
+        self.assertEqual(hits, [])
+        self.assertEqual(CONTACT.COMPANY_DISPLAY, BUSINESS_DISPLAY)
+
     def test_the_guard_catches_the_personal_number_however_it_is_written(self):
         # Pieces split again inside: the guard reads up to six non-digits between them as separators.
         parts = ("47", "9", "91" + "58", "21" + "70")
@@ -70,7 +84,10 @@ class ContactWhatsapp(unittest.TestCase):
         footer = (ROOT / "components" / "site-footer.tsx").read_text(encoding="utf-8")
         self.assertIn(f"const WHATSAPP_URL = '{BUSINESS_URL}';", footer)
         self.assertIn(f"const WHATSAPP_DISPLAY = '{BUSINESS_DISPLAY}';", footer)
-        self.assertEqual(re.sub(r"\D", "", BUSINESS_DISPLAY), BUSINESS_URL.rsplit("/", 1)[1])
+        phone = re.sub(r"\D", "", BUSINESS_DISPLAY)
+        self.assertRegex(phone, r"^55\d{2}9\d{8}$")  # 55 + area code + nine digits starting with 9
+        self.assertEqual(phone[:4] + phone[5:], BUSINESS_JID)  # #563: the JID is the phone without that 9
+        self.assertNotEqual(phone, BUSINESS_JID)
         self.assertEqual(load_check_seo().CONTACT_WHATSAPP, BUSINESS_URL)
 
     def test_organization_telephone_is_the_footer_number_word_for_word(self):

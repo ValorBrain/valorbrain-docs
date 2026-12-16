@@ -21,9 +21,11 @@ bun run build && bun run start
 
 The build ends with `scripts/check-contact.py`: it reads what the build
 publishes (`.next` pages, RSC payloads, route bodies, chunks, and `public/`)
-and fails on a personal phone number in any spelling. The only number the
-docs publish is the company's WhatsApp (`+55 47 9178-7270`), in the footer and
-as the Organization `telephone` of the JSON-LD.
+and fails on a personal phone number in any spelling, and on the company's
+WhatsApp written without the ninth digit. The only number the docs publish is
+the company's WhatsApp (`+55 47 99178-7270`), in the footer and as the
+Organization `telephone` of the JSON-LD; the `wa.me/554791787270` link keeps
+the account's WhatsApp id, which has no ninth digit.
 
 ## Pages generated from the engine
 

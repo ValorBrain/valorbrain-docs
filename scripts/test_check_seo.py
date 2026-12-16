@@ -285,13 +285,13 @@ def identity_graph(lang: str = "pt-BR") -> dict:
                 "logo": "https://valorbrain.com.br/icon.svg",
                 "description": seo.ORGANIZATION_DESCRIPTION[lang],
                 "email": seo.ORGANIZATION_EMAIL,
-                "telephone": "+55 47 9178-7270",
+                "telephone": "+55 47 99178-7270",
                 "contactPoint": [
                     {
                         "@type": "ContactPoint",
                         "contactType": "sales",
                         "email": seo.ORGANIZATION_EMAIL,
-                        "telephone": "+55 47 9178-7270",
+                        "telephone": "+55 47 99178-7270",
                     }
                 ],
                 "sameAs": ["https://github.com/ValorBrain"],
@@ -402,7 +402,8 @@ class IdentityTest(unittest.TestCase):
         graph = self.graph_with()
         del graph["@graph"][0]["telephone"]
         self.assertFlags(identity_page(graphs=[graph]), "Organization telephone None")
-        for other in ("", "+55 47 9178-7271", "+55-47-9178-7270", "(47) 9178-7270", "+554791787270"):
+        # #563: the JID (+554791787270) and the eight-digit form are not how the number is written.
+        for other in ("", "+55 47 99178-7271", "+55-47-99178-7270", "(47) 99178-7270", "+554791787270", "+55 47 9178-7270"):
             with self.subTest(telephone=other):
                 self.assertFlags(identity_page(graphs=[self.graph_with(org={"telephone": other})]), "Organization telephone")
 
@@ -432,7 +433,7 @@ class IdentityTest(unittest.TestCase):
             [{k: v for k, v in good.items() if k != "telephone"}],
             [{**good, "email": "x@y.z"}],
             [{k: v for k, v in good.items() if k != "email"}],
-            ["+55 47 9178-7270"],
+            ["+55 47 99178-7270"],
         ):
             with self.subTest(contactPoint=bad):
                 self.assertFlags(identity_page(graphs=[self.graph_with(org={"contactPoint": bad})]), "sem contactPoint")
@@ -481,7 +482,7 @@ YEAR = max(seo.current_years())
 NOTICE = f"© {YEAR} ValorBrain · Documentação do ValorBrain"
 
 
-def footer_page(phone: str | None = "+55 47 9178-7270", *, outside: str = "", notice: str = NOTICE) -> str:
+def footer_page(phone: str | None = "+55 47 99178-7270", *, outside: str = "", notice: str = NOTICE) -> str:
     """A page whose <footer> has the notice, trust links, the mailto and the WhatsApp link (as the docs footer)."""
     links = "".join(f'<a href="{href}">{label}</a>' for label, href in seo.TRUST_LINKS.items())
     links += f'<a href="{seo.CONTACT_MAILTO}">valorbrain@valor.digital</a>'
@@ -499,20 +500,20 @@ class FooterTest(unittest.TestCase):
     def test_footer_with_the_telephone_passes(self) -> None:
         self.assertEqual(self.problems(footer_page()), [])
         # Spaces as React may write them (a line break, two spaces) still read as the same text.
-        self.assertEqual(self.problems(footer_page("+55\n47  9178-7270")), [])
+        self.assertEqual(self.problems(footer_page("+55\n47  99178-7270")), [])
 
     def test_footer_must_show_the_organization_telephone(self) -> None:
-        for phone in (None, "+55 47 9178-7271", "(47) 9178-7270", "+554791787270"):
+        for phone in (None, "+55 47 99178-7271", "(47) 99178-7270", "+554791787270", "+55 47 9178-7270"):  # last: #563
             with self.subTest(phone=phone):
                 found = self.problems(footer_page(phone))
                 self.assertTrue(any("rodapé não mostra o telefone" in p for p in found), found)
 
     def test_telephone_outside_the_footer_does_not_count(self) -> None:
-        found = self.problems(footer_page(None, outside="+55 47 9178-7270"))
+        found = self.problems(footer_page(None, outside="+55 47 99178-7270"))
         self.assertTrue(any("rodapé não mostra o telefone" in p for p in found), found)
 
     def test_telephone_inside_a_script_does_not_count(self) -> None:
-        html = footer_page(None).replace("</nav>", "<script>var t='+55 47 9178-7270'</script></nav>")
+        html = footer_page(None).replace("</nav>", "<script>var t='+55 47 99178-7270'</script></nav>")
         found = self.problems(html)
         self.assertTrue(any("rodapé não mostra o telefone" in p for p in found), found)
 
