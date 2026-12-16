@@ -8,6 +8,10 @@ howto:
 
 A freelancer's agent, a QA reviewer, a contractor's bot: you want one credential that reads `specs`, writes only to `qa-reviews`, sees no other collection, stops working on a date and stays inside one project. Three settings make that token: per-collection scopes, an expiry, and project pinning. This page shows where each one is set today, and what the agent receives when it reaches the edge.
 
+<a href="/guides/scoped-token-one-collection-read-another-write-en.png">
+  <img src="/guides/scoped-token-one-collection-read-another-write-en.png" alt="Card: One token, two collections. Reads specs. Writes qa-reviews. A ValorBrain MCP token with per-collection scopes reads the specs collection, writes only to qa-reviews and sees no other collection; a write anywhere else comes back as a tool error, and nothing is written. Next to the title, the qa-reviewer token as it leaves the Generate token dialog: read and write unchecked, since they come checked by default, plus collection:specs:read and collection:qa-reviews:write. On the left, what the agent sees: specs is read only, and a write there comes back as the error on the right; qa-reviews is read and write, the only collection under writable; any other collection is invisible, as if it did not exist; tools outside collections, such as upsert_keyed_fact and secrets, stay blocked unless granted by name. On the right, a dark window with memory_store to specs, refused: a tool error, not HTTP, with the message Forbidden: token collection scopes do not grant write access to collection 'specs' (writable: [qa-reviews]); applied false, nothing written, code collection_write_forbidden, and retry in a collection under writable, not the same one. In the band, the 4 rules: no plain read or write next to collection scopes; write includes read; a token with admin or * is never confined; collection names match [A-Za-z0-9._-]+. In the footer: expiry is REST only, projects are set in Settings → Projects, and the CLI does not mint these tokens." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## Where each setting lives
 
 | Setting | Where you set it | Who can set it |
