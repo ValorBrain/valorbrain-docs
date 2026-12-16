@@ -1,6 +1,9 @@
 ---
 title: "The run exited 0 and nothing was saved: MCP server failures"
 description: "What Claude Code and Codex do when an MCP server returns 500, hangs or drops mid-run, measured in 23 runs, and the gate that makes a silent miss fail."
+howto:
+  name: "Make a scheduled Claude Code job fail when its MCP memory write failed"
+  section: "How to fail the job with a gate that reads the stream"
 faq:
   - question: "Does claude -p exit with an error when an MCP tool call fails?"
     answer: "No. In our lab on November 30, 2026, with Claude Code 2.1.329, the exit code was 0 in all ten runs where the note was not saved: HTTP 500, 429 and 401, a closed socket, a rejected write, a timeout and a server that never connected. The model said so in its last sentence each time. A job that checks only the exit code reports all ten as a success."
@@ -121,7 +124,7 @@ Codex, with the same server in `~/.codex/config.toml`. Our Codex was not signed 
 
 **6. Codex did not wait for an optional server, and waited longer than documented for a required one.** Without `required = true`, the run went on while the 15-second handshake was still open, as the 1-second grace on its page says. With `required = true`, a 15-second handshake was waited for and a 40-second one failed "after 30s", where the page gives a default of 10. With `startup_timeout_sec = 5` it failed after 5. If the number matters to you, set it and do not rely on the default.
 
-## Put a ceiling on a silent call
+## How to put a ceiling on a silent call
 
 Add `timeout`, in milliseconds, to the server entry. It is the one setting that turned a 308-second run into an 18-second one:
 
@@ -164,7 +167,7 @@ tool_timeout_sec = 30
 
 `required = true` is what turns a server that did not come up into a run that does not start: exit 1 and a line with the server's name and the reason. Without it, our run did not wait for a server that needed 15 seconds. `startup_timeout_sec` was obeyed when we set it. `tool_timeout_sec` is documented with a default of 60 seconds; we could not measure it, because a tool call needs a signed-in Codex.
 
-## A gate that reads the stream
+## How to fail the job with a gate that reads the stream
 
 The exit code will not tell you, so read the run. `--output-format stream-json --verbose` writes one JSON event per line: the `init` event carries each server's status, every tool call has an id, and every tool result says whether it was an error. This script fails the job when the server was not connected at the start, or when the last call to one of its tools ended in an error:
 
@@ -207,6 +210,12 @@ We ran it over the output of every Claude Code run in the lab, with jq 1.7. Clau
 | First write failed, the retry worked (next section) | `ok: memory connected, 3 calls, 1 failed and recovered` | 0 |
 
 What it does not catch: a run where the model never called the server at all, and a server that answers success and stores nothing. It reads `claude -p` output only; we did not write the Codex equivalent.
+
+So, in each scheduled job that writes to memory:
+
+1. Run `claude -p` with `--output-format stream-json --verbose` and send the output to a file, `run.jsonl` above.
+2. Run `./check-memory-run.sh run.jsonl memory` right after it, with your server's name in the config as the second argument.
+3. Let the gate's exit code be the job's: 2 means the server was not connected when the run started, 3 means the last call to one of its tools ended in an error.
 
 ## Tell the agent what to do when a write fails
 

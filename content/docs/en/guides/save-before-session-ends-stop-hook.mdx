@@ -1,6 +1,9 @@
 ---
 title: "Claude Code ends before it saves: a hook that asks first"
 description: "CLAUDE.md says save after every verdict and the session ends without it. A Stop hook that asks once, a note for the next session, 9 runs of Claude Code 2.1.329."
+howto:
+  name: "Install a Claude Code hook that asks for a memory save before the session ends"
+  section: "How to install the script"
 faq:
   - question: "Why does Claude Code end a session without saving to memory, even when CLAUDE.md tells it to?"
     answer: "A rule in CLAUDE.md or in a memory file is an instruction to the model, and the model decides when to follow it. Nothing in Claude Code checks that a save happened before a turn or a session ends. Issue #108351 reporting this was closed as a duplicate of #108349, which is still open, and #114641 re-raised it on December 6, 2026. To make the save a condition rather than a request, check it in a hook."
@@ -37,7 +40,7 @@ Four hook events matter here, and they behave differently. From Anthropic's [hoo
 
 Two details decide how the check has to be written. A `Stop` hook gets `stop_hook_active: true` when Claude is already continuing because of a stop hook. Claude Code ends the turn anyway after 8 consecutive continuations (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` changes it), but the count resets each time Claude calls a tool. A hook that blocks every time on a save that keeps failing never reaches that cap: each retry is a tool call, so the turn can go on until someone interrupts it. That is why the script blocks once and reads `stop_hook_active`. And in an interactive session `Stop` runs at the end of every reply, not only the last one, so a check there asks after each turn that did work without saving. That is what "after every verdict" means, so it is the behavior you want, but it should only fire when there is something to save.
 
-## The script
+## How to install the script
 
 [`save-guard.py`](/guides/save-guard.py) is one file for five events, Python 3.8 or later, standard library only:
 
@@ -73,6 +76,12 @@ Then `.claude/settings.json`:
 
 The `timeout: 5` on `SessionEnd` raises its 1.5-second budget, which a cold Python start on a slow disk can use up. If your tracker is a file, set it in the environment Claude Code starts with, for example `SAVE_GUARD_FILE=TRACKER.md claude`. The state lives in `.claude/save-guard/`; the hook process writes it, not a Claude tool call, so the protected-path checks on `.claude/` don't apply to it.
 
+So, in each repository where sessions should save before they end:
+
+1. Download `save-guard.py` into `.claude/hooks/` and add `.claude/save-guard/` to `.gitignore`, with the three commands above.
+2. Add the five events to `.claude/settings.json`, with `timeout: 5` on `SessionEnd`.
+3. Make `SAVE_GUARD_TOOLS` match your save tool, or set `SAVE_GUARD_FILE` to your tracker file, in the environment Claude Code starts with.
+
 ## What we measured
 
 We ran Claude Code 2.1.329 on Linux with `claude -p` against a local fake Messages API. The fake server plays a fixed script of model turns (a `Bash` call that prints a review verdict, then "done", then whatever the case needs), so no model was called and what changes between runs is only the hooks. The save tool was `memory_store` on a local MCP server over HTTP that could answer normally or with `isError`. Each run had a new git repository and a new config folder, on December 7, 2026.
@@ -93,7 +102,7 @@ Case 1 is the issue: a run can finish cleanly with exit 0 and leave no trace tha
 
 In the terminal, a block from a `Stop` hook shows up as "stop hook problem", and in `claude -p` the reason reaches the model as "Stop hook blocking error from command: ...". Neither is an error in your hook; it is how Claude Code labels a block.
 
-## Where to save, so the next session finds it
+## How to save so the next session finds it
 
 The hook checks that a save happened. Where the save goes decides who can read it.
 
