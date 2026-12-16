@@ -1,6 +1,9 @@
 ---
 title: "Claude Dispatch turns off: what to save, what stops"
 description: "Dispatch turns off in stages. What Copy to project and Download keep, the size caps, the scheduled tasks that stop, and a script that backs it up first."
+howto:
+  name: "Check and back up your Claude Dispatch data before it turns off"
+  section: "How to find the files and copy them first"
 faq:
   - question: "When does Claude Dispatch turn off?"
     answer: "Anthropic is turning it off in stages, account by account, with a notice in Dispatch seven days before. Press coverage dates the first stage to December 7, 2026; the Help Center article gives no date."
@@ -52,7 +55,7 @@ The [scheduled tasks article](https://support.claude.com/en/articles/13854387-sc
 
 A task that needs a folder on your machine is different. Picking a folder turns on **Require this computer**, and the task then runs only while the computer is awake and Claude Desktop is open, and that option is only offered where the organization has Computer access turned on. If the job is really a script against a repository, a cron entry or a CI schedule may be the better home; [Headless and scheduled agent runs](/en/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) covers what such a run starts with.
 
-## Where the files are, and a script that copies them first
+## How to find the files and copy them first
 
 After the export options are removed, the files stay on your computer, but Claude Desktop no longer copies or downloads them. Anthropic gives the location:
 
@@ -92,6 +95,12 @@ lines that read like team rules or decisions: 4
   acc-1111/org-2222/agent/memory/ongoing-work.md:4 [never] Never run migrations on prod without the on-call owner online.
   acc-1111/org-2222/agent/memory/preferences.md:2 [always] Always run the test suite before opening a pull request in the api repo.
 ```
+
+Then, before you press either button:
+
+1. Run `python3 dispatch-data-check.py` on the folder, or on the zip from **Download files**, and note every note or chat log flagged as over a limit.
+2. Run it with `--team` and read the lines that read like a team rule or decision; the next section says where each kind goes.
+3. Run it with `--backup ~/dispatch-backup` to keep a dated copy of memory, chat logs and any schedule file, with a SHA-256 per file in `MANIFEST.json`.
 
 The third line is the reminder that memory exports carry whatever Claude wrote down. If a credential shows up, rotate it before the export goes anywhere; [The password your coding agent wrote down](/en/docs/guides/secrets-coding-agents-write-into-repo-files) has a sweep for the other places agents leave them.
 

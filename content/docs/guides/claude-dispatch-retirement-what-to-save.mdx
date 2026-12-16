@@ -1,6 +1,9 @@
 ---
 title: "O Claude Dispatch vai desligar: o que salvar e o que para"
 description: "O Dispatch desliga em etapas. O que Copy to project e Download guardam, os limites de tamanho, as tarefas agendadas que param e um script que faz backup antes."
+howto:
+  name: "Conferir e fazer backup dos dados do Claude Dispatch antes de ele desligar"
+  section: "Como achar os arquivos e copiar antes"
 faq:
   - question: "Quando o Claude Dispatch desliga?"
     answer: "A Anthropic desliga em etapas, conta por conta, com aviso no Dispatch sete dias antes. A imprensa data a primeira etapa em 7 de dezembro de 2026; o artigo da Central de Ajuda não dá data."
@@ -52,7 +55,7 @@ O [artigo de tarefas agendadas](https://support.claude.com/en/articles/13854387-
 
 Tarefa que precisa de uma pasta da sua máquina é outra história. Escolher uma pasta liga o **Require this computer**, e aí a tarefa só roda com o computador acordado e o Claude Desktop aberto, e essa opção só aparece em organizações com o Computer access ligado. Se o trabalho é na verdade um script contra um repositório, um cron ou um agendamento no CI pode ser lugar melhor; [Execuções headless e agendadas](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with) mostra com o que essa execução começa.
 
-## Onde estão os arquivos, e um script que copia antes
+## Como achar os arquivos e copiar antes
 
 Depois que as opções de exportação somem, os arquivos continuam no computador, mas o Claude Desktop não copia nem baixa mais. A Anthropic dá o caminho:
 
@@ -92,6 +95,12 @@ lines that read like team rules or decisions: 4
   acc-1111/org-2222/agent/memory/ongoing-work.md:4 [never] Never run migrations on prod without the on-call owner online.
   acc-1111/org-2222/agent/memory/preferences.md:2 [always] Always run the test suite before opening a pull request in the api repo.
 ```
+
+Depois, antes de apertar qualquer um dos botões:
+
+1. Rode `python3 dispatch-data-check.py` na pasta, ou no zip do **Download files**, e anote cada nota ou registro de chat marcado acima de um limite.
+2. Rode com `--team` e leia as linhas que parecem regra ou decisão do time; a próxima seção diz para onde vai cada tipo.
+3. Rode com `--backup ~/dispatch-backup` para guardar uma cópia datada da memória, dos registros de chat e de qualquer arquivo de agenda, com um SHA-256 por arquivo no `MANIFEST.json`.
 
 A terceira linha lembra que a exportação de memória leva o que o Claude anotou, seja o que for. Se aparecer uma credencial, troque antes de a exportação ir para qualquer lugar; [A senha que o seu agente anotou](/docs/guides/secrets-coding-agents-write-into-repo-files) tem uma varredura para os outros lugares onde agentes deixam isso.
 

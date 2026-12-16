@@ -178,6 +178,12 @@ HOWTO_REQUIRED = {
     "/en/docs/guides/claude-code-auto-memory-what-the-team-does-not-get": 3,
     "/docs/guides/mcp-tool-result-too-large-what-the-model-sees": 3,
     "/en/docs/guides/mcp-tool-result-too-large-what-the-model-sees": 3,
+    "/docs/guides/agent-remembers-old-tool-call-mcp-schema-change": 3,
+    "/en/docs/guides/agent-remembers-old-tool-call-mcp-schema-change": 3,
+    "/docs/guides/secrets-coding-agents-write-into-repo-files": 3,
+    "/en/docs/guides/secrets-coding-agents-write-into-repo-files": 3,
+    "/docs/guides/claude-dispatch-retirement-what-to-save": 3,
+    "/en/docs/guides/claude-dispatch-retirement-what-to-save": 3,
 }
 HOWTO_FORBIDDEN = {
     "/docs/guides/claude-side-sessions-cant-write-dotclaude",

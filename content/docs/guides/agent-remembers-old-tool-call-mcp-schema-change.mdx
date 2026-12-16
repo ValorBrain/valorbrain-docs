@@ -1,6 +1,9 @@
 ---
 title: "O agente lembra do jeito velho de chamar a ferramenta: o que acontece quando um servidor MCP renomeia um campo"
 description: "Um servidor MCP renomeia um campo e o agente chama do jeito velho. Como seis modelos reagem, o que vimos em Claude Code, Codex e SDKs, e como detectar."
+howto:
+  name: "Pegar a mudança no schema das ferramentas de um servidor MCP antes dos seus agentes"
+  section: "Como perceber a mudança antes dos seus agentes"
 faq:
   - question: "O que acontece quando um servidor MCP renomeia um campo e o agente manda o nome velho?"
     answer: "No caso que este guia acompanha, o servidor ignorou o campo que não conhecia mais, respondeu que o evento foi criado, e o agente disse ao usuário que tinha marcado a reunião com Paul e Maya. O evento ficou sem participantes. No artigo Experience Rot, com a documentação completa à mão, 347 de 348 execuções que falharam disseram que a tarefa estava feita."
@@ -90,7 +93,7 @@ Ou seja: com o código padrão de qualquer um dos SDKs, o campo velho some sem d
 
 **5. As correções que funcionam ficam junto do pedido.** Uma instrução na mensagem da tarefa ganhou da mesma instrução no prompt de sistema por 70 pontos, mas só quando a documentação tinha a resposta. Uma leitura de volta depois da escrita pegou 94 de 97 falhas e, como instrução, funcionou também com documentação incompleta, a mais que o dobro de chamadas ao modelo.
 
-## Perceba a mudança antes dos seus agentes
+## Como perceber a mudança antes dos seus agentes
 
 Este script tira um retrato do `tools/list` de um servidor (nomes das ferramentas, campos, tipos, campos obrigatórios, valores permitidos), compara com o último que você salvou e mostra o que mudou. Com `--grep`, ele também procura nos seus arquivos de memória os nomes que foram removidos. Só biblioteca padrão, HTTP ou stdio. Leia antes de rodar, porque ele recebe os seus headers: [mcp-tool-drift.py](/guides/mcp-tool-drift.py).
 
@@ -122,9 +125,15 @@ memory still mentions removed names ['attendees']: 1 line(s)
 CLAUDE.md:2: To add people to an event, pass attendees: ["a@x.com"].
 ```
 
-Ele sai com 1 quando algo mudou, 0 quando nada mudou e 2 em caso de erro, então cabe num job de CI ou num cron que roda antes dos seus agentes agendados. Faça commit dos retratos junto da configuração dos agentes e a mudança aparece na revisão como diff. Ele só vê o que o schema diz: um número que muda de significado (prioridade 1 virando a mais baixa) com o mesmo campo e o mesmo tipo é invisível para ele, como é para o modelo. Para esses, leia o changelog.
+Depois, para cada servidor que os seus agentes usam:
 
-## O que mudar
+1. Salve um primeiro retrato e faça commit dele junto da configuração dos agentes, para a mudança aparecer na revisão como diff.
+2. Rode a comparação num job de CI ou num cron que roda antes dos seus agentes agendados: ele sai com 1 quando algo mudou, 0 quando nada mudou e 2 em caso de erro.
+3. Passe `--grep` com os arquivos que os seus agentes leem (`CLAUDE.md`, `AGENTS.md`, `.claude/skills`) e abra cada linha impressa que ainda cita um campo removido.
+
+Ele só vê o que o schema diz: um número que muda de significado (prioridade 1 virando a mais baixa) com o mesmo campo e o mesmo tipo é invisível para ele, como é para o modelo. Para esses, leia o changelog.
+
+## Como fazer a chamada antiga falhar de forma visível
 
 **Se você escreve servidores MCP: recuse o que não conhece.** No SDK TypeScript, `z.strictObject` no lugar de um shape simples. No SDK Python, mantenha o nome velho como parâmetro que levanta `ToolError` com o nome novo na mensagem (um `ValueError` comum perde a mensagem no caminho até o modelo). Mantenha o nome velho funcionando por um tempo se der, e quando tirar, devolva um erro que diga o campo novo: "`attendees` was renamed to `guests`".
 
