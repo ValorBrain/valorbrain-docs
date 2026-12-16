@@ -133,7 +133,7 @@ Depois, para cada servidor que os seus agentes usam:
 
 Ele só vê o que o schema diz: um número que muda de significado (prioridade 1 virando a mais baixa) com o mesmo campo e o mesmo tipo é invisível para ele, como é para o modelo. Para esses, leia o changelog.
 
-## Como fazer a chamada antiga falhar de forma visível
+## Como evitar que um campo renomeado falhe calado
 
 **Se você escreve servidores MCP: recuse o que não conhece.** No SDK TypeScript, `z.strictObject` no lugar de um shape simples. No SDK Python, mantenha o nome velho como parâmetro que levanta `ToolError` com o nome novo na mensagem (um `ValueError` comum perde a mensagem no caminho até o modelo). Mantenha o nome velho funcionando por um tempo se der, e quando tirar, devolva um erro que diga o campo novo: "`attendees` was renamed to `guests`".
 

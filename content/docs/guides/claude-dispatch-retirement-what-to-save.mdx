@@ -96,13 +96,13 @@ lines that read like team rules or decisions: 4
   acc-1111/org-2222/agent/memory/preferences.md:2 [always] Always run the test suite before opening a pull request in the api repo.
 ```
 
+A terceira linha lembra que a exportação de memória leva o que o Claude anotou, seja o que for. Se aparecer uma credencial, troque antes de a exportação ir para qualquer lugar; [A senha que o seu agente anotou](/docs/guides/secrets-coding-agents-write-into-repo-files) tem uma varredura para os outros lugares onde agentes deixam isso.
+
 Depois, antes de apertar qualquer um dos botões:
 
-1. Rode `python3 dispatch-data-check.py` na pasta, ou no zip do **Download files**, e anote cada nota ou registro de chat marcado acima de um limite.
+1. Rode `python3 dispatch-data-check.py`, que procura na pasta padrão do seu sistema, e anote cada nota ou registro de chat marcado acima de um limite.
 2. Rode com `--team` e leia as linhas que parecem regra ou decisão do time; a próxima seção diz para onde vai cada tipo.
 3. Rode com `--backup ~/dispatch-backup` para guardar uma cópia datada da memória, dos registros de chat e de qualquer arquivo de agenda, com um SHA-256 por arquivo no `MANIFEST.json`.
-
-A terceira linha lembra que a exportação de memória leva o que o Claude anotou, seja o que for. Se aparecer uma credencial, troque antes de a exportação ir para qualquer lugar; [A senha que o seu agente anotou](/docs/guides/secrets-coding-agents-write-into-repo-files) tem uma varredura para os outros lugares onde agentes deixam isso.
 
 ## A parte que o seu time nunca teve
 

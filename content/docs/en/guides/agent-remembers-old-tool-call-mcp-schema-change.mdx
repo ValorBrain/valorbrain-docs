@@ -133,7 +133,7 @@ Then, for each server your agents use:
 
 It sees only what the schema says: a number that changes meaning (priority 1 becoming the lowest) with the same field and type is invisible to it, as it is to the model. For those, read the changelog.
 
-## How to make the old call fail loudly
+## How to keep a renamed field from failing silently
 
 **If you write MCP servers: reject what you do not know.** In the TypeScript SDK, `z.strictObject` instead of a plain shape. In the Python SDK, keep the old name as a parameter that raises `ToolError` with the new name in the message (a plain `ValueError` loses the message on the way to the model). Keep the old name working for a while if you can, and when you drop it, return an error that names the new field: "`attendees` was renamed to `guests`".
 
