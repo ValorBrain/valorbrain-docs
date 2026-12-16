@@ -8,6 +8,10 @@ howto:
 
 O agente de um freelancer, um revisor de QA, o bot de um terceirizado: você quer uma credencial só que leia `specs`, grave apenas em `qa-reviews`, não enxergue nenhuma outra coleção, pare de funcionar numa data e fique dentro de um projeto. Três ajustes fazem esse token: escopos por coleção, validade e vínculo a projeto. Esta página mostra onde cada um se configura hoje e o que o agente recebe quando chega no limite.
 
+<a href="/guides/scoped-token-one-collection-read-another-write-pt.png">
+  <img src="/guides/scoped-token-one-collection-read-another-write-pt.png" alt="Card: Um token, duas coleções. Lê specs. Grava em qa-reviews. Um token MCP do ValorBrain com escopo por coleção lê a coleção specs, grava só em qa-reviews e não enxerga nenhuma outra; uma escrita fora disso volta como erro da ferramenta, e nada é gravado. Ao lado do título, o token qa-reviewer como sai do diálogo Gerar token: read e write desmarcados, porque vêm marcados, mais collection:specs:read e collection:qa-reviews:write. À esquerda, o que o agente vê: specs só para leitura, e uma escrita ali volta como o erro ao lado; qa-reviews para leitura e escrita, a única coleção em writable; qualquer outra coleção fica invisível, como se não existisse; ferramentas fora das coleções, como upsert_keyed_fact e secrets, ficam bloqueadas, a não ser com escopo pelo nome. À direita, uma janela escura com memory_store em specs, recusado: erro da ferramenta, não HTTP, com a mensagem Forbidden: token collection scopes do not grant write access to collection 'specs' (writable: [qa-reviews]); applied false, nada gravado, código collection_write_forbidden, e tentar de novo numa coleção de writable, não na mesma. Na faixa, as 4 regras: nada de read ou write global junto com escopo de coleção; write inclui leitura; token com admin ou * nunca fica restrito; nome de coleção segue [A-Za-z0-9._-]+. No rodapé: validade só pelo REST, projetos em Configurações → Projetos, e a CLI não cria esses tokens." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## Onde fica cada ajuste
 
 | Ajuste | Onde se configura | Quem pode |
