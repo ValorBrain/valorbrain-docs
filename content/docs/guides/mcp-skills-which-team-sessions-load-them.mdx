@@ -137,7 +137,7 @@ O script não enxerga o seu plano, como você entrou, perfis MDM nem configuraç
 Então, em cada lugar onde as sessões do time rodam:
 
 1. Rode `python3 mcp-skills-preflight.py` ali (no seu shell, no dev container, no passo do CI) e resolva cada linha `BLOCK`; ele sai com 0 quando não sobra nenhuma.
-2. Dentro do Claude Code, leia a linha **Features** do `/status` e a linha **Protocol** do `/mcp`, que confirmam o que o script não enxerga de fora.
+2. Dentro do Claude Code, procure no `/status` uma linha **Features**, que aparece quando alguma variável desligou a busca de flags, e na página do servidor em `/mcp` uma linha **Protocol**: sem ela, o servidor não fala a revisão 2026-07-28 do MCP ou mais nova.
 3. Rode `/skills` para ver o que carregou de fato, e `claude --debug=mcp` quando faltar uma skill que você esperava.
 
 ## Para que serve uma skill, e o que ela não carrega
