@@ -87,7 +87,7 @@ pre-register a client. The token OAuth issues is also a `vbm_`.
 For clients that only speak stdio, use this as the server command:
 
 ```bash
-npx -y @valorbrain/cli mcp
+npx -y @valorbrain/cli@latest mcp
 ```
 
 It is a stdio ↔ Streamable HTTP proxy to the same endpoint. It uses the token
@@ -134,5 +134,5 @@ page is the one to follow.
 
 - Do not point REST at `mcpbrain`. `/search` there is not search.
 - Do not send a `vb_`, `vb_agent_` or `fk_` key as an MCP bearer. MCP tokens start with `vbm_`.
-- Do not use `@valorbrain/connect` as a stdio server. The stdio server is `npx -y @valorbrain/cli mcp`.
+- Do not use `@valorbrain/connect` as a stdio server. The stdio server is `npx -y @valorbrain/cli@latest mcp`.
 - Do not call the deprecated tool `store`. The canonical write is `memory_store`.

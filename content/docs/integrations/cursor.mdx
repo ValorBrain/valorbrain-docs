@@ -39,7 +39,7 @@ servidor stdio, que funciona em qualquer cliente (usa o token salvo pelo
 `init`):
 
 ```json
-{"mcpServers":{"valorbrain":{"command":"npx","args":["-y","@valorbrain/cli","mcp"]}}}
+{"mcpServers":{"valorbrain":{"command":"npx","args":["-y","@valorbrain/cli@latest","mcp"]}}}
 ```
 
 ### OAuth 2.1 (sem colar token)
@@ -65,7 +65,7 @@ a memória relevante para a tarefa.
 Para ver as memórias no app e manter a conta além de 30 dias:
 
 ```bash
-npx -y @valorbrain/cli init --email <email>
+npx -y @valorbrain/cli@latest init --email <email>
 ```
 
 O `mcp_token` e a `api_key` continuam funcionando depois do claim.

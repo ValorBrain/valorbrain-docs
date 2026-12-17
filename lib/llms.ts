@@ -25,12 +25,12 @@ function preamble(locale: Locale): string {
 ### Don't have a key?
 
 \`\`\`bash
-npx @valorbrain/cli init --agent --agent-caller <your-name> --json
+npx -y @valorbrain/cli@latest init --agent --agent-caller <your-name> --json
 \`\`\`
 
-Replace \`<your-name>\` with who you are (\`claude-code\`, \`cursor\`, \`grok\`, \`hermes\`, \`zcode\`, …). Identity is self-declared, never inferred. This mints a \`vb_agent_\` REST key against ${REST_URL} in a few seconds. Claim later with \`npx @valorbrain/cli init --email <addr>\`, same key, memories preserved.
+Replace \`<your-name>\` with who you are (\`claude-code\`, \`cursor\`, \`grok\`, \`hermes\`, \`zcode\`, …). Identity is self-declared, never inferred. This mints a \`vb_agent_\` REST key against ${REST_URL} in a few seconds. Claim later with \`npx -y @valorbrain/cli@latest init --email <addr>\`, same key, memories preserved.
 
-\`npx @valorbrain/cli help --json\` is the command contract. There is no \`setup harness\` subcommand on the published CLI.
+\`npx -y @valorbrain/cli@latest help --json\` is the command contract. There is no \`setup harness\` subcommand on the published CLI.
 
 ### Routing
 

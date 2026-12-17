@@ -26,10 +26,10 @@ create the token under [Settings → MCP tokens](https://valorbrain.valor.digita
 # ~/.grok/config.toml
 [mcp_servers.valorbrain]
 command = "npx"
-args = ["-y", "@valorbrain/cli", "mcp"]
+args = ["-y", "@valorbrain/cli@latest", "mcp"]
 ```
 
-`npx -y @valorbrain/cli mcp` uses the token saved by `init`; to pass a
+`npx -y @valorbrain/cli@latest mcp` uses the token saved by `init`; to pass a
 different one, append `"--token", "<vbm_…>"` to `args` or set
 `VALORBRAIN_MCP_TOKEN`. The old example with `@valorbrain/connect` as the
 `command` is wrong: `@valorbrain/connect` is the installer, not the server.
@@ -56,4 +56,4 @@ CLI, because that CLI command is not published.
 ## Verify
 
 Call `memory_prepare`. To keep the account beyond 30 days, the human runs
-`npx -y @valorbrain/cli init --email <email>`.
+`npx -y @valorbrain/cli@latest init --email <email>`.
