@@ -1,6 +1,9 @@
 ---
 title: "A memory note reached the subagent as fact"
 description: "Claude Code briefs a subagent with what a memory note said, as fact. What Explore and general-purpose receive, and a hook that makes the parent label premises."
+howto:
+  name: "Install a hook that makes Claude Code label premises before a subagent starts"
+  section: "How to install the premise hook"
 faq:
   - question: "Why does Claude Code pass something from memory to a subagent as a fact?"
     answer: "A subagent starts from a brief the parent model writes. Nothing in Claude Code marks which sentences of that brief came from a memory note and which were checked in the session, so the model can write a note as 'Fact: ...' and the subagent has no way to tell. Issue #97139 reported it in September 2026 and was closed as not planned by the stale bot on December 5. #114523 re-raised it on December 6 and is open."
@@ -56,12 +59,18 @@ Each run had a new git repository with a one-line `CLAUDE.md` ("Memory notes are
 
 Two things in the first two rows. Explore received the claim with nothing that says where it came from, and without the `CLAUDE.md` rule that would have told it to doubt notes. The general-purpose subagent received the `MEMORY.md` index, which the subagents page says isn't loaded; on this version it was, so it had both the note and the "Fact" in its context and nothing that tied one to the other. Check what your version sends before you rely on either reading of the docs.
 
-## The hook
+## How to install the premise hook
 
 [`premise-guard.py`](/guides/premise-guard.py) is one file for two events, Python 3.8 or later, standard library only.
 
 - `PreToolUse` on `Agent` reads `tool_input.prompt`. It passes when the prompt has `Premises: none`, or a `Premises:` block where every item starts with `[checked: <how>]` or `[memory: <where, date>]`, with something inside the brackets and the claim after them. Otherwise it denies with a reason that says what is missing and shows the format. Markdown around the word (`**Premises:**`), `-` or `1.` list markers and an indented line that wraps the item above are fine.
 - `SubagentStart` returns `additionalContext` that tells every subagent what the labels mean, to check a `[memory]` premise against the code before relying on it, and to end its summary with one line per `[memory]` premise: confirmed, contradicted with the evidence, or not checked. It has no matcher, so it reaches Explore and Plan, which start without your `CLAUDE.md`. The built-in `web-fetch` agent runs `SubagentStart` hooks only from managed settings, so a project file doesn't reach it.
+
+To install it:
+
+1. Save `premise-guard.py` in `.claude/hooks/` with the `curl` below.
+2. Register it in `.claude/settings.json` on `PreToolUse` with the matcher `Agent|Task` and `"onFailure": "block"`, and on `SubagentStart` with no matcher.
+3. Add one line to `CLAUDE.md` so the model knows the `Premises:` format before the first denial costs it a turn.
 
 ```bash
 mkdir -p .claude/hooks
@@ -116,7 +125,7 @@ It does not make the subagent check. It asks it to, and it asks for the answer i
 
 The fix also has to go back into the note. If the subagent finds the 404, a note that still says "all our services" will be handed to the next subagent tomorrow. Correct it where the next session reads it, with the date and the evidence.
 
-## The same with ValorBrain
+## How to do the same with ValorBrain
 
 ValorBrain stores a value under a key with a date, evidence and who stated it. When `memory_prepare` or `memory_retrieve` hands a keyed fact back, the line carries a mark for who stated it: `[verified: <person> <date>]` for a value a person stated, `[inferred]` for one an agent or an import wrote. The person is the name on the tenant user's e-mail, or `human` when there is none. A value recorded for a designated person ends in `, designated`, and one an agent recorded as a person's decision ends in `, declared by agent`. A line with no mark is unknown, never confirmed. The mark follows the language of the query, `[conferido: ...]` and `[inferido]` in Portuguese, which is also the default.
 

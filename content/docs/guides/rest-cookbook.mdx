@@ -1,6 +1,9 @@
 ---
 title: Cookbook REST
 description: "Receitas REST funcionais contra o engine hospedado ou on-premise: autenticação, tenancy, busca, documentos e campos conferidos na spec viva."
+howto:
+  name: "Declarar quais documentos do ValorBrain uma resposta usou, por REST"
+  section: "Como fechar o loop com memory_used"
 ---
 
 Todo exemplo aqui roda contra o engine hospedado em `https://valorbrain-api.valor.digital`.
@@ -33,7 +36,7 @@ Checagem rápida de liveness — sem autenticação:
 curl -sS https://valorbrain-api.valor.digital/healthz
 ```
 
-## Escrever um documento
+## Como escrever um documento
 
 ```bash
 curl -sS -X POST https://valorbrain-api.valor.digital/documents \
@@ -141,9 +144,13 @@ curl -sS -X POST https://valorbrain-api.valor.digital/ask \
 
 Campos: `q`, `collection`, `limit`, `language`, `stream`. A resposta cita os documentos que usou; trate a lista de citações como o contrato, não a prosa.
 
-## Feche o loop: memory_used
+## Como fechar o loop com memory_used
 
 Depois de responder com memória recuperada, declare o que você realmente usou:
+
+1. Ponha em `docids` os documentos que sustentaram a resposta.
+2. Se o usuário reagiu à resposta, defina `verdict`: `confirmed` quando ele concordou com o que a memória disse, `corrected` quando ele rebateu. Se não reagiu, deixe de fora.
+3. Mande o corpo, com um `note` opcional de texto livre, num POST para `/api/v1/memory/used`:
 
 ```bash
 curl -sS -X POST https://valorbrain-api.valor.digital/api/v1/memory/used \
@@ -152,9 +159,7 @@ curl -sS -X POST https://valorbrain-api.valor.digital/api/v1/memory/used \
   -d '{"docids": ["#ab12cd", "#ef4567"], "verdict": "confirmed", "note": "answer relied on the dedup doc"}'
 ```
 
-- `docids` — os documentos que sustentaram a resposta.
-- `verdict` — `confirmed` quando o usuário concordou com o que a memória disse, `corrected` quando ele rebateu. O loop de feedback é o que faz o ranking aprender; uma recuperação não declarada é uma recuperação desperdiçada.
-- `note` — texto livre.
+O loop de feedback é o que faz o ranking aprender; uma recuperação não declarada é uma recuperação desperdiçada.
 
 ## Curar: pin, snooze, forget
 
