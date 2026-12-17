@@ -47,7 +47,7 @@ backfill.
 ## Human claim
 
 ```bash
-npx -y @valorbrain/cli init --email <email>
+npx -y @valorbrain/cli@latest init --email <email>
 ```
 
 Binds the account to an email with a one-time code (OTP by email). After the
@@ -58,7 +58,7 @@ and after. See [Claim an agent account](/en/docs/guides/claim).
 ## MCP stdio proxy
 
 ```bash
-npx -y @valorbrain/cli mcp
+npx -y @valorbrain/cli@latest mcp
 ```
 
 Stdio ↔ Streamable HTTP proxy to `https://mcpbrain.valor.digital/mcp`. Use it
@@ -69,7 +69,7 @@ as the server command in any MCP client that only speaks stdio:
   "mcpServers": {
     "valorbrain": {
       "command": "npx",
-      "args": ["-y", "@valorbrain/cli", "mcp"]
+      "args": ["-y", "@valorbrain/cli@latest", "mcp"]
     }
   }
 }

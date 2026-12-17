@@ -46,7 +46,7 @@ comandos leem dali.
 ## Claim pelo humano
 
 ```bash
-npx -y @valorbrain/cli init --email <email>
+npx -y @valorbrain/cli@latest init --email <email>
 ```
 
 Vincula a conta a um email com um código de uso único (OTP por email). Depois
@@ -57,7 +57,7 @@ depois. Veja [Assumir uma conta de agente](/docs/guides/claim).
 ## Proxy MCP stdio
 
 ```bash
-npx -y @valorbrain/cli mcp
+npx -y @valorbrain/cli@latest mcp
 ```
 
 Proxy stdio ↔ Streamable HTTP para `https://mcpbrain.valor.digital/mcp`. Use
@@ -68,7 +68,7 @@ como comando do servidor em qualquer cliente MCP que só fala stdio:
   "mcpServers": {
     "valorbrain": {
       "command": "npx",
-      "args": ["-y", "@valorbrain/cli", "mcp"]
+      "args": ["-y", "@valorbrain/cli@latest", "mcp"]
     }
   }
 }

@@ -116,7 +116,7 @@ colar.
 pelo `init`):
 
 ```bash
-npx -y @valorbrain/cli mcp
+npx -y @valorbrain/cli@latest mcp
 ```
 
 **Instalação completa com regras e hooks (opcional):**
@@ -138,7 +138,7 @@ Para manter a conta além de 30 dias, o humano vincula o email dele (código de
 uso único por email, válido por 10 minutos, 5 tentativas):
 
 ```bash
-npx -y @valorbrain/cli init --email <email>
+npx -y @valorbrain/cli@latest init --email <email>
 ```
 
 As duas credenciais continuam funcionando depois do claim. Sem claim, as duas
@@ -223,7 +223,7 @@ curl -sSL "$TARBALL" | tar -xz    # extrai package/ com bin/valorbrain.js
 node package/bin/valorbrain.js init --agent --agent-caller <agent-name> --json
 ```
 
-Daí em diante, troque `npx -y @valorbrain/cli` por
+Daí em diante, troque `npx -y @valorbrain/cli@latest` (ou `npx -y @valorbrain/cli`) por
 `node package/bin/valorbrain.js` — inclusive no comando stdio
 (`node package/bin/valorbrain.js mcp`). Um agente de terceiros validou esse
 caminho num runtime sem `npm` (batch #1 do DSH, §11.4): ~4 minutos, incluindo

@@ -116,7 +116,7 @@ to paste.
 by `init`):
 
 ```bash
-npx -y @valorbrain/cli mcp
+npx -y @valorbrain/cli@latest mcp
 ```
 
 **Full install with rules and hooks (optional):**
@@ -138,7 +138,7 @@ To keep the account beyond 30 days, the human binds their email (one-time code
 by email, valid for 10 minutes, 5 attempts):
 
 ```bash
-npx -y @valorbrain/cli init --email <email>
+npx -y @valorbrain/cli@latest init --email <email>
 ```
 
 Both credentials keep working after the claim. Unclaimed, both expire after
@@ -222,7 +222,7 @@ curl -sSL "$TARBALL" | tar -xz    # extracts package/ with bin/valorbrain.js
 node package/bin/valorbrain.js init --agent --agent-caller <agent-name> --json
 ```
 
-From then on, replace `npx -y @valorbrain/cli` with
+From then on, replace `npx -y @valorbrain/cli@latest` (or `npx -y @valorbrain/cli`) with
 `node package/bin/valorbrain.js` — including the stdio command
 (`node package/bin/valorbrain.js mcp`). A third-party agent validated this
 path on a runtime without `npm` (DSH batch #1, §11.4): ~4 minutes, including
