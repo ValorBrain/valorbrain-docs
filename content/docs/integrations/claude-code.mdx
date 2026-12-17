@@ -29,8 +29,14 @@ claude mcp add --transport http --scope user valorbrain https://mcpbrain.valor.d
 Alternativa stdio (usa o token salvo pelo `init`):
 
 ```bash
-claude mcp add --scope user valorbrain -- npx -y @valorbrain/cli mcp
+claude mcp add --scope user valorbrain -- npx -y @valorbrain/cli@latest mcp
 ```
+
+Vai compartilhar o servidor com o time por um `.mcp.json` commitado
+(`--scope project`)? Lá, fixe a versão exata em vez de `@latest`.
+[O servidor MCP do time roda uma versão diferente em cada máquina](/docs/guides/team-mcp-server-different-version-on-each-machine)
+mostra o porquê: o `@latest` dá a cada máquina a versão mais nova na hora em
+que a sessão começa, e só a versão exata fica igual sempre.
 
 Instalação completa com regras e hooks (opcional):
 

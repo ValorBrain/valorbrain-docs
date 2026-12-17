@@ -29,8 +29,14 @@ claude mcp add --transport http --scope user valorbrain https://mcpbrain.valor.d
 stdio alternative (uses the token saved by `init`):
 
 ```bash
-claude mcp add --scope user valorbrain -- npx -y @valorbrain/cli mcp
+claude mcp add --scope user valorbrain -- npx -y @valorbrain/cli@latest mcp
 ```
+
+Sharing the server with your team through a committed `.mcp.json`
+(`--scope project`)? Pin the exact version there instead of `@latest`.
+[The team's MCP server runs a different version on each machine](/en/docs/guides/team-mcp-server-different-version-on-each-machine)
+shows why: `@latest` gives each machine the newest release when its session
+starts, and only the exact version stays the same every time.
 
 Full install with rules and hooks (optional):
 
