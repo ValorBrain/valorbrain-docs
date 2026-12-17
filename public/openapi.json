@@ -2954,6 +2954,100 @@
       }
     },
     "schemas": {
+      "McpServerCard": {
+        "type": "object",
+        "description": "MCP server card (SEP-1649 draft), built from src/mcp-server-card.ts",
+        "required": [
+          "$schema",
+          "version",
+          "protocolVersion",
+          "serverInfo",
+          "transport",
+          "capabilities"
+        ],
+        "properties": {
+          "$schema": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "protocolVersion": {
+            "type": "string"
+          },
+          "serverInfo": {
+            "type": "object",
+            "required": [
+              "name",
+              "version"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "documentationUrl": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "object",
+            "required": [
+              "type",
+              "endpoint"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "streamable-http"
+                ]
+              },
+              "endpoint": {
+                "type": "string"
+              }
+            }
+          },
+          "capabilities": {
+            "type": "object"
+          },
+          "authentication": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "schemes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "Integration": {
         "type": "object",
         "description": "An integration credential with a keyed-fact keyspace mandate",
