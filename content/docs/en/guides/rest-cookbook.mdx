@@ -150,8 +150,8 @@ Fields: `q`, `collection`, `limit`, `language`, `stream`. The answer cites the d
 After answering with retrieved memory, declare what you actually used:
 
 1. Put in `docids` the documents that carried the answer.
-2. Set `verdict` to `confirmed` when the user agreed with what the memory said, or `corrected` when they pushed back.
-3. POST both, with an optional `note`, to `/api/v1/memory/used`:
+2. If the user reacted to the answer, set `verdict`: `confirmed` when they agreed with what the memory said, `corrected` when they pushed back. Leave it out otherwise.
+3. POST the body, with an optional free-text `note`, to `/api/v1/memory/used`:
 
 ```bash
 curl -sS -X POST https://valorbrain-api.valor.digital/api/v1/memory/used \
@@ -160,9 +160,7 @@ curl -sS -X POST https://valorbrain-api.valor.digital/api/v1/memory/used \
   -d '{"docids": ["#ab12cd", "#ef4567"], "verdict": "confirmed", "note": "answer relied on the dedup doc"}'
 ```
 
-- `docids` — the documents that carried the answer.
-- `verdict` — `confirmed` when the user agreed with what the memory said, `corrected` when they pushed back. The feedback loop is what makes ranking learn; an undeclared retrieval is a wasted one.
-- `note` — free text.
+The feedback loop is what makes ranking learn; an undeclared retrieval is a wasted one.
 
 ## Curate: pin, snooze, forget
 
