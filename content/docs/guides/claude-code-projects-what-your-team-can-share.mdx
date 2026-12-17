@@ -1,6 +1,9 @@
 ---
 title: "Não existe botão de compartilhar: o que um projeto do Claude Code guarda só para o dono, e o que o time pode compartilhar no lugar"
 description: "Cadê o botão de compartilhar um projeto do Claude Code? O que os Projects novos e clássicos guardam com o dono, o que o time compartilha e onde a memória entra."
+howto:
+  name: "Dar a mesma memória de time ao projeto do Claude Code de cada colega"
+  section: "Como dar a mesma memória de time ao projeto de cada colega"
 faq:
   - question: "Dá para compartilhar um projeto do Claude Code com o time?"
     answer: "Um projeto do tipo novo (beta), não. A documentação do Claude Code diz que um projeto pertence a um usuário e não pode ser compartilhado com outro. Ninguém mais da organização enxerga o projeto, seja qual for a aba em que foi criado. Um projeto clássico pode ser compartilhado no Team e no Enterprise, com membros pelo nome, uma lista de e-mails ou a organização inteira, como Can view ou Can edit."
@@ -53,14 +56,14 @@ Um projeto novo não é uma coisa só. Cada parte tem um lugar que o time já al
 
 A linha que dói é a da memória do projeto. É a parte que a documentação manda alimentar ("when you correct a thread, also tell Claude to remember the correction"), então depois de algumas semanas ela guarda as armadilhas e decisões que o time pagou para aprender, num projeto que só uma pessoa abre.
 
-## Escolha pelo que o time precisa
+## Como escolher pelo que o time precisa
 
 - **Uma base de conhecimento compartilhada para o chat, no Team ou no Enterprise**: um projeto clássico, compartilhado com quem precisa. Já vem no plano e não custa nada a mais. Não faça o upgrade enquanto ele estiver compartilhado; a documentação diz que não dá.
 - **Várias pessoas passando trabalho ao Claude e acompanhando a execução**: Claude Tag num canal do Slack, não um projeto.
 - **Regras de um repositório**: o `CLAUDE.md` dele, por pull request. Toda thread na nuvem, sessão local e colega lê, com revisão e histórico.
 - **Decisões e estados que mudam e que o projeto de cada pessoa, a sessão local e o job de CI precisam ler**: uma memória fora de qualquer projeto, alcançada como conector. É o único caso em que um produto como o nosso entra.
 
-## A mesma decisão no projeto de cada colega
+## Como dar a mesma memória de time ao projeto de cada colega
 
 O ValorBrain é um servidor de memória para times de agentes, acessado por MCP numa URL só. Os Projects novos não se compartilham, mas o projeto de cada colega consegue ler a mesma memória de time, porque as threads na nuvem pegam ferramentas MCP dos conectores da conta claude.ai de cada pessoa.
 
@@ -117,6 +120,12 @@ Uma decisão que a thread de uma pessoa registra vira um fato com chave:
 O projeto de um colega, uma sessão local do Claude Code com o mesmo servidor e o job noturno de CI leem esse valor pela mesma chave. Quando ele muda, o valor novo substitui o antigo e o `keyed_facts_as_of` ainda responde o que valia numa data anterior. Para sessões locais, `npx -y @valorbrain/connect@latest --token <vbm_…> --harness claude-code` adiciona o servidor, as linhas de instrução e os hooks de sessão num passo só.
 
 Se o admin da sua organização compartilha um ambiente na nuvem configurado como **None**, ou que já foi salvo em **Limited** com **Allow package managers** desmarcado, a [página de ambientes na nuvem](https://code.claude.com/docs/en/cloud-environments#network-access) diz que as sessões podem começar sem um conector cujo host não esteja liberado. Um Owner escolhe **Limited** e adiciona `mcpbrain.valor.digital` em **Allowed domains**. Nos seus próprios ambientes, o tráfego do conector passa pelos servidores da Anthropic e não precisa de liberação.
+
+Então, para um time nos Projects novos:
+
+1. Se ainda não tiver um workspace de time, crie com `init --agent` e reivindique com `init --email`, o que faz de você o admin do workspace.
+2. Convide cada colega pela página Usuários do app; no Team ou Enterprise do Claude, um Owner adiciona o conector uma vez em **Organization settings > Connectors**.
+3. Cada colega conecta `https://mcpbrain.valor.digital/mcp` em claude.ai/customize/connectors (no Team ou Enterprise, o que o Owner adicionou), entra com o login do ValorBrain que veio no convite e põe as quatro linhas nas instruções do próprio projeto.
 
 ## O que o ValorBrain não faz aqui
 

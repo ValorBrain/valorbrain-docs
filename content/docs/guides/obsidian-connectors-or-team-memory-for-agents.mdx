@@ -1,6 +1,9 @@
 ---
 title: Conectores do Obsidian para agentes ou memória de time? O que cada um guarda
 description: "O Obsidian lançou conectores oficiais para agentes. O que eles instalam, quando um vault compartilhado basta e quando fatos com data e dono fazem falta."
+howto:
+  name: "Conferir em cinco minutos se um vault do Obsidian basta como memória dos seus agentes"
+  section: "Como testar o seu vault em cinco minutos"
 faq:
   - question: "Os conectores do Obsidian para agentes são um servidor de memória?"
     answer: "Não. São sete skills no formato Agent Skills, de código aberto em obsidianmd/obsidian-skills. As skills de Markdown, Bases e Canvas só descrevem formatos de arquivo, então o agente aprende a escrever uma nota correta no vault. Nada roda num servidor, e a skill obsidian-cli precisa do app do Obsidian aberto, com a CLI ligada, no mesmo computador."
@@ -101,17 +104,21 @@ Com fatos com chave, a escrita carrega uma autoridade (human > designated > impo
 
 Um `team_handoff` tem destinatário, o que foi feito, o que está aberto e o próximo passo. Quem recebe vê o handoff no começo da próxima sessão, sem buscar, e ele fecha quando é consumido.
 
-## Um teste de cinco minutos no seu vault
+## Como testar o seu vault em cinco minutos
 
-Antes de acrescentar qualquer coisa, teste o que você tem. Escolha três valores que o time mudou neste mês: um preço, um limite, um responsável. Para cada um, abra uma sessão nova de agente com as skills do Obsidian instaladas e pergunte o valor atual e a data da decisão.
+Antes de acrescentar qualquer coisa, teste o que você tem:
+
+1. Escolha três valores que o time mudou neste mês: um preço, um limite, um responsável.
+2. Para cada um, abra uma sessão nova de agente com as skills do Obsidian instaladas e pergunte o valor atual e a data da decisão.
+3. Pergunte a um segundo agente o que o primeiro deixou sem terminar ontem.
 
 - Os três voltam certos, com a data: o vault está fazendo o trabalho. Fique com ele.
 - Um valor volta velho, sem data, ou o agente cita duas notas: é a lacuna 1.
-- Agora pergunte a um segundo agente o que o primeiro deixou sem terminar ontem. Se ele tiver que adivinhar, é a lacuna 3.
+- O segundo agente tem que adivinhar o que ficou sem terminar: é a lacuna 3.
 
 O [teste de dez minutos](/docs/guides/rag-test-for-agent-team-memory) aplica a mesma ideia a uma montagem de RAG.
 
-## Usar os dois
+## Como usar os dois
 
 Os dois não disputam o mesmo conteúdo. Uma divisão que funciona:
 

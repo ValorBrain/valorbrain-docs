@@ -1,6 +1,9 @@
 ---
 title: Obsidian connectors for agents, or a team memory? What each one holds
 description: "Obsidian shipped official connectors for agents. What they install, when a shared vault is enough, and when facts with a date and an owner are still needed."
+howto:
+  name: "Check in five minutes whether an Obsidian vault is enough memory for your agents"
+  section: "How to check your own vault in five minutes"
 faq:
   - question: "Are Obsidian's agent connectors a memory server?"
     answer: "No. They are seven skills in the Agent Skills format, open source at obsidianmd/obsidian-skills. The Markdown, Bases and Canvas skills only describe file formats, so an agent learns how to write a correct note in the vault. Nothing runs on a server, and the obsidian-cli skill needs the Obsidian desktop app running, with its CLI turned on, on the same computer."
@@ -101,17 +104,21 @@ With keyed facts the write carries an authority (human > designated > import > a
 
 A `team_handoff` has a recipient, what was done, what is open and the next step. The recipient gets it at the start of its next session without searching, and it closes when it is consumed.
 
-## A five-minute check on your own vault
+## How to check your own vault in five minutes
 
-Before you add anything, test what you have. Pick three values your team changed this month: a price, a limit, an owner. For each one, start a fresh agent session with the Obsidian skills installed and ask for the current value and the date it was decided.
+Before you add anything, test what you have:
+
+1. Pick three values your team changed this month: a price, a limit, an owner.
+2. For each one, start a fresh agent session with the Obsidian skills installed and ask for the current value and the date it was decided.
+3. Ask a second agent what the first one left unfinished yesterday.
 
 - All three come back right, with the date: the vault is doing the job. Keep it.
 - A value comes back old, or without a date, or the agent quotes two notes: this is gap 1.
-- Now ask a second agent what the first one left unfinished yesterday. If it has to guess, this is gap 3.
+- The second agent has to guess what was left unfinished: this is gap 3.
 
 The [ten-minute test](/en/docs/guides/rag-test-for-agent-team-memory) runs the same idea against a RAG setup.
 
-## Using both
+## How to use both
 
 The two do not compete for the same content. A split that works:
 
