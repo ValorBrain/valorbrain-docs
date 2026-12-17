@@ -1,6 +1,9 @@
 ---
 title: "A nota de memória chegou ao subagente como fato"
 description: "O Claude Code passa ao subagente o que uma nota de memória dizia, como fato. O que Explore e general-purpose recebem e um hook que faz o pai rotular premissas."
+howto:
+  name: "Instalar um hook que faz o Claude Code rotular as premissas antes de um subagente começar"
+  section: "Como instalar o hook de premissas"
 faq:
   - question: "Por que o Claude Code passa algo da memória para um subagente como fato?"
     answer: "O subagente começa de um briefing que o modelo pai escreve. Nada no Claude Code marca quais frases desse briefing vieram de uma nota de memória e quais foram conferidas na sessão, então o modelo pode escrever uma nota como 'Fato: ...' e o subagente não tem como saber. A issue #97139 relatou isso em setembro de 2026 e foi fechada como not planned pelo bot de inatividade em 5 de dezembro. A #114523 reabriu o assunto em 6 de dezembro e segue aberta."
@@ -56,12 +59,18 @@ Cada execução teve um repositório git novo com um `CLAUDE.md` de uma linha ("
 
 Duas coisas nas duas primeiras linhas. O Explore recebeu a afirmação sem nada dizendo de onde ela veio, e sem a regra do `CLAUDE.md` que mandaria desconfiar de notas. O general-purpose recebeu o índice `MEMORY.md`, que a página de subagentes diz que não é carregado; nesta versão foi, então ele tinha a nota e o "Fact" no contexto e nada ligando um ao outro. Confira o que a sua versão manda antes de contar com qualquer leitura da documentação.
 
-## O hook
+## Como instalar o hook de premissas
 
 [`premise-guard.py`](/guides/premise-guard.py) é um arquivo para dois eventos, Python 3.8 ou mais novo, só biblioteca padrão.
 
 - `PreToolUse` em `Agent` lê `tool_input.prompt`. Passa quando o prompt tem `Premises: none`, ou um bloco `Premises:` em que todo item começa com `[checked: <como>]` ou `[memory: <onde, data>]`, com algo dentro dos colchetes e a afirmação depois deles. Fora disso nega, com um motivo que diz o que falta e mostra o formato. Markdown em volta da palavra (`**Premises:**`), marcadores de lista `-` ou `1.` e uma linha recuada que continua o item de cima funcionam.
 - `SubagentStart` devolve `additionalContext` que diz a todo subagente o que os rótulos significam, para conferir uma premissa `[memory]` no código antes de contar com ela, e para terminar o resumo com uma linha por premissa `[memory]`: confirmada, contradita com a evidência, ou não conferida. Não tem matcher, então chega ao Explore e ao Plan, que começam sem o seu `CLAUDE.md`. O agente embutido `web-fetch` só roda hooks de `SubagentStart` vindos das configurações gerenciadas, então um arquivo do projeto não chega a ele.
+
+Para instalar:
+
+1. Salve o `premise-guard.py` em `.claude/hooks/` com o `curl` abaixo.
+2. Registre-o no `.claude/settings.json` em `PreToolUse` com o matcher `Agent|Task` e `"onFailure": "block"`, e em `SubagentStart` sem matcher.
+3. Ponha uma linha no `CLAUDE.md` para o modelo conhecer o formato do `Premises:` antes que a primeira negação custe um turno.
 
 ```bash
 mkdir -p .claude/hooks
@@ -116,7 +125,7 @@ Ele não faz o subagente conferir. Ele pede, e pede a resposta no resumo, então
 
 A correção também precisa voltar para a nota. Se o subagente acha o 404, uma nota que ainda diz "todos os nossos serviços" vai para o próximo subagente amanhã. Corrija onde a próxima sessão lê, com a data e a evidência.
 
-## O mesmo com o ValorBrain
+## Como fazer o mesmo com o ValorBrain
 
 O ValorBrain guarda um valor numa chave com data, evidência e quem afirmou. Quando o `memory_prepare` ou o `memory_retrieve` devolve um fato com chave, a linha traz uma marca de quem afirmou: `[conferido: <pessoa> <data>]` para um valor que uma pessoa afirmou, `[inferido]` para um que um agente ou uma importação gravou. A pessoa é o nome do e-mail do usuário do tenant, ou `humano` quando não há. Um valor gravado para uma pessoa designada termina em `, designado`, e um que um agente gravou como decisão de uma pessoa termina em `, declarado pelo agente`. Linha sem marca é desconhecida, nunca confirmada. A marca segue a língua da consulta, `[verified: ...]` e `[inferred]` em inglês; o português é o padrão.
 

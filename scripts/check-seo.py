@@ -198,6 +198,10 @@ HOWTO_REQUIRED = {
     "/en/docs/guides/obsidian-connectors-or-team-memory-for-agents": 3,
     "/docs/guides/claude-code-projects-what-your-team-can-share": 3,
     "/en/docs/guides/claude-code-projects-what-your-team-can-share": 3,
+    "/docs/guides/memory-notes-subagent-premises": 3,
+    "/en/docs/guides/memory-notes-subagent-premises": 3,
+    "/docs/guides/rest-cookbook": 3,
+    "/en/docs/guides/rest-cookbook": 3,
 }
 HOWTO_FORBIDDEN = {
     "/docs/guides/claude-side-sessions-cant-write-dotclaude",

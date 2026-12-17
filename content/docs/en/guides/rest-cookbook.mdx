@@ -1,6 +1,9 @@
 ---
 title: REST cookbook
 description: "Working REST recipes against the hosted or on-premise engine: authentication, tenancy, search, documents and fields checked against the live spec."
+howto:
+  name: "Declare which ValorBrain documents an answer used, over REST"
+  section: "How to close the loop with memory_used"
 ---
 
 Every example here runs against the hosted engine at `https://valorbrain-api.valor.digital`.
@@ -33,7 +36,7 @@ Quick liveness check — no auth required:
 curl -sS https://valorbrain-api.valor.digital/healthz
 ```
 
-## Write a document
+## How to write a document
 
 ```bash
 curl -sS -X POST https://valorbrain-api.valor.digital/documents \
@@ -142,9 +145,13 @@ curl -sS -X POST https://valorbrain-api.valor.digital/ask \
 
 Fields: `q`, `collection`, `limit`, `language`, `stream`. The answer cites the documents it used; treat the citation list as the contract, not the prose.
 
-## Close the loop: memory_used
+## How to close the loop with memory_used
 
 After answering with retrieved memory, declare what you actually used:
+
+1. Put in `docids` the documents that carried the answer.
+2. Set `verdict` to `confirmed` when the user agreed with what the memory said, or `corrected` when they pushed back.
+3. POST both, with an optional `note`, to `/api/v1/memory/used`:
 
 ```bash
 curl -sS -X POST https://valorbrain-api.valor.digital/api/v1/memory/used \
