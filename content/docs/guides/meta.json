@@ -42,6 +42,7 @@
     "memory-notes-subagent-premises",
     "claude-code-separate-accounts-interface-contract",
     "scheduled-agent-ran-twice-claim-before-side-effects",
-    "org-claude-md-changes-running-sessions"
+    "org-claude-md-changes-running-sessions",
+    "team-mcp-server-different-version-on-each-machine"
   ]
 }
