@@ -194,6 +194,10 @@ HOWTO_REQUIRED = {
     "/en/docs/guides/when-the-mcp-server-is-slow-or-fails-mid-run": 3,
     "/docs/guides/save-before-session-ends-stop-hook": 3,
     "/en/docs/guides/save-before-session-ends-stop-hook": 3,
+    "/docs/guides/obsidian-connectors-or-team-memory-for-agents": 3,
+    "/en/docs/guides/obsidian-connectors-or-team-memory-for-agents": 3,
+    "/docs/guides/claude-code-projects-what-your-team-can-share": 3,
+    "/en/docs/guides/claude-code-projects-what-your-team-can-share": 3,
 }
 HOWTO_FORBIDDEN = {
     "/docs/guides/claude-side-sessions-cant-write-dotclaude",

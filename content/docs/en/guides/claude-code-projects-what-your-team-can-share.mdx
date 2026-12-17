@@ -1,6 +1,9 @@
 ---
 title: "There is no share button: what a Claude Code project keeps to itself, and what your team can share instead"
 description: "Where is the share button for a Claude Code project? What the new and classic Projects keep with the owner, what the team can share, and where team memory fits."
+howto:
+  name: "Give every teammate's Claude Code project the same team memory"
+  section: "How to give every teammate's project the same team memory"
 faq:
   - question: "Can I share a Claude Code project with my team?"
     answer: "Not a project of the new kind (beta). Anthropic's Claude Code docs say a project belongs to one user and can't be shared with another user. Nobody else in your organization sees it, whatever tab it was created from. A classic project can be shared on Team and Enterprise, with named members, a list of emails or the whole organization, as Can view or Can edit."
@@ -53,14 +56,14 @@ A new project is not one thing. Each part has a place the team can already reach
 
 The row that hurts is project memory. It is the part the docs tell you to feed ("when you correct a thread, also tell Claude to remember the correction"), so after a few weeks it holds the pitfalls and decisions the team paid for, and it lives in a project only one person can open.
 
-## Pick by what the team needs
+## How to pick by what the team needs
 
 - **A shared knowledge base for chat, on Team or Enterprise**: a classic project, shared with the people who need it. It is built in and costs nothing extra. Do not upgrade it while it is shared; the docs say you can't.
 - **Several people giving Claude work and watching it run**: Claude Tag in a Slack channel, not a project.
 - **Rules about a repository**: its `CLAUDE.md`, by pull request. Every cloud thread, local session and teammate reads it, with review and history.
 - **Decisions and states that change, which every person's project, local session and CI job has to read**: a memory outside any one project, reached as a connector. That is the one case where a product like ours fits.
 
-## The same decision, in every teammate's project
+## How to give every teammate's project the same team memory
 
 ValorBrain is a memory server for teams of agents, reached over MCP at one URL. The new Projects can't be shared, but every teammate's project can read the same team memory, because cloud threads take their MCP tools from the connectors on each person's claude.ai account.
 
@@ -117,6 +120,12 @@ A decision one person's thread records becomes one keyed fact:
 A teammate's project, a local Claude Code session with the same server and the nightly CI job read that value under the same key. When it changes, the new value replaces it and `keyed_facts_as_of` still answers what was true on an earlier date. For local sessions, `npx -y @valorbrain/connect@latest --token <vbm_…> --harness claude-code` adds the server, the instruction lines and the session hooks in one step.
 
 If your organization's admin shares a cloud environment set to **None**, or ever saved at **Limited** with **Allow package managers** cleared, the [cloud environments page](https://code.claude.com/docs/en/cloud-environments#network-access) says sessions can start without a connector whose host is not allowed. An Owner selects **Limited** and adds `mcpbrain.valor.digital` to **Allowed domains**. In your own environments, connector traffic goes through Anthropic's servers and needs no allowlist entry.
+
+So, for a team on the new Projects:
+
+1. Create the team workspace with `init --agent` and claim it with `init --email`, which makes you the workspace admin.
+2. Invite each teammate from the app's Users page; on Claude Team or Enterprise, an Owner adds the connector once under **Organization settings > Connectors**.
+3. Each teammate connects `https://mcpbrain.valor.digital/mcp` at claude.ai/customize/connectors and adds the four lines to the instructions of their own project.
 
 ## What ValorBrain does not do here
 
