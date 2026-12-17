@@ -6,7 +6,7 @@ howto:
   section: "Como conferir o que cada máquina roda"
 faq:
   - question: "O npx -y sempre roda a versão mais nova de um servidor MCP?"
-    answer: "Não quando a máquina já tem o pacote. No nosso laboratório de 17 de dezembro de 2026, com npm 10.9.11 e 12.2.3, um npx -y sem versão pegou a versão nova numa máquina que já tinha rodado a antiga pelo npx, mas ficou na antiga numa máquina com o pacote no node_modules do repositório e numa com instalação global. Só a versão exata deu a mesma resposta nas quatro máquinas."
+    answer: "Não quando a máquina já tem o pacote. No nosso laboratório de 17 de dezembro de 2026, com npm 10.9.11 e 12.2.3, um npx -y sem versão pegou a versão nova numa máquina que já tinha rodado a antiga pelo npx, mas ficou na antiga numa máquina com o pacote no node_modules do repositório e numa com instalação global. Só o @latest e a versão exata deram a mesma resposta nas quatro máquinas, e só a versão exata deu a mesma resposta sempre."
   - question: "O Claude Code ou o Codex mostram qual versão de um servidor MCP stdio está rodando?"
     answer: "Não nos comandos de listagem que rodamos. O claude mcp list do Claude Code 2.1.329 mostrou Connected para duas entradas que rodavam a 1.0.0 e a 1.1.0 do mesmo servidor, e o claude mcp get mostrou o comando e os args. O codex mcp list e o codex mcp get do codex-cli 0.178.0 mostraram o comando, os args e enabled. A versão está no serverInfo, na resposta do servidor ao initialize, que o script deste guia imprime."
   - question: "O .mcp.json deve usar @latest ou uma versão exata?"
@@ -14,7 +14,7 @@ faq:
   - question: "Uma faixa com circunflexo, como @^1.0.0, basta para manter o time igual?"
     answer: "Não. Com npm 10.9.11, o circunflexo manteve a 1.0.0 na máquina que já tinha rodado o servidor e deu a 1.1.0 a uma máquina nova. Com npm 12.2.3, essa máquina passou para a 1.1.0, e as máquinas com instalação local ou global ficaram na 1.0.0 nas duas versões."
   - question: "Um servidor MCP remoto resolve o problema?"
-    answer: "Ele acaba com a cópia por máquina: toda sessão fala com a versão que está no ar. Não atualiza as sessões que já estavam abertas no deploy. Nos testes de outro guia, nenhuma definição de ferramenta alterada chegou ao modelo no meio do processo, no Claude Code nem no Codex. Conte com reiniciar as sessões depois de um deploy."
+    answer: "Ele acaba com a cópia por máquina: toda sessão fala com a versão que está no ar. Não atualiza as sessões que já estavam abertas no deploy. Nas execuções headless de outro guia, nenhuma definição de ferramenta alterada chegou ao modelo no meio do processo, no Claude Code nem no Codex. Conte com reiniciar as sessões depois de um deploy."
 ---
 
 O time mantém um servidor MCP interno de tickets. Na semana passada, `create_ticket` recebia `assignee`. Na segunda saiu a 1.1.0, com `owner` no lugar e uma ferramenta nova, `link_pr`. O `.mcp.json` do repositório diz `npx -y @acme/tickets-mcp`, a mesma linha para todo mundo. Na terça, um agente liga PRs e outro diz que essa ferramenta não existe, e os dois devs juram que estão na versão mais nova.
@@ -70,7 +70,7 @@ O `claude mcp get unversioned` imprimiu escopo, status, tipo, comando e args. O 
 O script lê o `.mcp.json`, abre cada servidor stdio com o mesmo comando, args e env que o cliente usaria, manda `initialize` e `tools/list` e imprime o nome e a versão informados, os nomes das ferramentas e um hash curto da lista de ferramentas. Servidores remotos aparecem na lista e não são chamados. Só biblioteca padrão. Leia antes de rodar, porque ele executa cada comando do arquivo: [mcp-server-versions.py](/guides/mcp-server-versions.py).
 
 1. Baixe e rode na raiz do repositório, na sua máquina: `curl -fsSLO https://docs.valorbrain.com.br/guides/mcp-server-versions.py` e depois `python3 mcp-server-versions.py`.
-2. Passe a versão que o time combinou para cada servidor, `--expect tickets=1.1.0`, e rode a mesma linha na máquina de cada dev e no CI. Ele sai com 2 quando um servidor responde com outra versão e com 1 quando um não responde.
+2. Passe a versão que o time combinou para cada servidor, `--expect tickets=1.1.0`, e rode a mesma linha na máquina de cada dev e no CI. Ele sai com 2 quando um servidor responde com outra versão, e com 1 quando um não responde ou quando um nome do `--expect` não está no `.mcp.json`, para um erro de digitação falhar em vez de passar.
 3. Na máquina que mostrar outra versão, procure a cópia que ganhou (`npm ls @acme/tickets-mcp` no repositório e `npm ls -g @acme/tickets-mcp`), remova a cópia ou fixe a versão no `.mcp.json` e rode o script de novo.
 
 Na máquina C, esperando a 1.1.0 na entrada sem versão:
@@ -93,7 +93,7 @@ A versão é o que o servidor diz de si mesmo. Um servidor que informa uma vers�
 
 **Troque a versão e as instruções no mesmo pull request.** Se o `CLAUDE.md` ou uma skill diz "passe `assignee`", o PR que leva a versão para a 1.1.0 é onde essa linha também muda.
 
-**Reinicie as sessões depois de trocar a versão.** Uma sessão que estava aberta fica com o processo que abriu. Nos testes do [guia dos campos renomeados](/docs/guides/agent-remembers-old-tool-call-mcp-schema-change), uma definição de ferramenta alterada não chegou ao modelo no meio do processo, no Claude Code nem no Codex.
+**Reinicie as sessões depois de trocar a versão.** Uma sessão que estava aberta fica com o processo que abriu. Nas execuções headless do [guia dos campos renomeados](/docs/guides/agent-remembers-old-tool-call-mcp-schema-change), uma definição de ferramenta alterada não chegou ao modelo no meio do processo, no Claude Code nem no Codex.
 
 **Não use `@latest` num servidor que muda debaixo de você.** Ele deixou as quatro máquinas iguais no nosso teste, mas cada uma na mais nova do momento em que a sessão começou. Uma versão lançada às 11:00 deixa as sessões da manhã na antiga e as da tarde na nova, e o repositório não guarda nenhuma das duas.
 
@@ -154,7 +154,7 @@ Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_
 <details>
 <summary>O npx -y sempre roda a versão mais nova de um servidor MCP?</summary>
 
-Não quando a máquina já tem o pacote. No nosso laboratório de 17 de dezembro de 2026, com npm 10.9.11 e 12.2.3, um `npx -y` sem versão pegou a versão nova numa máquina que já tinha rodado a antiga pelo `npx`, mas ficou na antiga numa máquina com o pacote no `node_modules` do repositório e numa com instalação global. Só a versão exata deu a mesma resposta nas quatro máquinas.
+Não quando a máquina já tem o pacote. No nosso laboratório de 17 de dezembro de 2026, com npm 10.9.11 e 12.2.3, um `npx -y` sem versão pegou a versão nova numa máquina que já tinha rodado a antiga pelo `npx`, mas ficou na antiga numa máquina com o pacote no `node_modules` do repositório e numa com instalação global. Só o `@latest` e a versão exata deram a mesma resposta nas quatro máquinas, e só a versão exata deu a mesma resposta sempre.
 
 </details>
 
@@ -182,7 +182,7 @@ Não. Com npm 10.9.11, o circunflexo manteve a 1.0.0 na máquina que já tinha r
 <details>
 <summary>Um servidor MCP remoto resolve o problema?</summary>
 
-Ele acaba com a cópia por máquina: toda sessão fala com a versão que está no ar. Não atualiza as sessões que já estavam abertas no deploy. Nos testes de outro guia, nenhuma definição de ferramenta alterada chegou ao modelo no meio do processo, no Claude Code nem no Codex. Conte com reiniciar as sessões depois de um deploy.
+Ele acaba com a cópia por máquina: toda sessão fala com a versão que está no ar. Não atualiza as sessões que já estavam abertas no deploy. Nas execuções headless de outro guia, nenhuma definição de ferramenta alterada chegou ao modelo no meio do processo, no Claude Code nem no Codex. Conte com reiniciar as sessões depois de um deploy.
 
 </details>
 

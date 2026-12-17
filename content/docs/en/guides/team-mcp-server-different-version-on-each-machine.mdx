@@ -6,7 +6,7 @@ howto:
   section: "How to check what each machine runs"
 faq:
   - question: "Does npx -y always run the latest version of an MCP server?"
-    answer: "Not when the machine already has the package. In our lab on December 17, 2026, with npm 10.9.11 and 12.2.3, an unversioned npx -y picked up a new release on a machine that had run the old one through npx, but kept the old one on a machine with the package in the repository's node_modules and on one with a global install. Only an exact version gave the same answer on all four machines."
+    answer: "Not when the machine already has the package. In our lab on December 17, 2026, with npm 10.9.11 and 12.2.3, an unversioned npx -y picked up a new release on a machine that had run the old one through npx, but kept the old one on a machine with the package in the repository's node_modules and on one with a global install. Only @latest and an exact version gave the same answer on all four machines, and only the exact version gave the same answer every time."
   - question: "Does Claude Code or Codex show which version of a stdio MCP server is running?"
     answer: "Not in the list commands we ran. claude mcp list in Claude Code 2.1.329 showed Connected for two entries that were running 1.0.0 and 1.1.0 of the same server, and claude mcp get showed the command and args. codex mcp list and codex mcp get in codex-cli 0.178.0 showed the command, args and enabled. The version is in serverInfo, in the server's answer to initialize, which the script in this guide prints."
   - question: "Should .mcp.json use @latest or an exact version?"
@@ -14,7 +14,7 @@ faq:
   - question: "Is a caret range like @^1.0.0 enough to keep a team in sync?"
     answer: "No. With npm 10.9.11 the caret kept 1.0.0 on the machine that had already run it and gave 1.1.0 to a fresh one. With npm 12.2.3 that machine moved to 1.1.0, and the machines with a local or global install stayed on 1.0.0 in both versions."
   - question: "Does a remote MCP server avoid the problem?"
-    answer: "It removes the per-machine copy: every session talks to the version that is deployed. It does not update sessions that were already open when you deploy. Our tests in another guide saw no changed tool definition reach the model mid-process in Claude Code or Codex, so plan for a restart after a deploy."
+    answer: "It removes the per-machine copy: every session talks to the version that is deployed. It does not update sessions that were already open when you deploy. Our headless runs in another guide saw no changed tool definition reach the model mid-process in Claude Code or Codex, so plan for a restart after a deploy."
 ---
 
 The team ships an internal MCP server for tickets. Last week `create_ticket` took `assignee`; on Monday 1.1.0 went out with `owner` and a new `link_pr` tool. The `.mcp.json` in the repository says `npx -y @acme/tickets-mcp`, the same line for everyone. On Tuesday one agent links PRs and another says there is no such tool, and both developers swear they have the latest.
@@ -70,7 +70,7 @@ at-latest: npx -y @lab/tickets-npm12@latest - ✔ Connected
 The script reads `.mcp.json`, starts every stdio server with the same command, args and env the client would use, sends `initialize` and `tools/list`, and prints the reported name, version, tool names and a short hash of the tool list. Remote servers are listed and not contacted. Standard library only. Read it before you run it, because it starts every command in the file: [mcp-server-versions.py](/guides/mcp-server-versions.py).
 
 1. Download it and run it from the repository root on your machine: `curl -fsSLO https://docs.valorbrain.com.br/guides/mcp-server-versions.py` and then `python3 mcp-server-versions.py`.
-2. Pass the version the team agreed on for each server, `--expect tickets=1.1.0`, and run the same line on each developer's machine and in CI. It exits 2 when a server answers with another version and 1 when one doesn't answer.
+2. Pass the version the team agreed on for each server, `--expect tickets=1.1.0`, and run the same line on each developer's machine and in CI. It exits 2 when a server answers with another version, and 1 when one doesn't answer or a name in `--expect` isn't in `.mcp.json`, so a typo fails instead of passing.
 3. On a machine that reports another version, look for the copy that won (`npm ls @acme/tickets-mcp` in the repository and `npm ls -g @acme/tickets-mcp`), remove it or pin the version in `.mcp.json`, and run the script again.
 
 On machine C, with 1.1.0 expected for the unversioned entry:
@@ -93,7 +93,7 @@ The version is what the server says about itself. A server that reports a hard-c
 
 **Change the pin and the instructions in the same pull request.** If `CLAUDE.md` or a skill says "pass `assignee`", the PR that moves the pin to 1.1.0 is where that line changes too.
 
-**Restart sessions after the pin moves.** A session that was open keeps the process it started with. In our tests for the [renamed-fields guide](/en/docs/guides/agent-remembers-old-tool-call-mcp-schema-change), a changed tool definition didn't reach the model mid-process in Claude Code or Codex.
+**Restart sessions after the pin moves.** A session that was open keeps the process it started with. In our headless runs for the [renamed-fields guide](/en/docs/guides/agent-remembers-old-tool-call-mcp-schema-change), a changed tool definition didn't reach the model mid-process in Claude Code or Codex.
 
 **Don't use `@latest` for a server that changes under you.** It kept the four machines equal in our run, but each one on whatever was newest when its session started. A release at 11:00 leaves morning sessions on the old version and afternoon sessions on the new one, and the repository has no record of either.
 
@@ -154,7 +154,7 @@ Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source
 <details>
 <summary>Does npx -y always run the latest version of an MCP server?</summary>
 
-Not when the machine already has the package. In our lab on December 17, 2026, with npm 10.9.11 and 12.2.3, an unversioned `npx -y` picked up a new release on a machine that had run the old one through `npx`, but kept the old one on a machine with the package in the repository's `node_modules` and on one with a global install. Only an exact version gave the same answer on all four machines.
+Not when the machine already has the package. In our lab on December 17, 2026, with npm 10.9.11 and 12.2.3, an unversioned `npx -y` picked up a new release on a machine that had run the old one through `npx`, but kept the old one on a machine with the package in the repository's `node_modules` and on one with a global install. Only `@latest` and an exact version gave the same answer on all four machines, and only the exact version gave the same answer every time.
 
 </details>
 
@@ -182,7 +182,7 @@ No. With npm 10.9.11 the caret kept 1.0.0 on the machine that had already run it
 <details>
 <summary>Does a remote MCP server avoid the problem?</summary>
 
-It removes the per-machine copy: every session talks to the version that is deployed. It does not update sessions that were already open when you deploy. Our tests in another guide saw no changed tool definition reach the model mid-process in Claude Code or Codex, so plan for a restart after a deploy.
+It removes the per-machine copy: every session talks to the version that is deployed. It does not update sessions that were already open when you deploy. Our headless runs in another guide saw no changed tool definition reach the model mid-process in Claude Code or Codex, so plan for a restart after a deploy.
 
 </details>
 
