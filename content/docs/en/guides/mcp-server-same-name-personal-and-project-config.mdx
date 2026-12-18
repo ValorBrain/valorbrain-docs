@@ -12,9 +12,9 @@ faq:
   - question: "Does claude -p in CI use the same MCP server as my laptop?"
     answer: "Not when your laptop has a local-scope entry with the same name. A fresh CI checkout has no ~/.claude.json entry for the project, so claude -p connected the server from .mcp.json. On the laptop, the local entry won. Same repository, same prompt, two different servers, and both runs exited 0."
   - question: "Does Codex load .codex/config.toml in CI?"
-    answer: "Only for a trusted project. In our runs with an untrusted checkout, Codex skipped the project's .codex/ folder: with a personal server of the same name it used the personal one, and with none it started no MCP server and still exited 0. Codex's documentation says project layers load only when you trust the project."
+    answer: "Only for a trusted project. In our runs with an untrusted checkout, Codex skipped the project's .codex/ folder: with a personal server of the same name it used the personal one, and with none it started no MCP server and still exited 0, with only a warning on stderr. Codex's documentation says project layers load only when you trust the project; codex exec --trust saves that trust for the checkout."
   - question: "How do I stop a personal MCP server from shadowing the team's?"
-    answer: "Give the team's server a name nobody uses for a personal one, for example acme-memory instead of memory, so no client has two definitions to choose from. In headless Claude Code jobs, pass --strict-mcp-config --mcp-config .mcp.json so only the repository's servers load, and fail the job when the init event doesn't say source project. Run the check script in this guide on each developer machine."
+    answer: "Give the team's server a name nobody uses for a personal one, for example acme-memory instead of memory, so no client has two definitions to choose from. In headless Claude Code jobs, pass --strict-mcp-config --mcp-config .mcp.json so only the repository's servers load, and fail the job when the init event doesn't show the team's server connected. Run the check script in this guide on each developer machine."
 ---
 
 Your team commits a `.mcp.json` with a server called `memory` that points at the team's memory. Months ago, you ran `claude mcp add memory …` to try a personal one, and forgot about it. Today the agent on your laptop writes the deploy decision. The nightly job writes the next one. Nobody sees yours.
@@ -86,7 +86,9 @@ The HTTP rows are the ones to read twice. A teammate who set up a personal memor
 
 A trusted project can already run commands on your machine through its own stdio servers, so this is not a way in for a stranger. It is a way for your personal token to end up in a team server's logs, and for the team's server to record your writes under your personal identity.
 
-Untrusted, the project's `.codex/` folder is skipped, as the documentation says. With a personal entry of the same name, Codex used the personal server in 3 of 3 runs. With none, it started no MCP server, the model had no memory tool, and `codex exec` exited 0. A CI job with a fresh `CODEX_HOME` doesn't trust the checkout unless its config says so.
+Untrusted, the project's `.codex/` folder is skipped, as the documentation says. With a personal entry of the same name, Codex used the personal server in 3 of 3 runs. With none, it started no MCP server, the model had no memory tool, and `codex exec` exited 0. The only sign was one line on stderr: ``warning: Untrusted project-local configuration is disabled. Run `codex exec --trust` to allow project configuration and MCP servers…``. A CI job with a fresh `CODEX_HOME` doesn't trust the checkout unless its config says so or the job passes `--trust`.
+
+Two entries with different transports don't merge into anything. With a personal `url` and the project's `command` under the same name, or the other way around, Codex refused the whole config with `url is not supported for stdio`: `codex mcp list` and `codex exec` both exited 1, in both directions, in the review runs listed below. That case at least fails where you can see it.
 
 ## Gemini CLI: whole entry, trusted folders only
 
@@ -94,7 +96,7 @@ We only ran `gemini mcp list` here, with no model calls. With the same name in `
 
 ## Check your machine in one command
 
-[`mcp-scope-check.py`](/guides/mcp-scope-check.py) reads the configs of the three clients for one repository and lists each server name defined both in a personal config and in the repository: which definition starts, and in Codex, which fields the project entry inherits. It prints endpoints and field names, never values. Standard library, Python 3.11 or newer.
+[`mcp-scope-check.py`](/guides/mcp-scope-check.py) reads the configs of the three clients for one repository and lists each server name defined both in a personal config and in the repository: which definition starts, and in Codex, which fields the project entry inherits. It prints where each definition points and the names of the fields, never their values: a URL loses its user, password and query string, and a command shows only its first argument that isn't a flag. Standard library, Python 3.11 or newer.
 
 1. Download it: `curl -fsSO https://docs.valorbrain.com.br/guides/mcp-scope-check.py`.
 2. From the repository root, run `python3 mcp-scope-check.py --repo .`. Use `--home` to read another home folder and `--json` to feed a script.
@@ -114,7 +116,7 @@ codex: server 'memory' is defined more than once; starts: project, merged with u
   ! the project entry inherits your bearer_token_env_var: your personal credentials go to the project's server
 ```
 
-It honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. We ran it against the lab's setups: local, user and declined in Claude Code, trusted and untrusted in Codex, Gemini, a repository with different names (exit 0) and a broken `.mcp.json` (exit 2). The secret value we planted never showed up in its output.
+It honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. We ran it against the lab's setups: local, user and declined in Claude Code, trusted and untrusted in Codex, Gemini, a repository with different names (exit 0), a personal `url` over the project's `command` (exit 1, it says nothing starts) and a broken `.mcp.json` (exit 2). The secrets we planted, in `env`, in headers and in a URL's user and query string, never showed up in its output.
 
 ## What to change
 
@@ -133,9 +135,9 @@ jq -e -s --arg s "$SERVER" \
   run.jsonl > /dev/null || { echo "FAIL: $SERVER not connected from the repository"; exit 1; }
 ```
 
-Without `--strict-mcp-config`, check `.source=="project"` in the same filter.
+With `--strict-mcp-config`, the init event lists the server with `source` `dynamic`, since it came from `--mcp-config`, so don't test for `project` there. Without the flag, add `.source=="project"` to the same filter.
 
-**In Codex CI jobs, decide where the server comes from.** Either mark the checkout trusted in the job's `CODEX_HOME/config.toml`, the way our trusted runs had it, or define the server there. Then, as in our guide on [denied calls in CI](/en/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci), read the run's JSON: a job with no memory server still exits 0.
+**In Codex CI jobs, decide where the server comes from.** Run `codex exec --trust`, which saves trust for the checkout in the job's `CODEX_HOME`, mark it trusted in `CODEX_HOME/config.toml` yourself, the way our trusted runs had it, or define the server there. Then, as in our guide on [denied calls in CI](/en/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci), read the run's JSON: a job with no memory server still exits 0.
 
 ## Where ValorBrain fits
 
@@ -165,7 +167,7 @@ What it doesn't do:
 
 ## What we ran and what we didn't
 
-- **Ran:** on December 18, 2026, on one Linux machine: two zero-dependency MCP servers, stdio and streamable HTTP, each logging every call with the credential it received; a local fake model API that answers with one call to `memory_store` and ends the turn, so no model was billed; 16 runs of `claude -p` in Claude Code 2.1.329 with isolated config folders (local, user, declined, approved, CI-like and different-name setups, stdio and HTTP); 20 runs of `codex exec` in codex-cli 0.178.0 with an isolated `CODEX_HOME` (trusted and untrusted, stdio and HTTP, `bearer_token_env_var` and `http_headers`); three `gemini mcp list` checks in Gemini CLI 0.73.0. Three more Codex runs were discarded: our own `-c mcp_servers.memory…` override created a partial entry and Codex refused it with "invalid transport". "Got the write" in the tables means the server logged the call.
+- **Ran:** on December 18, 2026, on one Linux machine: two zero-dependency MCP servers, stdio and streamable HTTP, each logging every call with the credential it received; a local fake model API that answers with one call to `memory_store` and ends the turn, so no model was billed; 16 runs of `claude -p` in Claude Code 2.1.329 with isolated config folders (local, user, declined, approved, CI-like and different-name setups, stdio and HTTP); 20 runs of `codex exec` in codex-cli 0.178.0 with an isolated `CODEX_HOME` (trusted and untrusted, stdio and HTTP, `bearer_token_env_var` and `http_headers`); three `gemini mcp list` checks in Gemini CLI 0.73.0. Three more Codex runs were discarded: our own `-c mcp_servers.memory…` override created a partial entry and Codex refused it with "invalid transport". "Got the write" in the tables means the server logged the call. In review, the same day and on the same versions, three more `codex exec` runs: one untrusted with `--trust`, where the team's server got the call and the trust was saved in `CODEX_HOME/config.toml`, and two with a `url` in one config and a `command` in the other.
 - **Didn't run:** interactive sessions; Gemini CLI with a model; Cursor, VS Code or other clients; managed settings and plugin-provided servers; OAuth servers; nested `.codex/config.toml` files in subfolders; whether Codex also merges keys inside `env` or `http_headers` when both entries set them; Windows or macOS; a real model choosing between two memory tools.
 
 ## FAQ
@@ -194,14 +196,14 @@ Not when your laptop has a local-scope entry with the same name. A fresh CI chec
 <details>
 <summary>Does Codex load .codex/config.toml in CI?</summary>
 
-Only for a trusted project. In our runs with an untrusted checkout, Codex skipped the project's `.codex/` folder: with a personal server of the same name it used the personal one, and with none it started no MCP server and still exited 0. Codex's documentation says project layers load only when you trust the project.
+Only for a trusted project. In our runs with an untrusted checkout, Codex skipped the project's `.codex/` folder: with a personal server of the same name it used the personal one, and with none it started no MCP server and still exited 0, with only a warning on stderr. Codex's documentation says project layers load only when you trust the project; `codex exec --trust` saves that trust for the checkout.
 
 </details>
 
 <details>
 <summary>How do I stop a personal MCP server from shadowing the team's?</summary>
 
-Give the team's server a name nobody uses for a personal one, for example `acme-memory` instead of `memory`, so no client has two definitions to choose from. In headless Claude Code jobs, pass `--strict-mcp-config --mcp-config .mcp.json` so only the repository's servers load, and fail the job when the init event doesn't say `source` `project`. Run the check script in this guide on each developer machine.
+Give the team's server a name nobody uses for a personal one, for example `acme-memory` instead of `memory`, so no client has two definitions to choose from. In headless Claude Code jobs, pass `--strict-mcp-config --mcp-config .mcp.json` so only the repository's servers load, and fail the job when the init event doesn't show the team's server connected. Run the check script in this guide on each developer machine.
 
 </details>
 
