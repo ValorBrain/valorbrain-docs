@@ -262,7 +262,7 @@ z.object({
 
 ## memory_used
 
-Declare memories used BEFORE final answer: docids ('#ab12cd')/paths, facts (receipt credits); [] if none. Not proof.
+Declare use BEFORE final answer: docids ('#ab12cd')/paths, facts (key or key@YYYY-MM-DD); [] if none. Not proof.
 
 ```
 z.object({
@@ -271,7 +271,7 @@ z.object({
               // it records no usage event. Some MCP clients (kiro-cli 2.20)
               // drop an empty array from the arguments before sending, so an
               // omitted docids also counts as [] when a receipt is present.
-              // Omitted without a receipt is still rejected by the refine below.
+              // Facts alone are also a declaration (FB-0387).
               docids: z
                 .array(z.string())
                 .min(0)
@@ -279,8 +279,7 @@ z.object({
                 // "docids or paths" is in the tool description; the room it
                 // took pays for `facts` under the ADR-070 budget.
                 .describe("[] = empty working set"),
-              // Keyed facts by fact_key, credited on the receipt path; the
-              // limits are MemoryContributionSchema's (no describe: ADR-070 budget).
+              // Both paths validate via MemoryContributionSchema (ADR-070 wire budget).
               facts: z.array(z.string()).optional(),
               verdict: z
                 .enum(["confirmed", "corrected"], { error: "verdict must be 'confirmed' or 'corrected'" })
