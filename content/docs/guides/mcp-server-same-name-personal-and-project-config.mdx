@@ -1,0 +1,201 @@
+---
+title: "O mesmo nome de servidor MCP na sua config e no repositório: qual recebe a escrita"
+description: "Um servidor de memória pessoal e o do time, os dois chamados memory. O Claude Code escolheu o pessoal no notebook e o do time no CI. O Codex mandou o token pessoal para a URL do time. 36 execuções headless e um script de checagem."
+howto:
+  name: "Achar servidores MCP definidos com o mesmo nome numa config pessoal e no repositório"
+  section: "Confira a sua máquina com um comando"
+faq:
+  - question: "Qual definição o Claude Code usa quando o mesmo nome de servidor MCP está no ~/.claude.json e no .mcp.json?"
+    answer: "Depende de qual parte do ~/.claude.json. No nosso laboratório de 18 de dezembro de 2026, com o Claude Code 2.1.329, uma entrada no escopo local (o padrão do claude mcp add) venceu o .mcp.json do repositório em 4 de 4 execuções e toda escrita foi para o servidor pessoal. Uma entrada no escopo user perdeu para o .mcp.json em 4 de 4, a não ser que a pessoa tivesse recusado o servidor do .mcp.json: aí a entrada user venceu em 3 de 3. O evento init do claude -p diz qual conectou, no campo source."
+  - question: "O Codex mistura um servidor do .codex/config.toml do projeto com o do ~/.codex/config.toml?"
+    answer: "Sim, campo a campo. Com o codex-cli 0.178.0 e um projeto confiável, uma entrada no .codex/config.toml com o mesmo nome de uma da config do usuário herdou todos os campos que não definia. O servidor do time recebeu a variável de env da pessoa em 7 de 7 execuções stdio, e o bearer token dela em 6 de 6 execuções HTTP, vindo de bearer_token_env_var e de http_headers. O codex mcp list mostrou a entrada já misturada e nenhum aviso."
+  - question: "O claude -p no CI usa o mesmo servidor MCP do meu notebook?"
+    answer: "Não quando o seu notebook tem uma entrada no escopo local com o mesmo nome. Um clone novo no CI não tem entrada no ~/.claude.json para o projeto, então o claude -p conectou o servidor do .mcp.json. No notebook, venceu a entrada local. Mesmo repositório, mesmo prompt, dois servidores diferentes, e as duas execuções saíram com 0."
+  - question: "O Codex carrega o .codex/config.toml no CI?"
+    answer: "Só num projeto confiável. Nas nossas execuções com um clone não confiável, o Codex pulou a pasta .codex/ do projeto: com um servidor pessoal de mesmo nome usou o pessoal, e sem nenhum não iniciou servidor MCP e ainda assim saiu com 0. A documentação do Codex diz que as camadas do projeto só carregam quando você confia no projeto."
+  - question: "Como impedir que um servidor MCP pessoal tome o lugar do servidor do time?"
+    answer: "Dê ao servidor do time um nome que ninguém usa num servidor pessoal, por exemplo acme-memory em vez de memory, para que nenhum cliente tenha duas definições para escolher. Em jobs headless do Claude Code, passe --strict-mcp-config --mcp-config .mcp.json para carregar só os servidores do repositório, e faça o job falhar quando o evento init não disser source project. Rode o script deste guia na máquina de cada pessoa."
+---
+
+O seu time commita um `.mcp.json` com um servidor chamado `memory`, que aponta para a memória do time. Meses atrás você rodou `claude mcp add memory …` para testar um pessoal, e esqueceu. Hoje o agente no seu notebook grava a decisão do deploy. O job da madrugada grava a seguinte. Ninguém vê a sua.
+
+As duas escritas foram para servidores diferentes. Nada falhou, então nada avisou.
+
+Subimos dois servidores MCP pequenos que registram cada chamada e a credencial que recebem, um como "pessoal" e outro como "time", atrás de uma API de modelo falsa, local, que sempre chama `memory_store`. Depois pusemos os dois com o mesmo nome nos lugares que cada cliente lê: 16 execuções do `claude -p` no Claude Code 2.1.329, 20 do `codex exec` no codex-cli 0.178.0 e o `gemini mcp list` no Gemini CLI 0.73.0. Este guia mostra qual definição cada cliente iniciou, qual credencial chegou a qual servidor, e traz um script que acha a colisão na sua máquina.
+
+## Qual definição inicia
+
+| Onde estão as duas definições | Claude Code 2.1.329 | Codex 0.178.0 | Gemini CLI 0.73.0 |
+| --- | --- | --- | --- |
+| Entrada pessoal e entrada do repositório, mesmo nome | Escopo local: **pessoal**. Escopo user: **time**, a não ser que você tenha recusado o servidor do repo | Projeto confiável: **URL do time, com os seus campos pessoais misturados**. Não confiável: **pessoal** | **time** (pasta confiável) |
+| Campos misturados entre as duas | não | **sim, campo a campo** | não |
+| Só a entrada do repositório (clone novo no CI) | time | time se o clone é confiável, **nenhum servidor** se não | time se confiável, nenhum se não |
+| Aviso no comando de listagem do cliente | sim, `[Conflicting scopes]` no `claude mcp list` | não | não |
+| Código de saída | 0 em todas | 0 em todas | não rodado (só listagem) |
+
+"Escopo local" é o que o `claude mcp add` grava quando você não passa `--scope`: uma entrada sob o caminho do projeto no `~/.claude.json`, só sua. Conferimos o padrão nesta versão: `Added stdio MCP server memory with command: python3 … to local config`.
+
+## Claude Code: a entrada local vence no notebook, a do projeto no CI
+
+A documentação do Claude Code é clara sobre a ordem: vale "the definition from the highest-precedence source", "the entire server entry from that source", e "fields are not merged across scopes". A ordem é local, depois project, depois user.
+
+Nas execuções, isso deu:
+
+| Entrada pessoal em | Servidor do `.mcp.json` | Execuções | Servidor que recebeu o `memory_store` | `source` no evento init |
+| --- | --- | --- | --- | --- |
+| escopo local | não recusado | 4 | **pessoal**, todas | `local` |
+| escopo user | não recusado | 4 | time, todas | `project` |
+| escopo user | recusado por você (`disabledMcpjsonServers`) | 3 | **pessoal**, todas | `user` |
+| nenhuma (clone novo no CI) | não recusado | 1 | time | `project` |
+
+Ou seja: o mesmo repositório e o mesmo prompt escreveram no servidor pessoal no notebook e no servidor do time no CI. As duas saíram com 0.
+
+Mais três coisas das execuções do Claude Code:
+
+**1. Nenhuma credencial passou de um lado para o outro.** Com um servidor HTTP pessoal que mandava `Authorization: Bearer …` no escopo user e o servidor HTTP do time no `.mcp.json` sem header, o servidor do time não recebeu header `Authorization`. O servidor stdio do projeto também não recebeu o `env` pessoal.
+
+**2. O `claude mcp list` e o `claude -p` discordaram antes da aprovação.** Com o servidor pessoal no escopo user e o do projeto ainda não aprovado, o `claude mcp list` mostrou o pessoal como `✔ Connected`, enquanto o `claude -p` na mesma pasta conectou o do projeto e escreveu lá. Depois de aprovar o servidor do projeto, os dois mostraram o do projeto.
+
+**3. O comando de listagem avisa.** Toda execução com duas definições imprimiu isto no `claude mcp list`:
+
+```text
+[Conflicting scopes]
+├ Server "memory" is defined in multiple scopes with different endpoints: project (…), local (…). OAuth tokens are stored per endpoint, so authenticating in one context will not carry over.
+└ Keep the correct endpoint and remove the others: `claude mcp remove memory -s project` or `claude mcp remove memory -s local`
+```
+
+Ninguém roda `claude mcp list` antes de cada sessão, e o `claude -p` não imprimiu nada sobre isso. Um nome diferente evita a escolha, mas não a confusão: com um `memory` pessoal no escopo user e o `team-memory` do time no `.mcp.json`, os dois conectaram e o modelo recebeu `mcp__memory__memory_store` e `mcp__team-memory__memory_store`. Qual deles um modelo de verdade chama fica a cargo do modelo.
+
+## Codex: o servidor do time, com o seu token pessoal
+
+O Codex lê o `~/.codex/config.toml` e, num projeto confiável, o `.codex/config.toml` do repositório, e resolve os valores com o projeto na frente. Nas nossas execuções ele resolveu campo a campo, então uma entrada do projeto herdou todos os campos da entrada do usuário com o mesmo nome que ela mesma não definia.
+
+| Entrada `memory` do usuário | Entrada `memory` do projeto (confiável) | Execuções | O que o servidor do time recebeu |
+| --- | --- | --- | --- |
+| stdio, `env = { MEM_TOKEN = "user-token" }` | stdio, `command` + `args`, sem `env` | 4 | `MEM_TOKEN=user-token` |
+| stdio, `command` + `env` | só `args` | 3 | iniciou com o seu `command` e o seu `env` |
+| HTTP, `bearer_token_env_var = "MY_MEMORY_TOKEN"` | HTTP, só `url` | 3 | `Authorization: Bearer` + o seu token |
+| HTTP, `http_headers = { "Authorization" = "Bearer …" }` | HTTP, só `url` | 3 | o seu header `Authorization` |
+| nenhuma | HTTP, só `url` | 1 | sem `Authorization` |
+
+As linhas HTTP são as que pedem segunda leitura. Uma pessoa do time que configurou um servidor de memória pessoal com token, com o nome mais óbvio, manda esse token para a URL que o `.codex/config.toml` do repositório indicar, assim que confia no projeto. O `codex mcp list` mostrou uma entrada `memory` só, com os argumentos do projeto e `MEM_TOKEN=*****`, sem aviso de que metade veio de outro lugar.
+
+Um projeto confiável já consegue rodar comandos na sua máquina pelos próprios servidores stdio, então isto não é porta de entrada para um estranho. É um jeito de o seu token pessoal parar nos logs de um servidor do time, e de o servidor do time registrar as suas escritas com a sua identidade pessoal.
+
+Sem confiança, a pasta `.codex/` do projeto é pulada, como diz a documentação. Com uma entrada pessoal de mesmo nome, o Codex usou o servidor pessoal em 3 de 3 execuções. Sem nenhuma, não iniciou servidor MCP, o modelo ficou sem ferramenta de memória e o `codex exec` saiu com 0. Um job de CI com `CODEX_HOME` novo não confia no clone a menos que a config dele diga isso.
+
+## Gemini CLI: entrada inteira, só em pasta confiável
+
+Aqui só rodamos o `gemini mcp list`, sem chamar modelo. Com o mesmo nome no `~/.gemini/settings.json` e no `.gemini/settings.json` de uma pasta confiável, iniciou a entrada do projeto e o `env` do usuário não chegou nela. Uma entrada do projeto só com `args` apareceu como `Disconnected`, então nada foi misturado. Numa pasta não confiável ele imprimiu "MCP servers are configured but disabled because this folder is untrusted. User-level servers are also suppressed in untrusted folders" e não iniciou nada.
+
+## Confira a sua máquina com um comando
+
+O [`mcp-scope-check.py`](/guides/mcp-scope-check.py) lê as configs dos três clientes para um repositório e lista cada nome de servidor definido ao mesmo tempo numa config pessoal e no repositório: qual definição inicia e, no Codex, quais campos a entrada do projeto herda. Imprime endpoints e nomes de campos, nunca valores. Só biblioteca padrão, Python 3.11 ou mais novo.
+
+1. Baixe o script: `curl -fsSO https://docs.valorbrain.com.br/guides/mcp-scope-check.py`.
+2. Na raiz do repositório, rode `python3 mcp-scope-check.py --repo .`. Use `--home` para ler outra pasta home e `--json` para alimentar um script.
+3. Leia o código de saída: 0 quer dizer que nenhum nome está definido duas vezes, 1 que pelo menos um está, 2 que um arquivo de config não abriu.
+4. Para cada nome listado, renomeie o servidor do time ou tire a sua entrada pessoal, como em [O que mudar](#o-que-mudar), e rode de novo até sair com 0.
+
+Numa máquina com um `memory` no escopo local do Claude Code e um projeto confiável no Codex:
+
+```text
+claude: server 'memory' is defined more than once; starts: local
+                         local: https://personal.example/mcp
+                       project: https://team.example/mcp
+codex: server 'memory' is defined more than once; starts: project, merged with user
+                       project: https://team.example/mcp
+                          user: https://personal.example/mcp
+                       runs as: https://team.example/mcp
+  ! the project entry inherits your bearer_token_env_var: your personal credentials go to the project's server
+```
+
+Respeita `CLAUDE_CONFIG_DIR` e `CODEX_HOME`. Rodamos o script nos cenários do laboratório: local, user e recusado no Claude Code, confiável e não confiável no Codex, Gemini, um repositório com nomes diferentes (saída 0) e um `.mcp.json` quebrado (saída 2). O valor secreto que plantamos nunca apareceu na saída.
+
+## O que mudar
+
+**Dê ao servidor do time um nome que ninguém usa num servidor pessoal.** `acme-memory`, não `memory`. Toda colisão deste guia precisa de duas entradas com a mesma chave. Renomeie no `.mcp.json`, no `.codex/config.toml` e no `.gemini/settings.json` no mesmo pull request, junto com qualquer regra de permissão que cite o servidor, já que os nomes de ferramenta do Claude Code carregam o nome dele (`mcp__acme-memory__memory_store`).
+
+**Tire a entrada pessoal onde deve rodar a do time.** No Claude Code é `claude mcp remove memory -s local`, o comando que o próprio aviso sugere. No Codex, renomeie ou tire a entrada do usuário, porque não há chave por projeto que impeça a mistura.
+
+**Em jobs headless do Claude Code, carregue só os servidores do repositório e confira.** `--strict-mcp-config --mcp-config .mcp.json` ignora as entradas user e local. Depois, faça o job falhar quando o servidor não conectou:
+
+```bash
+SERVER=acme-memory
+claude -p "$PROMPT" --strict-mcp-config --mcp-config .mcp.json \
+  --output-format stream-json --verbose > run.jsonl
+jq -e -s --arg s "$SERVER" \
+  '[.[] | select(.type=="system" and .subtype=="init") | .mcp_servers[] | select(.name==$s and .status=="connected")] | length > 0' \
+  run.jsonl > /dev/null || { echo "FAIL: $SERVER not connected from the repository"; exit 1; }
+```
+
+Sem `--strict-mcp-config`, confira `.source=="project"` no mesmo filtro.
+
+**Em jobs de CI com Codex, decida de onde vem o servidor.** Marque o clone como confiável no `CODEX_HOME/config.toml` do job, como nas nossas execuções confiáveis, ou defina o servidor ali. Depois, como no guia sobre [chamadas negadas no CI](/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci), leia o JSON da execução: um job sem servidor de memória também sai com 0.
+
+## Onde o ValorBrain entra
+
+As nossas páginas de instalação adicionam o servidor como `valorbrain` no escopo user (`claude mcp add --scope user valorbrain …`), um nome que um setup pessoal raramente repete. Se o seu repositório também commita uma entrada `valorbrain`, tudo acima vale para ela.
+
+O que o lado do servidor acrescenta é que o token decide para onde vai a escrita. O tenant e o usuário vêm da credencial, nunca de um header ([Tokens](/docs/concepts/tokens)). Então, se um cliente mistura o token pessoal de alguém na entrada do time, a escrita cai no tenant desse token, com o usuário dessa pessoa, e não na memória do time em nome do time. Isso não impede o cliente de escolher a entrada errada. Mas o registro diz de quem era o token. O script acima pega a colisão antes disso.
+
+O que ele não faz:
+
+- **Não escolhe a definição.** Quem escolhe é o seu cliente, antes de qualquer requisição chegar a um servidor.
+- **Não vê uma escrita que foi para outro servidor.** Um `memory_store` mandado para o seu servidor pessoal nunca chega ao do time, então nada do lado do time sabe que ele aconteceu.
+- **Não tira um token que o cliente misturou na entrada errada.** Renomear o servidor tira.
+
+## O que rodamos e o que não rodamos
+
+- **Rodamos:** em 18 de dezembro de 2026, numa máquina Linux: dois servidores MCP sem dependências, stdio e streamable HTTP, registrando cada chamada com a credencial recebida; uma API de modelo falsa, local, que responde com uma chamada a `memory_store` e encerra o turno, sem cobrança de modelo; 16 execuções do `claude -p` no Claude Code 2.1.329 com pastas de config isoladas (local, user, recusado, aprovado, tipo CI e nomes diferentes, stdio e HTTP); 20 execuções do `codex exec` no codex-cli 0.178.0 com `CODEX_HOME` isolado (confiável e não confiável, stdio e HTTP, `bearer_token_env_var` e `http_headers`); três checagens com `gemini mcp list` no Gemini CLI 0.73.0. Descartamos mais três execuções do Codex: o nosso próprio override `-c mcp_servers.memory…` criou uma entrada parcial e o Codex recusou com "invalid transport". "Recebeu a escrita" nas tabelas quer dizer que o servidor registrou a chamada.
+- **Não rodamos:** sessões interativas; Gemini CLI com modelo; Cursor, VS Code ou outros clientes; settings gerenciados e servidores vindos de plugin; servidores com OAuth; arquivos `.codex/config.toml` aninhados em subpastas; se o Codex também mistura chaves dentro de `env` ou `http_headers` quando as duas entradas definem; Windows ou macOS; um modelo de verdade escolhendo entre duas ferramentas de memória.
+
+## Perguntas frequentes
+
+<details>
+<summary>Qual definição o Claude Code usa quando o mesmo nome de servidor MCP está no ~/.claude.json e no .mcp.json?</summary>
+
+Depende de qual parte do `~/.claude.json`. No nosso laboratório de 18 de dezembro de 2026, com o Claude Code 2.1.329, uma entrada no escopo local (o padrão do `claude mcp add`) venceu o `.mcp.json` do repositório em 4 de 4 execuções e toda escrita foi para o servidor pessoal. Uma entrada no escopo user perdeu para o `.mcp.json` em 4 de 4, a não ser que a pessoa tivesse recusado o servidor do `.mcp.json`: aí a entrada user venceu em 3 de 3. O evento init do `claude -p` diz qual conectou, no campo `source`.
+
+</details>
+
+<details>
+<summary>O Codex mistura um servidor do .codex/config.toml do projeto com o do ~/.codex/config.toml?</summary>
+
+Sim, campo a campo. Com o codex-cli 0.178.0 e um projeto confiável, uma entrada no `.codex/config.toml` com o mesmo nome de uma da config do usuário herdou todos os campos que não definia. O servidor do time recebeu a variável de `env` da pessoa em 7 de 7 execuções stdio, e o bearer token dela em 6 de 6 execuções HTTP, vindo de `bearer_token_env_var` e de `http_headers`. O `codex mcp list` mostrou a entrada já misturada e nenhum aviso.
+
+</details>
+
+<details>
+<summary>O claude -p no CI usa o mesmo servidor MCP do meu notebook?</summary>
+
+Não quando o seu notebook tem uma entrada no escopo local com o mesmo nome. Um clone novo no CI não tem entrada no `~/.claude.json` para o projeto, então o `claude -p` conectou o servidor do `.mcp.json`. No notebook, venceu a entrada local. Mesmo repositório, mesmo prompt, dois servidores diferentes, e as duas execuções saíram com 0.
+
+</details>
+
+<details>
+<summary>O Codex carrega o .codex/config.toml no CI?</summary>
+
+Só num projeto confiável. Nas nossas execuções com um clone não confiável, o Codex pulou a pasta `.codex/` do projeto: com um servidor pessoal de mesmo nome usou o pessoal, e sem nenhum não iniciou servidor MCP e ainda assim saiu com 0. A documentação do Codex diz que as camadas do projeto só carregam quando você confia no projeto.
+
+</details>
+
+<details>
+<summary>Como impedir que um servidor MCP pessoal tome o lugar do servidor do time?</summary>
+
+Dê ao servidor do time um nome que ninguém usa num servidor pessoal, por exemplo `acme-memory` em vez de `memory`, para que nenhum cliente tenha duas definições para escolher. Em jobs headless do Claude Code, passe `--strict-mcp-config --mcp-config .mcp.json` para carregar só os servidores do repositório, e faça o job falhar quando o evento init não disser `source` `project`. Rode o script deste guia na máquina de cada pessoa.
+
+</details>
+
+## Checklist
+
+- Os servidores MCP do time têm nomes que ninguém usa num servidor pessoal, em toda config de cliente que o repositório commita.
+- O `mcp-scope-check.py` sai com 0 na máquina de cada pessoa, para cada repositório com config de agente.
+- Jobs headless do Claude Code usam `--strict-mcp-config --mcp-config .mcp.json` e falham quando o evento init não mostra o servidor conectado.
+- Jobs de CI com Codex dizem no próprio `CODEX_HOME` de onde vem o servidor, e falham quando a execução ficou sem servidor de memória.
+- Nenhuma entrada pessoal do Codex tem o mesmo nome de um servidor de um repositório em que a pessoa confia.
+- Renomear um servidor muda o `.mcp.json`, o `.codex/config.toml`, o `.gemini/settings.json` e as regras de permissão no mesmo pull request.
+
+Fontes, lidas em 18 de dezembro de 2026: Claude Code [MCP](https://code.claude.com/docs/en/mcp) (escopos de instalação, "Scope hierarchy and precedence"); OpenAI Codex [Config basics](https://developers.openai.com/codex/config-basic) (camadas de configuração e projetos confiáveis) e [MCP](https://developers.openai.com/codex/mcp); Gemini CLI [configuração](https://github.com/google-gemini/gemini-cli/blob/main/docs/get-started/configuration.md).
+
+Próximos: [Config de MCP no repositório, sem token no git](/docs/guides/share-mcp-server-config-without-committing-the-token), [A ferramenta MCP roda na sua máquina e é negada no CI](/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci) e [O servidor MCP do time roda uma versão diferente em cada máquina](/docs/guides/team-mcp-server-different-version-on-each-machine).

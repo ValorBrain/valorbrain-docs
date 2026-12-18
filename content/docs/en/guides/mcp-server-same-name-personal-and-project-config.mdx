@@ -1,0 +1,201 @@
+---
+title: "Same MCP server name in your config and the repo: which one gets the write"
+description: "A personal memory server and the team's, both named memory. Claude Code picked the personal one on the laptop and the team's in CI. Codex sent the personal token to the team URL. 36 headless runs and a check script."
+howto:
+  name: "Find MCP servers defined under the same name in a personal config and in the repository"
+  section: "Check your machine in one command"
+faq:
+  - question: "Which definition does Claude Code use when the same MCP server name is in ~/.claude.json and .mcp.json?"
+    answer: "It depends on which part of ~/.claude.json. In our lab on December 18, 2026, with Claude Code 2.1.329, a local-scope entry (the default of claude mcp add) won over the repository's .mcp.json in 4 of 4 runs and every write went to the personal server. A user-scope entry lost to .mcp.json in 4 of 4 runs, unless the developer had declined the .mcp.json server, and then the user entry won in 3 of 3. The init event of claude -p says which one connected, in the source field."
+  - question: "Does Codex merge a project .codex/config.toml server with the one in ~/.codex/config.toml?"
+    answer: "Yes, field by field. With codex-cli 0.178.0 and a trusted project, an entry in .codex/config.toml with the same name as one in the user config inherited every field it didn't set. The team's server received the developer's env variable in 7 of 7 stdio runs, and the developer's bearer token in 6 of 6 HTTP runs, from bearer_token_env_var and from http_headers. codex mcp list showed the merged entry and no warning."
+  - question: "Does claude -p in CI use the same MCP server as my laptop?"
+    answer: "Not when your laptop has a local-scope entry with the same name. A fresh CI checkout has no ~/.claude.json entry for the project, so claude -p connected the server from .mcp.json. On the laptop, the local entry won. Same repository, same prompt, two different servers, and both runs exited 0."
+  - question: "Does Codex load .codex/config.toml in CI?"
+    answer: "Only for a trusted project. In our runs with an untrusted checkout, Codex skipped the project's .codex/ folder: with a personal server of the same name it used the personal one, and with none it started no MCP server and still exited 0. Codex's documentation says project layers load only when you trust the project."
+  - question: "How do I stop a personal MCP server from shadowing the team's?"
+    answer: "Give the team's server a name nobody uses for a personal one, for example acme-memory instead of memory, so no client has two definitions to choose from. In headless Claude Code jobs, pass --strict-mcp-config --mcp-config .mcp.json so only the repository's servers load, and fail the job when the init event doesn't say source project. Run the check script in this guide on each developer machine."
+---
+
+Your team commits a `.mcp.json` with a server called `memory` that points at the team's memory. Months ago, you ran `claude mcp add memory …` to try a personal one, and forgot about it. Today the agent on your laptop writes the deploy decision. The nightly job writes the next one. Nobody sees yours.
+
+The two writes went to different servers. Nothing failed, so nothing told you.
+
+We started two small MCP servers that log every call and the credential they receive, one as "personal" and one as "team", behind a local fake model API that always calls `memory_store`. Then we put both under the same name in the places each client reads: 16 runs of `claude -p` in Claude Code 2.1.329, 20 of `codex exec` in codex-cli 0.178.0, and `gemini mcp list` in Gemini CLI 0.73.0. This guide has which definition each client started, which credential reached which server, and a script that finds the collision on your machine.
+
+## Which definition starts
+
+| Where the two definitions are | Claude Code 2.1.329 | Codex 0.178.0 | Gemini CLI 0.73.0 |
+| --- | --- | --- | --- |
+| Personal entry, repository entry, same name | Local scope: **personal**. User scope: **team**, unless you declined the repo's server | Trusted project: **team URL, with your personal fields merged in**. Untrusted: **personal** | **team** (trusted folder) |
+| Fields merged across the two | no | **yes, field by field** | no |
+| Only the repository entry (a fresh CI checkout) | team | team if the checkout is trusted, **no server** if not | team if trusted, none if not |
+| Warning in the client's list command | yes, `[Conflicting scopes]` in `claude mcp list` | no | no |
+| Exit code of the run | 0 in all runs | 0 in all runs | not run (list command only) |
+
+"Local scope" is what `claude mcp add` writes when you don't pass `--scope`: an entry under your project's path in `~/.claude.json`, private to you. We checked the default on this version: `Added stdio MCP server memory with command: python3 … to local config`.
+
+## Claude Code: the local entry wins on your laptop, the project entry in CI
+
+Claude Code's documentation is clear about the order: "the definition from the highest-precedence source" is used, "the entire server entry from that source", and "fields are not merged across scopes". The order is local, then project, then user.
+
+What that meant in runs:
+
+| Personal entry in | `.mcp.json` server | Runs | Server that got `memory_store` | `source` in the init event |
+| --- | --- | --- | --- | --- |
+| local scope | not declined | 4 | **personal**, every time | `local` |
+| user scope | not declined | 4 | team, every time | `project` |
+| user scope | declined by you (`disabledMcpjsonServers`) | 3 | **personal**, every time | `user` |
+| none (fresh CI checkout) | not declined | 1 | team | `project` |
+
+So the same repository and the same prompt wrote to the personal server on the laptop and to the team server in CI. Both exited 0.
+
+Three more things from the Claude Code runs:
+
+**1. No credential crossed over.** With a personal HTTP server that sent `Authorization: Bearer …` in user scope and the team's HTTP server in `.mcp.json` with no header, the team server received no `Authorization` header. The stdio server from the project didn't get the personal `env` either.
+
+**2. `claude mcp list` and `claude -p` disagreed before approval.** With the personal server in user scope and the project's server not yet approved, `claude mcp list` showed the personal one as `✔ Connected`, while `claude -p` in the same folder connected the project's and wrote there. Once the project server was approved, both showed the project one.
+
+**3. The list command does warn.** Every run with two definitions printed this in `claude mcp list`:
+
+```text
+[Conflicting scopes]
+├ Server "memory" is defined in multiple scopes with different endpoints: project (…), local (…). OAuth tokens are stored per endpoint, so authenticating in one context will not carry over.
+└ Keep the correct endpoint and remove the others: `claude mcp remove memory -s project` or `claude mcp remove memory -s local`
+```
+
+Nobody runs `claude mcp list` before each session, and `claude -p` printed nothing about it. A different name avoids the choice but not the confusion: with a personal `memory` in user scope and the team's `team-memory` in `.mcp.json`, both connected and the model was offered `mcp__memory__memory_store` and `mcp__team-memory__memory_store`. Which one a real model calls is up to the model.
+
+## Codex: the team's server, with your personal token
+
+Codex reads `~/.codex/config.toml` and, for a trusted project, `.codex/config.toml` in the repository, and "resolves values" with the project first. In our runs it resolved them one field at a time, so a project entry inherited every field of the user entry with the same name that it didn't set itself.
+
+| User entry `memory` | Project entry `memory` (trusted) | Runs | What the team's server received |
+| --- | --- | --- | --- |
+| stdio, `env = { MEM_TOKEN = "user-token" }` | stdio, `command` + `args`, no `env` | 4 | `MEM_TOKEN=user-token` |
+| stdio, `command` + `env` | only `args` | 3 | started with your `command` and `env` |
+| HTTP, `bearer_token_env_var = "MY_MEMORY_TOKEN"` | HTTP, `url` only | 3 | `Authorization: Bearer` + your token |
+| HTTP, `http_headers = { "Authorization" = "Bearer …" }` | HTTP, `url` only | 3 | your `Authorization` header |
+| none | HTTP, `url` only | 1 | no `Authorization` |
+
+The HTTP rows are the ones to read twice. A teammate who set up a personal memory server with a token, under the most obvious name, sends that token to whatever URL the repository's `.codex/config.toml` names, once they trust the project. `codex mcp list` showed one `memory` entry, with the project's arguments and `MEM_TOKEN=*****`, and no warning that half of it came from somewhere else.
+
+A trusted project can already run commands on your machine through its own stdio servers, so this is not a way in for a stranger. It is a way for your personal token to end up in a team server's logs, and for the team's server to record your writes under your personal identity.
+
+Untrusted, the project's `.codex/` folder is skipped, as the documentation says. With a personal entry of the same name, Codex used the personal server in 3 of 3 runs. With none, it started no MCP server, the model had no memory tool, and `codex exec` exited 0. A CI job with a fresh `CODEX_HOME` doesn't trust the checkout unless its config says so.
+
+## Gemini CLI: whole entry, trusted folders only
+
+We only ran `gemini mcp list` here, with no model calls. With the same name in `~/.gemini/settings.json` and `.gemini/settings.json` in a trusted folder, the project entry started and the user's `env` did not reach it. A project entry with only `args` showed `Disconnected`, so nothing was merged. In an untrusted folder it printed "MCP servers are configured but disabled because this folder is untrusted. User-level servers are also suppressed in untrusted folders", and started nothing.
+
+## Check your machine in one command
+
+[`mcp-scope-check.py`](/guides/mcp-scope-check.py) reads the configs of the three clients for one repository and lists each server name defined both in a personal config and in the repository: which definition starts, and in Codex, which fields the project entry inherits. It prints endpoints and field names, never values. Standard library, Python 3.11 or newer.
+
+1. Download it: `curl -fsSO https://docs.valorbrain.com.br/guides/mcp-scope-check.py`.
+2. From the repository root, run `python3 mcp-scope-check.py --repo .`. Use `--home` to read another home folder and `--json` to feed a script.
+3. Read the exit code: 0 means no name is defined twice, 1 means at least one is, 2 means a config file didn't parse.
+4. For each name it lists, rename the team's server or remove your personal entry, as in [What to change](#what-to-change), and run it again until it exits 0.
+
+On a machine with a local-scope `memory` in Claude Code and a trusted Codex project:
+
+```text
+claude: server 'memory' is defined more than once; starts: local
+                         local: https://personal.example/mcp
+                       project: https://team.example/mcp
+codex: server 'memory' is defined more than once; starts: project, merged with user
+                       project: https://team.example/mcp
+                          user: https://personal.example/mcp
+                       runs as: https://team.example/mcp
+  ! the project entry inherits your bearer_token_env_var: your personal credentials go to the project's server
+```
+
+It honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. We ran it against the lab's setups: local, user and declined in Claude Code, trusted and untrusted in Codex, Gemini, a repository with different names (exit 0) and a broken `.mcp.json` (exit 2). The secret value we planted never showed up in its output.
+
+## What to change
+
+**Name the team's server so nobody has a personal one with that name.** `acme-memory`, not `memory`. Every collision in this guide needs two entries with the same key. Rename it in `.mcp.json`, `.codex/config.toml` and `.gemini/settings.json` in the same pull request, together with any permission rule that names the server, since Claude Code tool names carry it (`mcp__acme-memory__memory_store`).
+
+**Remove the personal entry where the team's should run.** In Claude Code that is `claude mcp remove memory -s local`, the command the list warning suggests. In Codex, rename or remove the user entry, because there is no per-project switch that stops the merge.
+
+**In headless Claude Code jobs, load only the repository's servers and check it.** `--strict-mcp-config --mcp-config .mcp.json` ignores user and local entries. Then fail the job when the server didn't come from the project:
+
+```bash
+SERVER=acme-memory
+claude -p "$PROMPT" --strict-mcp-config --mcp-config .mcp.json \
+  --output-format stream-json --verbose > run.jsonl
+jq -e -s --arg s "$SERVER" \
+  '[.[] | select(.type=="system" and .subtype=="init") | .mcp_servers[] | select(.name==$s and .status=="connected")] | length > 0' \
+  run.jsonl > /dev/null || { echo "FAIL: $SERVER not connected from the repository"; exit 1; }
+```
+
+Without `--strict-mcp-config`, check `.source=="project"` in the same filter.
+
+**In Codex CI jobs, decide where the server comes from.** Either mark the checkout trusted in the job's `CODEX_HOME/config.toml`, the way our trusted runs had it, or define the server there. Then, as in our guide on [denied calls in CI](/en/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci), read the run's JSON: a job with no memory server still exits 0.
+
+## Where ValorBrain fits
+
+Our install pages add the server as `valorbrain` in user scope (`claude mcp add --scope user valorbrain …`), a name a personal setup rarely reuses. If your repository also commits a `valorbrain` entry, everything above applies to it.
+
+What the server side adds is that the token decides where a write goes. The tenant and the user come from the credential, never from a header ([Tokens](/en/docs/concepts/tokens)). So if a client merges a developer's personal token into the team's entry, the write lands in the tenant that token belongs to, under that developer's user, and not in the team's memory under the team's name. That doesn't stop the client from picking the wrong entry. It does mean the record says whose token made it. The script above catches the collision before that.
+
+What it doesn't do:
+
+- **It doesn't choose the definition.** Your client does, before any request reaches a server.
+- **It doesn't see a write that went to another server.** A `memory_store` sent to your personal server never reaches the team's, so nothing on the team side knows it happened.
+- **It doesn't strip a token that a client merged into the wrong entry.** Renaming the server does.
+
+## What we ran and what we didn't
+
+- **Ran:** on December 18, 2026, on one Linux machine: two zero-dependency MCP servers, stdio and streamable HTTP, each logging every call with the credential it received; a local fake model API that answers with one call to `memory_store` and ends the turn, so no model was billed; 16 runs of `claude -p` in Claude Code 2.1.329 with isolated config folders (local, user, declined, approved, CI-like and different-name setups, stdio and HTTP); 20 runs of `codex exec` in codex-cli 0.178.0 with an isolated `CODEX_HOME` (trusted and untrusted, stdio and HTTP, `bearer_token_env_var` and `http_headers`); three `gemini mcp list` checks in Gemini CLI 0.73.0. Three more Codex runs were discarded: our own `-c mcp_servers.memory…` override created a partial entry and Codex refused it with "invalid transport". "Got the write" in the tables means the server logged the call.
+- **Didn't run:** interactive sessions; Gemini CLI with a model; Cursor, VS Code or other clients; managed settings and plugin-provided servers; OAuth servers; nested `.codex/config.toml` files in subfolders; whether Codex also merges keys inside `env` or `http_headers` when both entries set them; Windows or macOS; a real model choosing between two memory tools.
+
+## FAQ
+
+<details>
+<summary>Which definition does Claude Code use when the same MCP server name is in ~/.claude.json and .mcp.json?</summary>
+
+It depends on which part of `~/.claude.json`. In our lab on December 18, 2026, with Claude Code 2.1.329, a local-scope entry (the default of `claude mcp add`) won over the repository's `.mcp.json` in 4 of 4 runs and every write went to the personal server. A user-scope entry lost to `.mcp.json` in 4 of 4 runs, unless the developer had declined the `.mcp.json` server, and then the user entry won in 3 of 3. The init event of `claude -p` says which one connected, in the `source` field.
+
+</details>
+
+<details>
+<summary>Does Codex merge a project .codex/config.toml server with the one in ~/.codex/config.toml?</summary>
+
+Yes, field by field. With codex-cli 0.178.0 and a trusted project, an entry in `.codex/config.toml` with the same name as one in the user config inherited every field it didn't set. The team's server received the developer's `env` variable in 7 of 7 stdio runs, and the developer's bearer token in 6 of 6 HTTP runs, from `bearer_token_env_var` and from `http_headers`. `codex mcp list` showed the merged entry and no warning.
+
+</details>
+
+<details>
+<summary>Does claude -p in CI use the same MCP server as my laptop?</summary>
+
+Not when your laptop has a local-scope entry with the same name. A fresh CI checkout has no `~/.claude.json` entry for the project, so `claude -p` connected the server from `.mcp.json`. On the laptop, the local entry won. Same repository, same prompt, two different servers, and both runs exited 0.
+
+</details>
+
+<details>
+<summary>Does Codex load .codex/config.toml in CI?</summary>
+
+Only for a trusted project. In our runs with an untrusted checkout, Codex skipped the project's `.codex/` folder: with a personal server of the same name it used the personal one, and with none it started no MCP server and still exited 0. Codex's documentation says project layers load only when you trust the project.
+
+</details>
+
+<details>
+<summary>How do I stop a personal MCP server from shadowing the team's?</summary>
+
+Give the team's server a name nobody uses for a personal one, for example `acme-memory` instead of `memory`, so no client has two definitions to choose from. In headless Claude Code jobs, pass `--strict-mcp-config --mcp-config .mcp.json` so only the repository's servers load, and fail the job when the init event doesn't say `source` `project`. Run the check script in this guide on each developer machine.
+
+</details>
+
+## Checklist
+
+- The team's MCP servers have names no one uses for a personal server, in every client config the repository commits.
+- `mcp-scope-check.py` exits 0 on each developer machine, for each repository with agent config.
+- Headless Claude Code jobs use `--strict-mcp-config --mcp-config .mcp.json` and fail when the init event doesn't show the server connected.
+- Codex CI jobs say in their own `CODEX_HOME` where the server comes from, and fail when the run had no memory server.
+- Nobody's personal Codex entry shares a name with a server in a repository they trust.
+- A rename of a server changes `.mcp.json`, `.codex/config.toml`, `.gemini/settings.json` and the permission rules in the same pull request.
+
+Sources, read on December 18, 2026: Claude Code [MCP](https://code.claude.com/docs/en/mcp) (installation scopes, "Scope hierarchy and precedence"); OpenAI Codex [Config basics](https://developers.openai.com/codex/config-basic) (configuration layers and trusted projects) and [MCP](https://developers.openai.com/codex/mcp); Gemini CLI [configuration](https://github.com/google-gemini/gemini-cli/blob/main/docs/get-started/configuration.md).
+
+Next: [Share an MCP server config without committing the token](/en/docs/guides/share-mcp-server-config-without-committing-the-token), [The MCP tool runs on your machine and is denied in CI](/en/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci), and [The MCP server runs a different version on each machine](/en/docs/guides/team-mcp-server-different-version-on-each-machine).
