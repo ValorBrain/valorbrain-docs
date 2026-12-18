@@ -11,12 +11,15 @@ When a name is defined twice, one definition wins and the other is never started
   python3 mcp-scope-check.py              # the repository in the current directory
   python3 mcp-scope-check.py --repo ../api --json
 
-Prints which definition each client starts and which fields cross over. Never prints values.
+Prints which definition each client starts and which fields cross over, never a credential:
+URLs lose their user, password, query string and fragment, and a command shows only its first
+argument that isn't a flag. Field names are printed, their values are not.
 Exit 0: no name is defined twice. Exit 1: at least one is. Exit 2: a config file it could not parse.
 Honors CLAUDE_CONFIG_DIR and CODEX_HOME. Standard library only (Python 3.11+ for tomllib).
 Checked on December 18, 2026 with Claude Code 2.1.329, codex-cli 0.178.0 and Gemini CLI 0.73.0.
 """
 import argparse, json, os, sys, tomllib
+from urllib.parse import urlsplit, urlunsplit
 
 AUTH_FIELDS = {"bearer_token_env_var", "http_headers", "env_http_headers", "env", "headers", "oauth"}
 
@@ -35,14 +38,27 @@ def load_toml(path):
         return tomllib.load(f)
 
 
+def bare_url(url):
+    """The URL without user, password, query string or fragment, where tokens tend to live."""
+    try:
+        u = urlsplit(str(url))
+        host = u.hostname or ""
+        if ":" in host:
+            host = f"[{host}]"
+        netloc = host + (f":{u.port}" if u.port else "")
+        return urlunsplit((u.scheme, netloc, u.path, "", ""))
+    except ValueError:
+        return "<url that did not parse>"
+
+
 def where(entry):
-    """Endpoint of a server entry, without secrets: the URL or the command and its first argument."""
+    """Endpoint of a server entry, without secrets: the bare URL, or the command and its first non-flag argument."""
     if not isinstance(entry, dict):
         return "?"
     if entry.get("url") or entry.get("httpUrl"):
-        return entry.get("url") or entry.get("httpUrl")
-    args = entry.get("args") or []
-    return " ".join([str(entry.get("command", "?"))] + [str(a) for a in args[:1]])
+        return bare_url(entry.get("url") or entry.get("httpUrl"))
+    args = [str(a) for a in entry.get("args") or [] if not str(a).startswith("-")]
+    return " ".join([str(entry.get("command", "?"))] + args[:1])
 
 
 def claude(repo, home):
@@ -82,6 +98,11 @@ def codex(repo, home):
         if trust == "trusted":
             merged = {**u, **p}
             inherited = sorted(k for k in u if k not in p)
+            if merged.get("url") and merged.get("command"):
+                out.append({"client": "codex", "name": name,
+                            "starts": "nothing: the merged entry has both url and command, and Codex refuses to load the config",
+                            "defined_in": {"project": where(p), "user": where(u)}, "inherited_fields": inherited})
+                continue
             out.append({"client": "codex", "name": name, "starts": "project, merged with user",
                         "defined_in": {"project": where(p), "user": where(u), "runs as": where(merged)},
                         "inherited_fields": inherited,
