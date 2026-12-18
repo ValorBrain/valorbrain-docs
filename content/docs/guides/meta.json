@@ -43,6 +43,7 @@
     "claude-code-separate-accounts-interface-contract",
     "scheduled-agent-ran-twice-claim-before-side-effects",
     "org-claude-md-changes-running-sessions",
-    "team-mcp-server-different-version-on-each-machine"
+    "team-mcp-server-different-version-on-each-machine",
+    "mcp-tool-allowed-on-your-machine-denied-in-ci"
   ]
 }

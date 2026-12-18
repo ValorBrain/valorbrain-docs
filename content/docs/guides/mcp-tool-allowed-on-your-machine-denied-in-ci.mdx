@@ -1,0 +1,262 @@
+---
+title: "A ferramenta MCP roda na sua máquina e é negada no CI"
+description: "A regra de allow está commitada, o servidor conecta e, num clone novo, o claude -p nega a chamada e sai com 0. O que 55 execuções headless do Claude Code e do Codex mostraram, quais regras deixam passar uma ferramenta destrutiva nova e um teste para o CI só com biblioteca padrão."
+howto:
+  name: "Fazer uma execução headless falhar quando uma chamada MCP é recusada"
+  section: "Como fazer o CI falhar numa chamada recusada"
+faq:
+  - question: "Por que o claude -p ignora as regras de allow do .claude/settings.json?"
+    answer: "Porque a pasta nunca foi marcada como confiável. No nosso laboratório de 18 de dezembro de 2026, o Claude Code 2.1.329 num clone novo imprimiu uma linha no stderr, Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted, conectou mesmo assim o servidor do .mcp.json, negou a chamada e saiu com 0. Regras passadas com --allowedTools, regras no settings.json do usuário e no .claude/settings.local.json continuaram valendo, assim como as regras de deny do arquivo commitado."
+  - question: "Uma execução headless falha quando uma chamada MCP é negada?"
+    answer: "Não. Em todas as nossas execuções negadas, o claude -p saiu com 0, com o subtipo success no resultado e a chamada listada em permission_denials, e o codex exec saiu com 0, com o item da chamada MCP marcado failed e a mensagem MCP tool call cancelled: interactive approval is unavailable in exec mode. O modelo recebeu a recusa como resultado da ferramenta e seguiu. O script deste guia lê essa saída e sai com 3."
+  - question: "O mcp__servidor__* no Claude Code ou o approve no Codex liberam ferramentas que o servidor ganha depois?"
+    answer: "Sim. Acrescentamos uma ferramenta memory_forget, marcada como destrutiva, na versão 2 do servidor do laboratório. Com mcp__memory__* ou só mcp__memory numa pasta confiável, o Claude Code rodou a ferramenta sem perguntar; com default_tools_approval_mode approve, o Codex também. Uma lista exata de nomes, ou o enabled_tools no Codex, deixou a ferramenta de fora."
+  - question: "O Codex roda ferramentas MCP só de leitura sem perguntar no codex exec?"
+    answer: "No codex-cli 0.178.0, sim, por padrão: nossa ferramenta com readOnlyHint: true rodou e a de escrita foi cancelada. Com default_tools_approval_mode prompt, até a leitura foi cancelada. O Claude Code 2.1.329 não usou a dica: sem regra, a ferramenta só de leitura também foi negada no claude -p."
+  - question: "Por que uma regra como mcp__* ou mcp__team.memory__* não pega nada?"
+    answer: "O Claude Code só lê um glob de nome de ferramenta depois de um prefixo literal mcp__<servidor>__, então mcp__* é ignorada, e no nosso laboratório foi ignorada sem aviso. Um ponto no nome do servidor vira sublinhado no nome da ferramenta: o servidor team.memory tem ferramentas chamadas mcp__team_memory__…, e uma regra escrita com o ponto nunca bate. O hífen continua hífen."
+---
+
+O agente funciona no seu notebook. Ele lê a memória do time, grava a decisão que tomou e a sessão seguinte encontra. Você commita o mesmo `.mcp.json` e o mesmo `.claude/settings.json` com `"allow": ["mcp__memory__memory_store"]`, e o job da madrugada roda `claude -p` num clone novo. O job fica verde. A decisão nunca foi gravada.
+
+Nada falhou de um jeito que o job enxergasse. O servidor conectou, o modelo chamou a ferramenta, o Claude Code recusou a chamada e o processo saiu com 0. A recusa está na saída, para quem for ler.
+
+Montamos um servidor de memória stdio pequeno, com uma ferramenta de leitura, uma de escrita e, na segunda versão, uma destrutiva, atrás de uma API de modelo falsa que sempre chama uma ferramenta. Depois rodamos 39 execuções headless do Claude Code 2.1.329 e 16 do codex-cli 0.178.0, trocando as regras, a confiança da pasta e o nome do servidor. Este guia traz o que rodou e o que não rodou, as regras que deixam passar uma ferramenta que ninguém revisou e um script só com biblioteca padrão que faz o CI falhar quando uma chamada é recusada.
+
+## O que um clone novo faz com as suas regras de allow
+
+O Claude Code só aplica as permissões do `.claude/settings.json` de um projeto depois que alguém aceitou o diálogo de confiança daquela pasta. Um checkout de CI, uma worktree nova ou o primeiro `claude -p` de um colega nunca viram esse diálogo. Nessas pastas:
+
+| Onde a regra está | Pasta não confiável (`claude -p` num clone novo) | Pasta confiável |
+| --- | --- | --- |
+| `allow` no `.claude/settings.json` commitado | **ignorada**, uma linha no stderr | aplicada |
+| `deny` no `.claude/settings.json` commitado | aplicada | aplicada |
+| `--allowedTools` na linha de comando | aplicada | aplicada |
+| `allow` no `settings.json` do usuário | aplicada | aplicada |
+| `allow` no `.claude/settings.local.json` | aplicada | aplicada |
+| Servidor no `.mcp.json` commitado | **conectado** | conectado |
+
+A linha do stderr, numa execução com a ferramenta de escrita liberada no arquivo commitado:
+
+```text
+Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects["/tmp/al.ZBBn/repo"].hasTrustDialogAccepted: true in /tmp/al.ZBBn/cfg/.claude.json.
+```
+
+E o que o modelo recebeu como resultado da ferramenta:
+
+```text
+Claude requested permissions to use mcp__memory__memory_store, but you haven't granted it yet.
+```
+
+O evento final `result` trouxe `"subtype": "success"`, `"is_error": false` e a chamada em `permission_denials`. Código de saída 0. As seis formas de regra de allow que testamos (o nome exato, só `mcp__memory`, `mcp__memory__*`, `mcp__memory__memory_*`, `mcp__*` e nenhuma) deram a mesma recusa na pasta não confiável.
+
+Mais duas coisas das mesmas execuções:
+
+- **A ferramenta de leitura também foi negada.** Nossa `memory_search` tem `readOnlyHint: true`. Sem regra, o Claude Code negou a chamada no `claude -p`, com ou sem confiança. A dica não liberou nada.
+- **O deny continuou valendo sem confiança.** Um `deny` para `mcp__memory__memory_forget` no arquivo commitado tirou a ferramenta da lista oferecida ao modelo, que nem conseguiu chamá-la.
+
+## O Codex recusa escritas no modo exec por padrão
+
+O `codex exec` não tem a quem perguntar. No codex-cli 0.178.0, a configuração de aprovação das ferramentas MCP decidiu o que rodava, e toda chamada recusada terminou igual:
+
+```text
+MCP tool call cancelled: interactive approval is unavailable in exec mode
+```
+
+| `default_tools_approval_mode` do servidor | Ferramenta de leitura (`readOnlyHint: true`) | Ferramenta de escrita |
+| --- | --- | --- |
+| não definido | rodou | **cancelada** |
+| `auto` | rodou | **cancelada** |
+| `prompt` | **cancelada** | **cancelada** |
+| `writes` | rodou | **cancelada** |
+| `approve` | rodou | rodou |
+
+Código de saída 0 em todas as linhas. Com `prompt`, o stderr também disse: "This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives." As outras linhas não tiveram aviso.
+
+Ou seja: a escrita que funciona na sua sessão interativa do Codex, onde você aprovou uma vez, é cancelada na execução agendada, e a execução fica verde.
+
+## Quais regras deixam passar uma ferramenta nova
+
+A outra metade do problema é o contrário. A versão 2 do nosso servidor ganhou `memory_forget`, marcada com `destructiveHint: true`. Ninguém mexeu nas regras. O que aconteceu quando o modelo chamou essa ferramenta:
+
+| Regra | Cliente | `memory_forget` na versão 2 |
+| --- | --- | --- |
+| `mcp__memory__*` (pasta confiável) | Claude Code | **rodou** |
+| `mcp__memory` (só o nome do servidor, confiável) | Claude Code | **rodou** |
+| lista exata: `mcp__memory__memory_search`, `mcp__memory__memory_store` | Claude Code | negada |
+| `mcp__memory__*` mais `deny` para `mcp__memory__memory_forget` | Claude Code | não oferecida |
+| `default_tools_approval_mode = "approve"` | Codex | **rodou** |
+| `approve`, mais `approval_mode = "prompt"` para `memory_forget` | Codex | cancelada |
+| `enabled_tools = ["memory_search", "memory_store"]` | Codex | não oferecida |
+
+Um curinga ou um approve para o servidor inteiro é uma aprovação para o que o servidor lançar depois, inclusive a ferramenta que alguém acrescenta numa sexta-feira. Se o servidor é um pacote que o `npx` resolve em cada máquina, pode ser uma versão que você nem leu; o guia sobre [versões diferentes em cada máquina](/docs/guides/team-mcp-server-different-version-on-each-machine) trata dessa parte.
+
+## Regras que não pegam nada
+
+O Claude Code ignorou estas sem aviso nenhum nas nossas execuções:
+
+- **`mcp__*`.** A documentação diz que um glob de nome de ferramenta só é lido depois de um prefixo literal `mcp__<servidor>__`. Numa pasta confiável, essa regra deu a mesma recusa que nenhuma regra, e o stderr ficou vazio.
+- **Um ponto no nome do servidor.** Um servidor registrado como `team.memory` tem ferramentas chamadas `mcp__team_memory__…`. Uma regra escrita `mcp__team.memory__*` negou; `mcp__team_memory__*` rodou. O hífen continua hífen: `team-memory` e `mcp__team-memory__*` bateram.
+- **Um servidor renomeado por um colega.** Registramos o mesmo servidor como `valorbrain` e mantivemos uma regra para `mcp__memory__*`. Negada, em silêncio. Trocar o nome de uma chave no `.mcp.json` é uma mudança de permissões.
+
+## Como fazer o CI falhar numa chamada recusada
+
+O script lê a saída de uma execução headless e sai com 3 se alguma chamada MCP foi negada ou cancelada. Ele lê o `--output-format stream-json` (e o `json`) do Claude Code e o `codex exec --json`, imprime o aviso de pasta não confiável se você passar o arquivo do stderr, e sai com 1 se não achar evento nenhum, para que uma execução que imprimiu texto em vez de JSON não passe. Só biblioteca padrão: [mcp-denials.py](/guides/mcp-denials.py).
+
+1. Baixe para o repositório ou para a imagem do CI: `curl -fsSLO https://docs.valorbrain.com.br/guides/mcp-denials.py`.
+2. Rode o agente com saída em JSON e guarde o stderr:
+
+   ```bash
+   claude -p "$TASK" --output-format stream-json --verbose 2>claude.err | tee run.jsonl
+   python3 mcp-denials.py run.jsonl --stderr claude.err
+   ```
+
+   No Codex: `codex exec --json "$TASK" | tee run.jsonl` e depois `python3 mcp-denials.py run.jsonl`.
+3. Deixe o job falhar no código 3. A saída diz o nome de cada ferramenta recusada.
+
+Na execução não confiável da primeira tabela:
+
+```text
+$ python3 mcp-denials.py run.jsonl --stderr claude.err
+warning: Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted. […]
+claude: mcp__memory__memory_store denied
+1 MCP call(s) refused; the agent went on without them
+$ echo $?
+3
+```
+
+E no Codex com a configuração padrão:
+
+```text
+codex: memory/memory_store cancelled (MCP tool call cancelled: interactive approval is unavailable in exec mode)
+1 MCP call(s) refused; the agent went on without them
+```
+
+## Regras que valem em toda máquina
+
+**No Claude Code do CI, ponha os nomes exatos das ferramentas no comando do job.** O `--allowedTools mcp__memory__memory_search,mcp__memory__memory_store` valeu na pasta não confiável e fica no arquivo do workflow, onde uma mudança passa por revisão. Também conferimos a combinação abaixo num clone novo com a versão 2 do servidor: `memory_store` rodou e `memory_forget` nunca foi oferecida.
+
+**Commite a lista de deny das ferramentas destrutivas.** O `deny` no `.claude/settings.json` foi respeitado com ou sem confiança e tira a ferramenta da lista do modelo:
+
+```json
+{
+  "permissions": {
+    "deny": ["mcp__memory__memory_forget"]
+  }
+}
+```
+
+**Liste ferramentas pelo nome, não com curinga.** A lista exata foi a única regra de allow do Claude Code que negou a ferramenta destrutiva nova. Quando o servidor ganha uma ferramenta que você quer, acrescentar o nome dela é a revisão.
+
+**No Codex, habilite as ferramentas que você quer e aprove as escritas uma a uma.** Esta combinação rodou a escrita no `codex exec` e não ofereceu `memory_forget`:
+
+```toml
+[mcp_servers.memory]
+command = "npx"
+args = ["-y", "@acme/memory-mcp@1.4.2"]
+enabled_tools = ["memory_search", "memory_store"]
+
+[mcp_servers.memory.tools.memory_store]
+approval_mode = "approve"
+```
+
+**Não marque a pasta como confiável no CI só para as regras valerem.** Definir `hasTrustDialogAccepted` no `.claude.json` do runner funcionou no nosso laboratório, mas também confia em tudo o que um pull request commitar no `.claude/settings.json`, hooks inclusive. A linha com `--allowedTools` deixa a lista num arquivo que é da pipeline.
+
+**Confira a chave do servidor quando escrever uma regra.** Nada de ponto na chave, e a chave no `.mcp.json` e o prefixo nas regras mudam no mesmo pull request.
+
+## Onde o ValorBrain entra
+
+O ValorBrain é um servidor de memória para times de agentes, acessado por MCP a partir do Claude Code, do Codex, do Cursor e de outros clientes. Ele não concede nem confere permissões no seu cliente. Essas regras moram no `.claude/settings.json`, no comando do job e no `config.toml` do Codex.
+
+As ferramentas dele passam pelas mesmas regras. Uma execução que precisa registrar as decisões precisa das ferramentas de escrita, como `memory_store` e `upsert_keyed_fact`, com o nome na lista de allow (no Claude Code, `mcp__valorbrain__memory_store` se a chave do servidor for `valorbrain`), e o script acima avisa quando elas não estavam lá.
+
+E uma escrita recusada é um fato que alguém precisa ver. Quando o teste falha, uma chamada registra isso onde todo agente lê, para que a próxima execução, ou quem está de plantão, saiba que a decisão não foi gravada:
+
+```json
+{
+  "tool": "upsert_keyed_fact",
+  "arguments": {
+    "fact_key": "ci.nightly_triage.memory_writes",
+    "fact_value": "Negada em 2026-12-18: mcp__memory__memory_store fora do --allowedTools. As decisões daquela execução não foram gravadas.",
+    "as_of": "2026-12-18",
+    "evidence": "mcp-denials.py saiu com 3 no job da madrugada",
+    "authority": "agent"
+  }
+}
+```
+
+Crie um workspace pelo terminal (também funciona de dentro de uma sessão de agente):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-mcp-tool-allowed-on-your-machine-denied-in-ci --agent-caller claude-code --json
+```
+
+Ou conecte um workspace que já existe às suas ferramentas:
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+```
+
+Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_source=docs&utm_medium=guide&utm_campaign=mcp-tool-allowed-on-your-machine-denied-in-ci).
+
+## O que o ValorBrain não faz
+
+- **Não aprova chamadas de ferramenta.** Quem aprova é o seu cliente, pelas regras dele.
+- **Não vê uma chamada recusada.** Um `memory_store` negado nunca chega ao servidor, então nada do lado do servidor sabe que houve a tentativa. Para isso o script lê a saída do cliente.
+- **Não torna seguro usar curinga numa ferramenta destrutiva.** Quem faz isso é a lista exata ou a regra de deny.
+
+## O que rodamos e o que não rodamos
+
+- **Rodamos:** em 18 de dezembro de 2026, numa máquina Linux: um servidor MCP stdio sem dependências com `memory_search` (`readOnlyHint: true`) e `memory_store`, mais `memory_forget` (`destructiveHint: true`) na versão 2, registrando cada chamada recebida; uma API de modelo falsa e local que responde com uma chamada a uma ferramenta escolhida e encerra o turno, sem cobrança de modelo; 39 execuções de `claude -p` no Claude Code 2.1.329 com pastas de configuração isoladas, com e sem confiança, e 16 execuções de `codex exec` no codex-cli 0.178.0 com um `CODEX_HOME` isolado. "Rodou" nas tabelas quer dizer que o servidor registrou a chamada.
+- **Não rodamos:** sessões interativas nos dois clientes; valores de `--permission-mode` do Claude Code além do padrão, nem o modo `auto`; managed settings; Cursor ou outros clientes; servidores HTTP (só stdio); um modelo de verdade decidindo se tenta de novo ou contorna uma recusa; Windows ou macOS; as actions do GitHub das duas CLIs.
+
+## Perguntas frequentes
+
+<details>
+<summary>Por que o claude -p ignora as regras de allow do .claude/settings.json?</summary>
+
+Porque a pasta nunca foi marcada como confiável. No nosso laboratório de 18 de dezembro de 2026, o Claude Code 2.1.329 num clone novo imprimiu uma linha no stderr, Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted, conectou mesmo assim o servidor do `.mcp.json`, negou a chamada e saiu com 0. Regras passadas com `--allowedTools`, regras no `settings.json` do usuário e no `.claude/settings.local.json` continuaram valendo, assim como as regras de `deny` do arquivo commitado.
+
+</details>
+
+<details>
+<summary>Uma execução headless falha quando uma chamada MCP é negada?</summary>
+
+Não. Em todas as nossas execuções negadas, o `claude -p` saiu com 0, com o subtipo `success` no resultado e a chamada listada em `permission_denials`, e o `codex exec` saiu com 0, com o item da chamada MCP marcado `failed` e a mensagem MCP tool call cancelled: interactive approval is unavailable in exec mode. O modelo recebeu a recusa como resultado da ferramenta e seguiu. O script deste guia lê essa saída e sai com 3.
+
+</details>
+
+<details>
+<summary>O mcp__servidor__* no Claude Code ou o approve no Codex liberam ferramentas que o servidor ganha depois?</summary>
+
+Sim. Acrescentamos uma ferramenta `memory_forget`, marcada como destrutiva, na versão 2 do servidor do laboratório. Com `mcp__memory__*` ou só `mcp__memory` numa pasta confiável, o Claude Code rodou a ferramenta sem perguntar; com `default_tools_approval_mode` `approve`, o Codex também. Uma lista exata de nomes, ou o `enabled_tools` no Codex, deixou a ferramenta de fora.
+
+</details>
+
+<details>
+<summary>O Codex roda ferramentas MCP só de leitura sem perguntar no codex exec?</summary>
+
+No codex-cli 0.178.0, sim, por padrão: nossa ferramenta com `readOnlyHint: true` rodou e a de escrita foi cancelada. Com `default_tools_approval_mode` `prompt`, até a leitura foi cancelada. O Claude Code 2.1.329 não usou a dica: sem regra, a ferramenta só de leitura também foi negada no `claude -p`.
+
+</details>
+
+<details>
+<summary>Por que uma regra como mcp__* ou mcp__team.memory__* não pega nada?</summary>
+
+O Claude Code só lê um glob de nome de ferramenta depois de um prefixo literal `mcp__<servidor>__`, então `mcp__*` é ignorada, e no nosso laboratório foi ignorada sem aviso. Um ponto no nome do servidor vira sublinhado no nome da ferramenta: o servidor `team.memory` tem ferramentas chamadas `mcp__team_memory__…`, e uma regra escrita com o ponto nunca bate. O hífen continua hífen.
+
+</details>
+
+## Checklist
+
+- Todo job headless de agente roda com saída em JSON, e o `mcp-denials.py` derruba o job quando uma chamada foi recusada.
+- Os jobs do Claude Code nomeiam as ferramentas MCP de que precisam no `--allowedTools`, no arquivo do workflow.
+- As ferramentas MCP destrutivas estão na lista de `deny` commitada.
+- As regras de allow listam ferramentas pelo nome; nada de `mcp__<servidor>__*`, só `mcp__<servidor>` ou `approve` para o servidor inteiro.
+- Os servidores no Codex definem `enabled_tools`, e cada ferramenta de escrita de que uma execução headless precisa tem o seu próprio `approval_mode = "approve"`.
+- As chaves de servidor no `.mcp.json` não têm ponto, e uma chave renomeada muda as regras no mesmo pull request.
+- Uma escrita recusada numa execução agendada fica registrada onde a próxima execução e quem está de plantão leem.
+
+Fontes, lidas em 18 de dezembro de 2026: Claude Code [permissões](https://code.claude.com/docs/en/permissions) (regras de MCP e o que roda antes de confiar numa pasta) e [modo headless](https://code.claude.com/docs/en/headless); OpenAI Codex [MCP](https://developers.openai.com/codex/mcp) (modos de aprovação de ferramentas); a [especificação de ferramentas do MCP](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) para `readOnlyHint` e `destructiveHint`.
+
+Próximos: [Agente em cron ou CI: com o que ele começa](/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with), [Config de MCP no repositório, sem token no git](/docs/guides/share-mcp-server-config-without-committing-the-token) e [O servidor MCP do time roda uma versão diferente em cada máquina](/docs/guides/team-mcp-server-different-version-on-each-machine).
