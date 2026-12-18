@@ -44,6 +44,7 @@
     "scheduled-agent-ran-twice-claim-before-side-effects",
     "org-claude-md-changes-running-sessions",
     "team-mcp-server-different-version-on-each-machine",
-    "mcp-tool-allowed-on-your-machine-denied-in-ci"
+    "mcp-tool-allowed-on-your-machine-denied-in-ci",
+    "mcp-server-same-name-personal-and-project-config"
   ]
 }

@@ -159,6 +159,8 @@ FAQ_REQUIRED = {
     "/en/docs/guides/team-mcp-server-different-version-on-each-machine": 5,
     "/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci": 5,
     "/en/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci": 5,
+    "/docs/guides/mcp-server-same-name-personal-and-project-config": 5,
+    "/en/docs/guides/mcp-server-same-name-personal-and-project-config": 5,
 }
 # Pages whose procedure must be published as a HowTo (`howto` in the frontmatter, steps read from
 # the page by lib/howto.ts), with their number of steps, and pages that hold no procedure and must
@@ -210,6 +212,8 @@ HOWTO_REQUIRED = {
     "/en/docs/guides/team-mcp-server-different-version-on-each-machine": 3,
     "/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci": 3,
     "/en/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci": 3,
+    "/docs/guides/mcp-server-same-name-personal-and-project-config": 4,
+    "/en/docs/guides/mcp-server-same-name-personal-and-project-config": 4,
 }
 HOWTO_FORBIDDEN = {
     "/docs/guides/claude-side-sessions-cant-write-dotclaude",
