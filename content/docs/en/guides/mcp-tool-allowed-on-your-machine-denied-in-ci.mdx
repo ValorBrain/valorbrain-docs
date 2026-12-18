@@ -1,6 +1,6 @@
 ---
 title: "The MCP tool runs on your machine and is denied in CI"
-description: "The allow rule is committed, the server connects, and in a fresh clone claude -p denies the call and exits 0. What 55 headless runs of Claude Code and Codex showed, which rules let a new destructive tool through, and a stdlib check for CI."
+description: "The allow rule is committed, the server connects, and in a fresh clone claude -p denies the call and exits 0. What 57 headless runs of Claude Code and Codex showed, which rules let a new destructive tool through, and a stdlib check for CI."
 howto:
   name: "Make a headless run fail when an MCP tool call is refused"
   section: "How to make CI fail on a refused call"
@@ -8,7 +8,7 @@ faq:
   - question: "Why does claude -p ignore the allow rules in .claude/settings.json?"
     answer: "Because the folder was never trusted. In our lab on December 18, 2026, Claude Code 2.1.329 in a fresh clone printed one stderr line, Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted, still connected the server from .mcp.json, denied the call and exited 0. Rules passed with --allowedTools, rules in the user's settings.json and rules in .claude/settings.local.json still applied, and so did deny rules in the committed file."
   - question: "Does a headless run fail when an MCP tool call is denied?"
-    answer: "No. In all our denied runs, claude -p exited 0 with the result subtype success and the call listed in permission_denials, and codex exec exited 0 with the MCP call item marked failed and the message MCP tool call cancelled: interactive approval is unavailable in exec mode. The model got the refusal as a tool result and went on. The script in this guide reads that output and exits 3."
+    answer: "No. In all our denied runs, claude -p exited 0 with the result subtype success and the call listed in permission_denials, and codex exec exited 0 with the MCP call item marked failed and the message MCP tool call cancelled: interactive approval is unavailable in exec mode, or MCP tool call requires approval, but approval policy is never when approval_policy is never. The model got the refusal as a tool result and went on. The script in this guide reads that output and exits 3."
   - question: "Does mcp__server__* in Claude Code or approve in Codex allow tools added to the server later?"
     answer: "Yes. We added a memory_forget tool marked destructive in version 2 of our lab server. With mcp__memory__* or the bare mcp__memory in a trusted folder, Claude Code ran it without a prompt; with default_tools_approval_mode approve, Codex ran it too. An exact list of tool names, or enabled_tools in Codex, kept it out."
   - question: "Does Codex run read-only MCP tools without asking in codex exec?"
@@ -21,7 +21,7 @@ The agent works on your laptop. It reads the team memory, writes the decision it
 
 Nothing failed in a way the job could see. The server connected, the model called the tool, Claude Code refused the call, and the process exited 0. The refusal is in the output, if someone reads it.
 
-We ran a small stdio memory server, with a read tool, a write tool and, in its second version, a destructive one, behind a fake model API that always calls one tool. Then 39 headless runs of Claude Code 2.1.329 and 16 of codex-cli 0.178.0, changing the rules, the trust state of the folder and the server name. This guide has what ran and what didn't, the rules that let a tool you never reviewed through, and a stdlib script that makes CI fail when a call is refused.
+We ran a small stdio memory server, with a read tool, a write tool and, in its second version, a destructive one, behind a fake model API that always calls one tool. Then 39 headless runs of Claude Code 2.1.329 and 18 of codex-cli 0.178.0, changing the rules, the trust state of the folder and the server name. This guide has what ran and what didn't, the rules that let a tool you never reviewed through, and a stdlib script that makes CI fail when a call is refused.
 
 ## What a fresh clone does with your allow rules
 
@@ -57,7 +57,7 @@ Two more things from the same runs:
 
 ## Codex refuses writes in exec mode by default
 
-`codex exec` has no one to ask. In codex-cli 0.178.0 the MCP tool approval setting decided what ran, and every refused call ended the same way:
+`codex exec` has no one to ask. In codex-cli 0.178.0 the MCP tool approval setting decided what ran, and with the default `approval_policy` every refused call ended the same way:
 
 ```text
 MCP tool call cancelled: interactive approval is unavailable in exec mode
@@ -71,7 +71,9 @@ MCP tool call cancelled: interactive approval is unavailable in exec mode
 | `writes` | ran | **cancelled** |
 | `approve` | ran | ran |
 
-Exit code 0 in every row. With `prompt`, stderr also said: "This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives." The other rows had no warning.
+Exit code 0 in every row. Every row, `approve` included, also printed the same warning on stderr when the run started: "This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives." It comes before any call, so it doesn't tell you whether one was refused.
+
+With `approval_policy = "never"` the warning goes away, and the refused call says `MCP tool call requires approval, but approval policy is never` instead. The rows came out the same in the two runs we did that way, the default write and the read under `prompt`, and the run still exited 0.
 
 So the write that works in your interactive Codex session, where you clicked approve once, is cancelled in the scheduled run, and the run is green.
 
@@ -101,7 +103,7 @@ Claude Code skipped these without any warning in our runs:
 
 ## How to make CI fail on a refused call
 
-The script reads the output of a headless run and exits 3 if any MCP call was denied or cancelled. It reads Claude Code `--output-format stream-json` (and `json`) and `codex exec --json`, prints the untrusted-folder warning if you give it the stderr file, and exits 1 if it finds no events at all, so a run that printed text instead of JSON doesn't pass. Standard library only: [mcp-denials.py](/guides/mcp-denials.py).
+The script reads the output of a headless run and exits 3 if any MCP call was denied or cancelled. It reads Claude Code `--output-format stream-json` (and `json`) and `codex exec --json`, prints the untrusted-folder warning if you give it the stderr file, and exits 1 if it finds no events at all or the run stopped before its final event, so a run that printed text instead of JSON, or was killed by a timeout, doesn't pass. Standard library only: [mcp-denials.py](/guides/mcp-denials.py).
 
 1. Download it into the repository or the CI image: `curl -fsSLO https://docs.valorbrain.com.br/guides/mcp-denials.py`.
 2. Run the agent with JSON output and keep stderr:
@@ -134,7 +136,7 @@ codex: memory/memory_store cancelled (MCP tool call cancelled: interactive appro
 
 ## Rules that hold on every machine
 
-**For Claude Code in CI, put the exact tool names in the job command.** `--allowedTools mcp__memory__memory_search,mcp__memory__memory_store` applied in the untrusted folder, and it sits in the workflow file, where a change is reviewed. We also checked the combination below in a fresh clone with version 2 of the server: `memory_store` ran, and `memory_forget` was never offered.
+**For Claude Code in CI, put the exact tool names in the job command.** `--allowedTools mcp__memory__memory_search,mcp__memory__memory_store` applied in the untrusted folder, and it sits in the workflow file, where a change is reviewed. We also ran this line with the committed `deny` below, in a fresh clone with version 2 of the server: `memory_store` ran, and `memory_forget` was never offered.
 
 **Commit the deny list for destructive tools.** `deny` in `.claude/settings.json` was honored with or without trust, and it removes the tool from the model's list:
 
@@ -207,8 +209,8 @@ Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source
 
 ## What we ran and what we didn't
 
-- **Ran:** on December 18, 2026, on one Linux machine: a zero-dependency stdio MCP server with `memory_search` (`readOnlyHint: true`) and `memory_store`, plus `memory_forget` (`destructiveHint: true`) in version 2, logging every call it received; a local fake model API that answers with one call to a chosen tool and then ends the turn, so no model was billed; 39 runs of `claude -p` in Claude Code 2.1.329 with isolated config folders, untrusted and trusted, and 16 runs of `codex exec` in codex-cli 0.178.0 with an isolated `CODEX_HOME`. "Ran" in the tables means the server logged the call.
-- **Didn't run:** interactive sessions in either client; Claude Code's `--permission-mode` values other than the default, and `auto` mode; managed settings; Cursor or other clients; HTTP servers (only stdio); a real model deciding whether to retry or work around a refusal; Windows or macOS; the GitHub Actions wrappers for either CLI.
+- **Ran:** on December 18, 2026, on one Linux machine: a zero-dependency stdio MCP server with `memory_search` (`readOnlyHint: true`) and `memory_store`, plus `memory_forget` (`destructiveHint: true`) in version 2, logging every call it received; a local fake model API that answers with one call to a chosen tool and then ends the turn, so no model was billed; 39 runs of `claude -p` in Claude Code 2.1.329 with isolated config folders, untrusted and trusted, and 18 runs of `codex exec` in codex-cli 0.178.0 with an isolated `CODEX_HOME`, 16 with the default `approval_policy` and 2 with `never`. "Ran" in the tables means the server logged the call.
+- **Didn't run:** interactive sessions in either client; Claude Code's `--permission-mode` values other than the default, and `auto` mode; managed settings; Cursor or other clients; HTTP servers (only stdio); a real model deciding whether to retry or work around a refusal; Windows or macOS; the GitHub Actions wrappers for either CLI; Codex's `--approve-for-me` and `--dangerously-bypass-approvals-and-sandbox`.
 
 ## FAQ
 
@@ -222,7 +224,7 @@ Because the folder was never trusted. In our lab on December 18, 2026, Claude Co
 <details>
 <summary>Does a headless run fail when an MCP tool call is denied?</summary>
 
-No. In all our denied runs, `claude -p` exited 0 with the result subtype `success` and the call listed in `permission_denials`, and `codex exec` exited 0 with the MCP call item marked `failed` and the message MCP tool call cancelled: interactive approval is unavailable in exec mode. The model got the refusal as a tool result and went on. The script in this guide reads that output and exits 3.
+No. In all our denied runs, `claude -p` exited 0 with the result subtype `success` and the call listed in `permission_denials`, and `codex exec` exited 0 with the MCP call item marked `failed` and the message MCP tool call cancelled: interactive approval is unavailable in exec mode, or MCP tool call requires approval, but approval policy is never when `approval_policy` is `never`. The model got the refusal as a tool result and went on. The script in this guide reads that output and exits 3.
 
 </details>
 

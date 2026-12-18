@@ -1,6 +1,6 @@
 ---
 title: "A ferramenta MCP roda na sua máquina e é negada no CI"
-description: "A regra de allow está commitada, o servidor conecta e, num clone novo, o claude -p nega a chamada e sai com 0. O que 55 execuções headless do Claude Code e do Codex mostraram, quais regras deixam passar uma ferramenta destrutiva nova e um teste para o CI só com biblioteca padrão."
+description: "A regra de allow está commitada, o servidor conecta e, num clone novo, o claude -p nega a chamada e sai com 0. O que 57 execuções headless do Claude Code e do Codex mostraram, quais regras deixam passar uma ferramenta destrutiva nova e um teste para o CI só com biblioteca padrão."
 howto:
   name: "Fazer uma execução headless falhar quando uma chamada MCP é recusada"
   section: "Como fazer o CI falhar numa chamada recusada"
@@ -8,7 +8,7 @@ faq:
   - question: "Por que o claude -p ignora as regras de allow do .claude/settings.json?"
     answer: "Porque a pasta nunca foi marcada como confiável. No nosso laboratório de 18 de dezembro de 2026, o Claude Code 2.1.329 num clone novo imprimiu uma linha no stderr, Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted, conectou mesmo assim o servidor do .mcp.json, negou a chamada e saiu com 0. Regras passadas com --allowedTools, regras no settings.json do usuário e no .claude/settings.local.json continuaram valendo, assim como as regras de deny do arquivo commitado."
   - question: "Uma execução headless falha quando uma chamada MCP é negada?"
-    answer: "Não. Em todas as nossas execuções negadas, o claude -p saiu com 0, com o subtipo success no resultado e a chamada listada em permission_denials, e o codex exec saiu com 0, com o item da chamada MCP marcado failed e a mensagem MCP tool call cancelled: interactive approval is unavailable in exec mode. O modelo recebeu a recusa como resultado da ferramenta e seguiu. O script deste guia lê essa saída e sai com 3."
+    answer: "Não. Em todas as nossas execuções negadas, o claude -p saiu com 0, com o subtipo success no resultado e a chamada listada em permission_denials, e o codex exec saiu com 0, com o item da chamada MCP marcado failed e a mensagem MCP tool call cancelled: interactive approval is unavailable in exec mode, ou MCP tool call requires approval, but approval policy is never quando o approval_policy é never. O modelo recebeu a recusa como resultado da ferramenta e seguiu. O script deste guia lê essa saída e sai com 3."
   - question: "O mcp__servidor__* no Claude Code ou o approve no Codex liberam ferramentas que o servidor ganha depois?"
     answer: "Sim. Acrescentamos uma ferramenta memory_forget, marcada como destrutiva, na versão 2 do servidor do laboratório. Com mcp__memory__* ou só mcp__memory numa pasta confiável, o Claude Code rodou a ferramenta sem perguntar; com default_tools_approval_mode approve, o Codex também. Uma lista exata de nomes, ou o enabled_tools no Codex, deixou a ferramenta de fora."
   - question: "O Codex roda ferramentas MCP só de leitura sem perguntar no codex exec?"
@@ -21,7 +21,7 @@ O agente funciona no seu notebook. Ele lê a memória do time, grava a decisão 
 
 Nada falhou de um jeito que o job enxergasse. O servidor conectou, o modelo chamou a ferramenta, o Claude Code recusou a chamada e o processo saiu com 0. A recusa está na saída, para quem for ler.
 
-Montamos um servidor de memória stdio pequeno, com uma ferramenta de leitura, uma de escrita e, na segunda versão, uma destrutiva, atrás de uma API de modelo falsa que sempre chama uma ferramenta. Depois rodamos 39 execuções headless do Claude Code 2.1.329 e 16 do codex-cli 0.178.0, trocando as regras, a confiança da pasta e o nome do servidor. Este guia traz o que rodou e o que não rodou, as regras que deixam passar uma ferramenta que ninguém revisou e um script só com biblioteca padrão que faz o CI falhar quando uma chamada é recusada.
+Montamos um servidor de memória stdio pequeno, com uma ferramenta de leitura, uma de escrita e, na segunda versão, uma destrutiva, atrás de uma API de modelo falsa que sempre chama uma ferramenta. Depois rodamos 39 execuções headless do Claude Code 2.1.329 e 18 do codex-cli 0.178.0, trocando as regras, a confiança da pasta e o nome do servidor. Este guia traz o que rodou e o que não rodou, as regras que deixam passar uma ferramenta que ninguém revisou e um script só com biblioteca padrão que faz o CI falhar quando uma chamada é recusada.
 
 ## O que um clone novo faz com as suas regras de allow
 
@@ -57,7 +57,7 @@ Mais duas coisas das mesmas execuções:
 
 ## O Codex recusa escritas no modo exec por padrão
 
-O `codex exec` não tem a quem perguntar. No codex-cli 0.178.0, a configuração de aprovação das ferramentas MCP decidiu o que rodava, e toda chamada recusada terminou igual:
+O `codex exec` não tem a quem perguntar. No codex-cli 0.178.0, a configuração de aprovação das ferramentas MCP decidiu o que rodava, e, com o `approval_policy` padrão, toda chamada recusada terminou igual:
 
 ```text
 MCP tool call cancelled: interactive approval is unavailable in exec mode
@@ -71,7 +71,9 @@ MCP tool call cancelled: interactive approval is unavailable in exec mode
 | `writes` | rodou | **cancelada** |
 | `approve` | rodou | rodou |
 
-Código de saída 0 em todas as linhas. Com `prompt`, o stderr também disse: "This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives." As outras linhas não tiveram aviso.
+Código de saída 0 em todas as linhas. Todas as linhas, inclusive `approve`, também imprimiram no stderr o mesmo aviso no começo da execução: "This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives." Ele aparece antes de qualquer chamada, então não diz se alguma foi recusada.
+
+Com `approval_policy = "never"`, o aviso some e a chamada recusada diz `MCP tool call requires approval, but approval policy is never`. As duas execuções que fizemos assim, a escrita no padrão e a leitura com `prompt`, deram o mesmo resultado da tabela, e a execução continuou saindo com 0.
 
 Ou seja: a escrita que funciona na sua sessão interativa do Codex, onde você aprovou uma vez, é cancelada na execução agendada, e a execução fica verde.
 
@@ -101,7 +103,7 @@ O Claude Code ignorou estas sem aviso nenhum nas nossas execuções:
 
 ## Como fazer o CI falhar numa chamada recusada
 
-O script lê a saída de uma execução headless e sai com 3 se alguma chamada MCP foi negada ou cancelada. Ele lê o `--output-format stream-json` (e o `json`) do Claude Code e o `codex exec --json`, imprime o aviso de pasta não confiável se você passar o arquivo do stderr, e sai com 1 se não achar evento nenhum, para que uma execução que imprimiu texto em vez de JSON não passe. Só biblioteca padrão: [mcp-denials.py](/guides/mcp-denials.py).
+O script lê a saída de uma execução headless e sai com 3 se alguma chamada MCP foi negada ou cancelada. Ele lê o `--output-format stream-json` (e o `json`) do Claude Code e o `codex exec --json`, imprime o aviso de pasta não confiável se você passar o arquivo do stderr, e sai com 1 se não achar evento nenhum ou se a execução parou antes do evento final, para que uma execução que imprimiu texto em vez de JSON, ou que foi morta por timeout, não passe. Só biblioteca padrão: [mcp-denials.py](/guides/mcp-denials.py).
 
 1. Baixe para o repositório ou para a imagem do CI: `curl -fsSLO https://docs.valorbrain.com.br/guides/mcp-denials.py`.
 2. Rode o agente com saída em JSON e guarde o stderr:
@@ -134,7 +136,7 @@ codex: memory/memory_store cancelled (MCP tool call cancelled: interactive appro
 
 ## Regras que valem em toda máquina
 
-**No Claude Code do CI, ponha os nomes exatos das ferramentas no comando do job.** O `--allowedTools mcp__memory__memory_search,mcp__memory__memory_store` valeu na pasta não confiável e fica no arquivo do workflow, onde uma mudança passa por revisão. Também conferimos a combinação abaixo num clone novo com a versão 2 do servidor: `memory_store` rodou e `memory_forget` nunca foi oferecida.
+**No Claude Code do CI, ponha os nomes exatos das ferramentas no comando do job.** O `--allowedTools mcp__memory__memory_search,mcp__memory__memory_store` valeu na pasta não confiável e fica no arquivo do workflow, onde uma mudança passa por revisão. Também rodamos essa linha junto com o `deny` commitado abaixo, num clone novo com a versão 2 do servidor: `memory_store` rodou e `memory_forget` nunca foi oferecida.
 
 **Commite a lista de deny das ferramentas destrutivas.** O `deny` no `.claude/settings.json` foi respeitado com ou sem confiança e tira a ferramenta da lista do modelo:
 
@@ -207,8 +209,8 @@ Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_
 
 ## O que rodamos e o que não rodamos
 
-- **Rodamos:** em 18 de dezembro de 2026, numa máquina Linux: um servidor MCP stdio sem dependências com `memory_search` (`readOnlyHint: true`) e `memory_store`, mais `memory_forget` (`destructiveHint: true`) na versão 2, registrando cada chamada recebida; uma API de modelo falsa e local que responde com uma chamada a uma ferramenta escolhida e encerra o turno, sem cobrança de modelo; 39 execuções de `claude -p` no Claude Code 2.1.329 com pastas de configuração isoladas, com e sem confiança, e 16 execuções de `codex exec` no codex-cli 0.178.0 com um `CODEX_HOME` isolado. "Rodou" nas tabelas quer dizer que o servidor registrou a chamada.
-- **Não rodamos:** sessões interativas nos dois clientes; valores de `--permission-mode` do Claude Code além do padrão, nem o modo `auto`; managed settings; Cursor ou outros clientes; servidores HTTP (só stdio); um modelo de verdade decidindo se tenta de novo ou contorna uma recusa; Windows ou macOS; as actions do GitHub das duas CLIs.
+- **Rodamos:** em 18 de dezembro de 2026, numa máquina Linux: um servidor MCP stdio sem dependências com `memory_search` (`readOnlyHint: true`) e `memory_store`, mais `memory_forget` (`destructiveHint: true`) na versão 2, registrando cada chamada recebida; uma API de modelo falsa e local que responde com uma chamada a uma ferramenta escolhida e encerra o turno, sem cobrança de modelo; 39 execuções de `claude -p` no Claude Code 2.1.329 com pastas de configuração isoladas, com e sem confiança, e 18 execuções de `codex exec` no codex-cli 0.178.0 com um `CODEX_HOME` isolado, 16 com o `approval_policy` padrão e 2 com `never`. "Rodou" nas tabelas quer dizer que o servidor registrou a chamada.
+- **Não rodamos:** sessões interativas nos dois clientes; valores de `--permission-mode` do Claude Code além do padrão, nem o modo `auto`; managed settings; Cursor ou outros clientes; servidores HTTP (só stdio); um modelo de verdade decidindo se tenta de novo ou contorna uma recusa; Windows ou macOS; as actions do GitHub das duas CLIs; o `--approve-for-me` e o `--dangerously-bypass-approvals-and-sandbox` do Codex.
 
 ## Perguntas frequentes
 
@@ -222,7 +224,7 @@ Porque a pasta nunca foi marcada como confiável. No nosso laboratório de 18 de
 <details>
 <summary>Uma execução headless falha quando uma chamada MCP é negada?</summary>
 
-Não. Em todas as nossas execuções negadas, o `claude -p` saiu com 0, com o subtipo `success` no resultado e a chamada listada em `permission_denials`, e o `codex exec` saiu com 0, com o item da chamada MCP marcado `failed` e a mensagem MCP tool call cancelled: interactive approval is unavailable in exec mode. O modelo recebeu a recusa como resultado da ferramenta e seguiu. O script deste guia lê essa saída e sai com 3.
+Não. Em todas as nossas execuções negadas, o `claude -p` saiu com 0, com o subtipo `success` no resultado e a chamada listada em `permission_denials`, e o `codex exec` saiu com 0, com o item da chamada MCP marcado `failed` e a mensagem MCP tool call cancelled: interactive approval is unavailable in exec mode, ou MCP tool call requires approval, but approval policy is never quando o `approval_policy` é `never`. O modelo recebeu a recusa como resultado da ferramenta e seguiu. O script deste guia lê essa saída e sai com 3.
 
 </details>
 
