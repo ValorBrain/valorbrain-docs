@@ -1,0 +1,264 @@
+---
+title: "The MCP tool runs on your machine and is denied in CI"
+description: "The allow rule is committed, the server connects, and in a fresh clone claude -p denies the call and exits 0. What 57 headless runs of Claude Code and Codex showed, which rules let a new destructive tool through, and a stdlib check for CI."
+howto:
+  name: "Make a headless run fail when an MCP tool call is refused"
+  section: "How to make CI fail on a refused call"
+faq:
+  - question: "Why does claude -p ignore the allow rules in .claude/settings.json?"
+    answer: "Because the folder was never trusted. In our lab on December 18, 2026, Claude Code 2.1.329 in a fresh clone printed one stderr line, Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted, still connected the server from .mcp.json, denied the call and exited 0. Rules passed with --allowedTools, rules in the user's settings.json and rules in .claude/settings.local.json still applied, and so did deny rules in the committed file."
+  - question: "Does a headless run fail when an MCP tool call is denied?"
+    answer: "No. In all our denied runs, claude -p exited 0 with the result subtype success and the call listed in permission_denials, and codex exec exited 0 with the MCP call item marked failed and the message MCP tool call cancelled: interactive approval is unavailable in exec mode, or MCP tool call requires approval, but approval policy is never when approval_policy is never. The model got the refusal as a tool result and went on. The script in this guide reads that output and exits 3."
+  - question: "Does mcp__server__* in Claude Code or approve in Codex allow tools added to the server later?"
+    answer: "Yes. We added a memory_forget tool marked destructive in version 2 of our lab server. With mcp__memory__* or the bare mcp__memory in a trusted folder, Claude Code ran it without a prompt; with default_tools_approval_mode approve, Codex ran it too. An exact list of tool names, or enabled_tools in Codex, kept it out."
+  - question: "Does Codex run read-only MCP tools without asking in codex exec?"
+    answer: "In codex-cli 0.178.0, yes by default: our tool with readOnlyHint: true ran and the write tool was cancelled. With default_tools_approval_mode prompt even the read was cancelled. Claude Code 2.1.329 did not use the hint: with no rule, the read-only tool was denied in claude -p too."
+  - question: "Why does a rule like mcp__* or mcp__team.memory__* not match anything?"
+    answer: "Claude Code reads a tool-name glob only after a literal mcp__<server>__ prefix, so mcp__* is skipped, and in our lab it was skipped without a warning. A dot in the server name becomes an underscore in the tool name, so the server team.memory has tools named mcp__team_memory__…, and a rule written with the dot never matches. A hyphen is kept."
+---
+
+The agent works on your laptop. It reads the team memory, writes the decision it made, and the next session finds it. You commit the same `.mcp.json` and the same `.claude/settings.json` with `"allow": ["mcp__memory__memory_store"]`, and the nightly job runs `claude -p` in a fresh clone. The job is green. The decision was never written.
+
+Nothing failed in a way the job could see. The server connected, the model called the tool, Claude Code refused the call, and the process exited 0. The refusal is in the output, if someone reads it.
+
+We ran a small stdio memory server, with a read tool, a write tool and, in its second version, a destructive one, behind a fake model API that always calls one tool. Then 39 headless runs of Claude Code 2.1.329 and 18 of codex-cli 0.178.0, changing the rules, the trust state of the folder and the server name. This guide has what ran and what didn't, the rules that let a tool you never reviewed through, and a stdlib script that makes CI fail when a call is refused.
+
+## What a fresh clone does with your allow rules
+
+Claude Code applies the permissions in a project's `.claude/settings.json` only after someone has accepted the trust dialog for that folder. A CI checkout, a new worktree or a teammate's first `claude -p` has never seen that dialog. In those folders:
+
+| Where the rule lives | Untrusted folder (`claude -p` in a fresh clone) | Trusted folder |
+| --- | --- | --- |
+| `allow` in the committed `.claude/settings.json` | **ignored**, one line on stderr | applied |
+| `deny` in the committed `.claude/settings.json` | applied | applied |
+| `--allowedTools` on the command line | applied | applied |
+| `allow` in the user's `settings.json` | applied | applied |
+| `allow` in `.claude/settings.local.json` | applied | applied |
+| Server in the committed `.mcp.json` | **connected** | connected |
+
+The stderr line, from a run with the store tool allowed in the committed file:
+
+```text
+Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects["/tmp/al.ZBBn/repo"].hasTrustDialogAccepted: true in /tmp/al.ZBBn/cfg/.claude.json.
+```
+
+And what the model got back as the tool result:
+
+```text
+Claude requested permissions to use mcp__memory__memory_store, but you haven't granted it yet.
+```
+
+The final `result` event had `"subtype": "success"`, `"is_error": false` and the call in `permission_denials`. Exit code 0. All six forms of the allow rule we tried (the exact name, the bare `mcp__memory`, `mcp__memory__*`, `mcp__memory__memory_*`, `mcp__*`, and none) gave the same denial in the untrusted folder.
+
+Two more things from the same runs:
+
+- **The read tool was denied too.** Our `memory_search` has `readOnlyHint: true`. With no rule, Claude Code denied it in `claude -p`, trusted or not. The hint didn't approve anything.
+- **The deny list still worked untrusted.** A `deny` for `mcp__memory__memory_forget` in the committed file removed the tool from what the model was offered, so the model couldn't call it at all.
+
+## Codex refuses writes in exec mode by default
+
+`codex exec` has no one to ask. In codex-cli 0.178.0 the MCP tool approval setting decided what ran, and with the default `approval_policy` every refused call ended the same way:
+
+```text
+MCP tool call cancelled: interactive approval is unavailable in exec mode
+```
+
+| `default_tools_approval_mode` for the server | Read tool (`readOnlyHint: true`) | Write tool |
+| --- | --- | --- |
+| not set | ran | **cancelled** |
+| `auto` | ran | **cancelled** |
+| `prompt` | **cancelled** | **cancelled** |
+| `writes` | ran | **cancelled** |
+| `approve` | ran | ran |
+
+Exit code 0 in every row. Every row, `approve` included, also printed the same warning on stderr when the run started: "This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives." It comes before any call, so it doesn't tell you whether one was refused.
+
+With `approval_policy = "never"` the warning goes away, and the refused call says `MCP tool call requires approval, but approval policy is never` instead. The rows came out the same in the two runs we did that way, the default write and the read under `prompt`, and the run still exited 0.
+
+So the write that works in your interactive Codex session, where you clicked approve once, is cancelled in the scheduled run, and the run is green.
+
+## Which rules let a new tool through
+
+The second half of the problem is the opposite one. Version 2 of our server added `memory_forget`, marked `destructiveHint: true`. Nobody changed the rules. What happened when the model called it:
+
+| Rule | Client | `memory_forget` in version 2 |
+| --- | --- | --- |
+| `mcp__memory__*` (trusted folder) | Claude Code | **ran** |
+| `mcp__memory` (bare server name, trusted) | Claude Code | **ran** |
+| exact list: `mcp__memory__memory_search`, `mcp__memory__memory_store` | Claude Code | denied |
+| `mcp__memory__*` plus `deny` for `mcp__memory__memory_forget` | Claude Code | not offered |
+| `default_tools_approval_mode = "approve"` | Codex | **ran** |
+| `approve`, plus `approval_mode = "prompt"` for `memory_forget` | Codex | cancelled |
+| `enabled_tools = ["memory_search", "memory_store"]` | Codex | not offered |
+
+A wildcard or a server-wide approve is an approval for whatever the server ships next, including the tool someone adds on a Friday. If the server is a package that `npx` resolves on each machine, that can be a release you haven't read; our guide on [different versions on each machine](/en/docs/guides/team-mcp-server-different-version-on-each-machine) covers that part.
+
+## Rules that match nothing
+
+Claude Code skipped these without any warning in our runs:
+
+- **`mcp__*`.** The docs say a tool-name glob is read only after a literal `mcp__<server>__` prefix. In a trusted folder this rule gave the same denial as no rule, and stderr was empty.
+- **A dot in the server name.** A server registered as `team.memory` has tools named `mcp__team_memory__…`. A rule written `mcp__team.memory__*` denied; `mcp__team_memory__*` ran. A hyphen is kept: `team-memory` and `mcp__team-memory__*` matched.
+- **A server renamed by a teammate.** We registered the same server as `valorbrain` and kept a rule for `mcp__memory__*`. Denied, silently. Renaming a key in `.mcp.json` is a permissions change.
+
+## How to make CI fail on a refused call
+
+The script reads the output of a headless run and exits 3 if any MCP call was denied or cancelled. It reads Claude Code `--output-format stream-json` (and `json`) and `codex exec --json`, prints the untrusted-folder warning if you give it the stderr file, and exits 1 if it finds no events at all or the run stopped before its final event, so a run that printed text instead of JSON, or was killed by a timeout, doesn't pass. Standard library only: [mcp-denials.py](/guides/mcp-denials.py).
+
+1. Download it into the repository or the CI image: `curl -fsSLO https://docs.valorbrain.com.br/guides/mcp-denials.py`.
+2. Run the agent with JSON output and keep stderr:
+
+   ```bash
+   claude -p "$TASK" --output-format stream-json --verbose 2>claude.err | tee run.jsonl
+   python3 mcp-denials.py run.jsonl --stderr claude.err
+   ```
+
+   For Codex: `codex exec --json "$TASK" | tee run.jsonl` and then `python3 mcp-denials.py run.jsonl`.
+3. Let the job fail on exit 3. The output names each tool that was refused.
+
+On the untrusted run from the first table:
+
+```text
+$ python3 mcp-denials.py run.jsonl --stderr claude.err
+warning: Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted. […]
+claude: mcp__memory__memory_store denied
+1 MCP call(s) refused; the agent went on without them
+$ echo $?
+3
+```
+
+And on Codex with the default setting:
+
+```text
+codex: memory/memory_store cancelled (MCP tool call cancelled: interactive approval is unavailable in exec mode)
+1 MCP call(s) refused; the agent went on without them
+```
+
+## Rules that hold on every machine
+
+**For Claude Code in CI, put the exact tool names in the job command.** `--allowedTools mcp__memory__memory_search,mcp__memory__memory_store` applied in the untrusted folder, and it sits in the workflow file, where a change is reviewed. We also ran this line with the committed `deny` below, in a fresh clone with version 2 of the server: `memory_store` ran, and `memory_forget` was never offered.
+
+**Commit the deny list for destructive tools.** `deny` in `.claude/settings.json` was honored with or without trust, and it removes the tool from the model's list:
+
+```json
+{
+  "permissions": {
+    "deny": ["mcp__memory__memory_forget"]
+  }
+}
+```
+
+**List tools by name, not with a wildcard.** The exact list was the only Claude Code allow rule that denied the new destructive tool. When the server adds a tool you want, adding its name is the review.
+
+**For Codex, allow the tools you want and approve the writes one by one.** This combination ran the write in `codex exec` and didn't offer `memory_forget`:
+
+```toml
+[mcp_servers.memory]
+command = "npx"
+args = ["-y", "@acme/memory-mcp@1.4.2"]
+enabled_tools = ["memory_search", "memory_store"]
+
+[mcp_servers.memory.tools.memory_store]
+approval_mode = "approve"
+```
+
+**Don't trust the folder in CI to make the rules apply.** Setting `hasTrustDialogAccepted` in the runner's `.claude.json` worked in our lab, but it also trusts whatever a pull request commits to `.claude/settings.json`, hooks included. The `--allowedTools` line keeps the allow list in a file the pipeline owns.
+
+**Check the server key when you write a rule.** No dots in the key, and the key in `.mcp.json` and the prefix in the rules change in the same pull request.
+
+## Where ValorBrain fits
+
+ValorBrain is a memory server for teams of agents, reached over MCP from Claude Code, Codex, Cursor and other clients. It doesn't grant or check permissions in your client. Those rules live in `.claude/settings.json`, the job command and Codex's `config.toml`.
+
+Its own tools go through the same rules. A run that is meant to record its decisions needs the write tools, such as `memory_store` and `upsert_keyed_fact`, named in its allow list (in Claude Code, `mcp__valorbrain__memory_store` if the server key is `valorbrain`), and the script above tells you when they weren't.
+
+And a refused write is a fact someone should see. When the check fails, one call records it where every agent reads it, so the next run, or the person on call, knows the decision wasn't saved:
+
+```json
+{
+  "tool": "upsert_keyed_fact",
+  "arguments": {
+    "fact_key": "ci.nightly_triage.memory_writes",
+    "fact_value": "Denied on 2026-12-18: mcp__memory__memory_store not in --allowedTools. Decisions from that run were not saved.",
+    "as_of": "2026-12-18",
+    "evidence": "mcp-denials.py exit 3 in the nightly job",
+    "authority": "agent"
+  }
+}
+```
+
+Create a workspace from the terminal (this also works from inside an agent session):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-mcp-tool-allowed-on-your-machine-denied-in-ci --agent-caller claude-code --json
+```
+
+Or connect an existing workspace to your tools:
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+```
+
+Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source=docs&utm_medium=guide&utm_campaign=mcp-tool-allowed-on-your-machine-denied-in-ci).
+
+## What ValorBrain does not do
+
+- **It doesn't approve tool calls.** Your client does, from its own rules.
+- **It doesn't see a refused call.** A denied `memory_store` never reaches the server, so nothing on the server side knows it was attempted. The script reads the client's output for that.
+- **It doesn't make a destructive tool safe to wildcard.** The exact list or the deny rule does.
+
+## What we ran and what we didn't
+
+- **Ran:** on December 18, 2026, on one Linux machine: a zero-dependency stdio MCP server with `memory_search` (`readOnlyHint: true`) and `memory_store`, plus `memory_forget` (`destructiveHint: true`) in version 2, logging every call it received; a local fake model API that answers with one call to a chosen tool and then ends the turn, so no model was billed; 39 runs of `claude -p` in Claude Code 2.1.329 with isolated config folders, untrusted and trusted, and 18 runs of `codex exec` in codex-cli 0.178.0 with an isolated `CODEX_HOME`, 16 with the default `approval_policy` and 2 with `never`. "Ran" in the tables means the server logged the call.
+- **Didn't run:** interactive sessions in either client; Claude Code's `--permission-mode` values other than the default, and `auto` mode; managed settings; Cursor or other clients; HTTP servers (only stdio); a real model deciding whether to retry or work around a refusal; Windows or macOS; the GitHub Actions wrappers for either CLI; Codex's `--approve-for-me` and `--dangerously-bypass-approvals-and-sandbox`.
+
+## FAQ
+
+<details>
+<summary>Why does claude -p ignore the allow rules in .claude/settings.json?</summary>
+
+Because the folder was never trusted. In our lab on December 18, 2026, Claude Code 2.1.329 in a fresh clone printed one stderr line, Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted, still connected the server from `.mcp.json`, denied the call and exited 0. Rules passed with `--allowedTools`, rules in the user's `settings.json` and rules in `.claude/settings.local.json` still applied, and so did `deny` rules in the committed file.
+
+</details>
+
+<details>
+<summary>Does a headless run fail when an MCP tool call is denied?</summary>
+
+No. In all our denied runs, `claude -p` exited 0 with the result subtype `success` and the call listed in `permission_denials`, and `codex exec` exited 0 with the MCP call item marked `failed` and the message MCP tool call cancelled: interactive approval is unavailable in exec mode, or MCP tool call requires approval, but approval policy is never when `approval_policy` is `never`. The model got the refusal as a tool result and went on. The script in this guide reads that output and exits 3.
+
+</details>
+
+<details>
+<summary>Does mcp__server__* in Claude Code or approve in Codex allow tools added to the server later?</summary>
+
+Yes. We added a `memory_forget` tool marked destructive in version 2 of our lab server. With `mcp__memory__*` or the bare `mcp__memory` in a trusted folder, Claude Code ran it without a prompt; with `default_tools_approval_mode` `approve`, Codex ran it too. An exact list of tool names, or `enabled_tools` in Codex, kept it out.
+
+</details>
+
+<details>
+<summary>Does Codex run read-only MCP tools without asking in codex exec?</summary>
+
+In codex-cli 0.178.0, yes by default: our tool with `readOnlyHint: true` ran and the write tool was cancelled. With `default_tools_approval_mode` `prompt` even the read was cancelled. Claude Code 2.1.329 did not use the hint: with no rule, the read-only tool was denied in `claude -p` too.
+
+</details>
+
+<details>
+<summary>Why does a rule like mcp__* or mcp__team.memory__* not match anything?</summary>
+
+Claude Code reads a tool-name glob only after a literal `mcp__<server>__` prefix, so `mcp__*` is skipped, and in our lab it was skipped without a warning. A dot in the server name becomes an underscore in the tool name, so the server `team.memory` has tools named `mcp__team_memory__…`, and a rule written with the dot never matches. A hyphen is kept.
+
+</details>
+
+## Checklist
+
+- Every headless agent job runs with JSON output, and `mcp-denials.py` fails the job when a call was refused.
+- Claude Code jobs name the MCP tools they need in `--allowedTools`, in the workflow file.
+- Destructive MCP tools are in the committed `deny` list.
+- Allow rules list tools by name; no `mcp__<server>__*`, bare `mcp__<server>`, or server-wide `approve`.
+- Codex servers set `enabled_tools`, and each write tool a headless run needs has its own `approval_mode = "approve"`.
+- Server keys in `.mcp.json` have no dots, and a renamed key changes the rules in the same pull request.
+- A refused write in a scheduled run is recorded where the next run and the person on call read it.
+
+Sources, read on December 18, 2026: Claude Code [permissions](https://code.claude.com/docs/en/permissions) (MCP rules and what runs before you trust a folder) and [headless mode](https://code.claude.com/docs/en/headless); OpenAI Codex [MCP](https://developers.openai.com/codex/mcp) (tool approval modes); the MCP [tools specification](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) for `readOnlyHint` and `destructiveHint`.
+
+Next: [Agents in cron or CI: what a headless run starts with](/en/docs/guides/headless-and-scheduled-agent-runs-what-they-start-with), [Share an MCP server config without committing the token](/en/docs/guides/share-mcp-server-config-without-committing-the-token), and [The MCP server runs a different version on each machine](/en/docs/guides/team-mcp-server-different-version-on-each-machine).
