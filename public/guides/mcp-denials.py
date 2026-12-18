@@ -11,7 +11,8 @@ and the write it was supposed to make never happened. Pipe the run's output into
   python3 mcp-denials.py run.jsonl
 
 Reads Claude Code --output-format json or stream-json, and codex exec --json.
-Exit 0: no MCP call was refused. Exit 3: at least one was. Exit 1: nothing it could read.
+Exit 0: no MCP call was refused. Exit 3: at least one was. Exit 1: nothing it could read,
+or the run stopped before its final event (killed, timed out, crashed), so its refusals may be missing.
 Standard library only. Checked on December 18, 2026 with Claude Code 2.1.329 and codex-cli 0.178.0.
 """
 import json, sys
@@ -41,9 +42,12 @@ def main():
         i = args.index("--stderr"); err = args[i + 1]; del args[i:i + 2]
     if not args:
         sys.exit(__doc__)
-    refused, seen = [], 0
+    refused, seen, ended = [], 0, False
     for ev in events(args[0]):
         seen += 1
+        # the last event of a finished run: Claude's result, Codex's turn.completed or turn.failed
+        if ev.get("type") in ("result", "turn.completed", "turn.failed"):
+            ended = True
         # Claude Code: the final result lists every call it refused
         if ev.get("type") == "result":
             for d in ev.get("permission_denials") or []:
@@ -62,6 +66,9 @@ def main():
                 print("warning: " + line.strip())
     if not seen:
         print("no JSON events found; run claude with --output-format stream-json --verbose, or codex exec with --json")
+        sys.exit(1)
+    if not ended:
+        print("the run stopped before its final event (killed, timed out or crashed); its refusals may be missing")
         sys.exit(1)
     for r in refused:
         print(r)
