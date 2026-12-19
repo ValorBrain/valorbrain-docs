@@ -10,6 +10,10 @@ The MCP surface is how agents are supposed to talk to ValorBrain. This page is w
 
 Connection details are in [MCP tools](/en/docs/mcp/tools). Code below shows the tool name and arguments as any MCP client would pass them.
 
+<a href="/guides/mcp-cookbook-en.png">
+  <img src="/guides/mcp-cookbook-en.png" alt="Card: An agent's turn: four calls, not forty. The session loop of the ValorBrain MCP cookbook drawn as four steps with a dashed arrow from the last back to the first: memory_prepare, do the work, memory_store and memory_used. Next to the title, an amber box marked before call 1: do not answer from your assumptions when the question is about this deployment; the memory is authoritative, your training data is not. Step 1, memory_prepare: assemble context once, at the turn start, with message, surface_id claude-code and recall_budget 600; one call returns recall, vault facts, foresights and the funnel. Step 2, do the work, in a dashed box: think and call whatever you need; memory_retrieve only if prepare came up short; for an exact string, key or date, memory_grep; get and multi_get when the snippet is not enough. Step 3, memory_store: write back what is durable, with type decision, a title of 5 to 200 characters and content of at least 20; the type picks the semantics: decision at 0.85, observation at 0.65, and problem, lesson, milestone, handoff and note at 0.7. Step 4, memory_used: declare which memories carried the answer, with docids and the verdict confirmed or corrected; the strongest ranking signal; it costs one call, and skipping it leaves ranking blind. On the arrow back to step 1: used memories rise, ignored ones decay. In the dark band, do not store chat transcripts, which are ingested automatically, raw file contents or scratch notes; session working state goes in task_state. Next to it, one query, not five: five near-duplicates cost 5 times and rank worse than one. In the footer: parameters from the real schemas in /mcp-schemas.md, regenerated at every build." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## The session loop
 
 An agent's turn against ValorBrain is four calls, not forty:
