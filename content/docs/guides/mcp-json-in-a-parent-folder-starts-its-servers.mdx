@@ -1,6 +1,6 @@
 ---
 title: "Um .mcp.json numa pasta acima do repositório também sobe os servidores dele"
-description: "O Claude Code lê o .mcp.json de toda pasta acima da que você abre, passando da raiz do repositório. Um arquivo pessoal em ~/code chegou a todo repositório abaixo dele, e o de um pacote substituiu o servidor do time. 37 rodadas de claude -p, 16 de codex exec e um script de checagem."
+description: "O Claude Code lê o .mcp.json de toda pasta acima da que você abre, passando da raiz do repositório. Um arquivo pessoal em ~/code chegou a todo repositório abaixo dele, e o de um pacote substituiu o servidor do time. 37 rodadas de claude -p, 24 de codex exec e um script de checagem."
 howto:
   name: "Listar todo arquivo de config MCP que um agente carrega a partir da pasta em que ele abre"
   section: "Confira uma pasta com um comando"
@@ -10,7 +10,7 @@ faq:
   - question: "Qual .mcp.json vale quando dois definem o mesmo nome de servidor?"
     answer: "O mais próximo, nas nossas rodadas. Abrindo em apps/api de um monorepo, com memory definido em apps/api/.mcp.json e no .mcp.json da raiz, o Claude Code subiu só o servidor do pacote em 4 de 4 rodadas. Com memory num arquivo de uma pasta acima e no do repositório, o do repositório ganhou em 4 de 4. A outra definição nunca subiu, e nem claude mcp list nem claude mcp get mostraram o arquivo."
   - question: "O Codex lê .codex/config.toml de pastas acima do repositório?"
-    answer: "Não, nas nossas rodadas. Com o codex-cli 0.178.0 e o projeto confiável, o Codex carregou o .codex/config.toml da raiz do repositório a partir de uma subpasta em 4 de 4 rodadas e ignorou o da pasta acima da raiz em 4 de 4. Dentro do repositório, um arquivo mais próximo com o mesmo nome de servidor ganhou em 4 de 4. Sem confiança no projeto, não carregou nenhum arquivo de projeto."
+    answer: "Não, nas nossas rodadas. Com o codex-cli 0.178.0 e o projeto confiável, o Codex carregou o .codex/config.toml da raiz do repositório a partir de uma subpasta em 4 de 4 rodadas e ignorou o da pasta acima da raiz em 4 de 4. Dentro do repositório, dois arquivos que definem o mesmo servidor se mesclam chave a chave: valem as chaves do mais próximo, e uma entrada de pacote só com args subiu com o command e o token da raiz em 4 de 4 rodadas. Sem confiança no projeto, não carregou nenhum arquivo de projeto."
   - question: "Como impedir que o .mcp.json de uma pasta acima carregue num job headless?"
     answer: "Passe --strict-mcp-config --mcp-config com o caminho do .mcp.json do próprio repositório. Isso deixou o servidor da pasta acima de fora em 8 de 8 rodadas, inclusive abrindo numa pasta de pacote. --setting-sources project,local não resolveu: o servidor da pasta acima subiu em 4 de 4. Pôr o nome em disabledMcpjsonServers funcionou em 4 de 4, mas desliga esse nome em todo .mcp.json, inclusive no do repositório."
   - question: "Um check de CI consegue separar o servidor do repositório do de uma pasta acima?"
@@ -39,7 +39,7 @@ Claude Code 2.1.329, `claude -p`, Linux. Todas as rodadas saíram com código 0.
 
 Três coisas dessa tabela importam para um time:
 
-**1. Um arquivo acima do repositório acrescenta servidores a toda sessão abaixo dele.** Na primeira linha o modelo recebeu `mcp__notes__memory_store` e `mcp__memory__memory_store`. O nosso modelo falso sempre escolhe o primeiro; um modelo de verdade escolhe entre duas ferramentas com o mesmo nome e a mesma descrição.
+**1. Um arquivo acima do repositório acrescenta servidores a toda sessão abaixo dele.** Na primeira linha o modelo recebeu `mcp__memory__memory_store` e `mcp__notes__memory_store`, em ordem alfabética. O nosso modelo falso sempre escolhe o primeiro, então a gravação foi para o `memory`; um modelo de verdade escolhe entre duas ferramentas com o mesmo nome e a mesma descrição.
 
 **2. O arquivo mais próximo fica com o nome.** Entre um pacote e a raiz, subiu a definição do pacote e não a da raiz. Entre o repositório e uma pasta acima, a do repositório. Vale a entrada inteira: nada do arquivo mais distante passou junto.
 
@@ -47,7 +47,7 @@ Três coisas dessa tabela importam para um time:
 
 ## O que os comandos mostram
 
-O `claude mcp list` no primeiro arranjo listou os dois servidores, cada um com o comando e `⏸ Pending approval (run `claude` to approve)`, sem dizer o arquivo. O `claude mcp get memory` imprimiu `Scope: Project config (shared via .mcp.json)`, que parece o arquivo do próprio repositório, em todos os arranjos, inclusive quando a entrada vinha de três pastas acima.
+O `claude mcp list` no primeiro arranjo listou os dois servidores, cada um com o comando e ``⏸ Pending approval (run `claude` to approve)``, sem dizer o arquivo. O `claude mcp get memory` imprimiu `Scope: Project config (shared via .mcp.json)`, que parece o arquivo do próprio repositório, em todos os arranjos, inclusive quando a entrada vinha de três pastas acima. Nesse arranjo ele também imprimiu o token pessoal inteiro em `Environment`, então não cole essa saída numa issue nem num log de CI.
 
 Na saída stream-json do `claude -p`, o evento init marcou os servidores da pasta acima como `"source": "project"`, igual aos do repositório:
 
@@ -66,18 +66,20 @@ Rodamos os mesmos arranjos com arquivos `.codex/config.toml` no codex-cli 0.178.
 | --- | --- | --- | --- |
 | `mono/.codex/config.toml`: `memory` | `mono/apps/api` | 4 | o `memory` da raiz subiu e recebeu a gravação |
 | `ws/.codex/config.toml`: `notes`. `mono/.codex/config.toml`: `memory` | `mono` | 4 | só `memory`; **o arquivo acima da raiz foi ignorado** |
-| raiz e `apps/api` definem `memory` | `mono/apps/api` | 4 | só o `memory` do pacote |
+| raiz e `apps/api` definem um `memory` completo | `mono/apps/api` | 4 | só o `memory` do pacote |
+| o `memory` da raiz tem `command` e um token em `env`. O `memory` de `apps/api` só tem `args` | `mono/apps/api` | 4 | um `memory` só: os `args` do pacote com **o `command` e o token da raiz** |
 | `mono` sem confiança (ou só `ws` confiável) | `mono` | 4 | nenhum servidor MCP, código 0 |
+| sem repositório git. `ws/.codex/config.toml`: `notes`. `ws/sub/.codex/config.toml`: `memory`. Os dois confiáveis | `ws/sub` | 4 | só o `memory` de `ws/sub`; o `notes` de `ws/` foi ignorado |
 
-O caso da pasta acima não acontece no Codex, e o do monorepo acontece: o `.codex/config.toml` de um pacote substitui o servidor da raiz com o mesmo nome para quem abre naquele pacote. O nosso guia anterior mostrou que o Codex mescla uma entrada de projeto com uma de usuário campo a campo; não testamos se dois arquivos de projeto se mesclam do mesmo jeito.
+O caso da pasta acima não acontece no Codex, e o do monorepo acontece, com uma diferença: dois arquivos de projeto que definem o mesmo servidor se mesclam chave a chave. Valem as chaves do arquivo mais próximo, e as que ele não define vêm do mais distante, `env` incluído. Uma entrada de pacote que só troca os `args` para apontar para um build local continua rodando o `command` da raiz e mandando o token da raiz. Fora de um repositório git (`codex exec --skip-git-repo-check`), o Codex leu só o arquivo da pasta de início. O nosso guia anterior mostrou a mesma mescla campo a campo entre uma entrada de projeto e uma de usuário.
 
 ## Confira uma pasta com um comando
 
-O [`mcp-json-lookup-check.py`](/guides/mcp-json-lookup-check.py) começa numa pasta e sobe até `/`. Lista todo `.mcp.json` e `.codex/config.toml` que encontra, marca quais estão acima da raiz do repositório e, para cada nome de servidor definido em mais de um arquivo, diz qual arquivo sobe e quais nunca sobem. Imprime caminhos de arquivo e nomes de servidor, nunca comandos, URLs, argumentos ou valores de `env`. Só biblioteca padrão, Python 3.11 ou mais novo.
+O [`mcp-json-lookup-check.py`](/guides/mcp-json-lookup-check.py) começa numa pasta e sobe até `/`. Lista todo `.mcp.json` e `.codex/config.toml` que encontra, marca quais estão acima da raiz do repositório e, para cada nome de servidor definido em mais de um arquivo, diz qual `.mcp.json` sobe e quais nunca sobem, ou quais arquivos do Codex se mesclam nele. Lista a config de usuário do Codex (`$CODEX_HOME/config.toml`) sem conferir. Imprime caminhos de arquivo e nomes de servidor, nunca comandos, URLs, argumentos ou valores de `env`. Só biblioteca padrão, Python 3.11 ou mais novo.
 
 1. Baixe: `curl -fsSO https://docs.valorbrain.com.br/guides/mcp-json-lookup-check.py`.
 2. Rode na pasta em que você abre o agente, ou passe a pasta: `python3 mcp-json-lookup-check.py --dir apps/api`. Use `--json` para alimentar um script.
-3. Leia o código de saída: 0 quer dizer que todo arquivo está dentro do repositório e nenhum nome aparece duas vezes, 1 quer dizer que algum não está, 2 quer dizer que um arquivo de config não foi lido.
+3. Leia o código de saída: 0 quer dizer nenhum `.mcp.json` acima do repositório e nenhum nome de servidor definido duas vezes, 1 quer dizer pelo menos um dos dois, 2 quer dizer que um arquivo de config não foi lido ou que a pasta não existe. Fora de um repositório, "acima" é acima da pasta de início.
 4. Mova ou renomeie o que ele listar, como em [O que mudar](#o-que-mudar), e rode de novo até sair 0.
 
 Em `apps/api` de um monorepo dentro de `~/code`:
@@ -100,13 +102,13 @@ problems:
   - claude: /home/dev/code/.mcp.json is above the repository and defines notes
 ```
 
-Ele segue o caminho resolvido, como a issue #118055 relata que o Claude Code faz, então abrir por um link simbólico confere as pastas reais. Rodamos o script em cada arranjo acima, numa pasta sem repositório, com um `.mcp.json` quebrado (código 2) e numa pasta de início por link simbólico. Os tokens que plantamos em `env` e na senha e na query string de uma URL nunca apareceram na saída.
+Ele segue o caminho resolvido, como a issue #118055 relata que o Claude Code faz, então abrir por um link simbólico confere as pastas reais. Rodamos o script em cada arranjo acima, numa pasta sem repositório (código 1 com um `.mcp.json` acima dela), com um `.mcp.json` quebrado e com uma pasta que não existe (código 2 nos dois), com um `CODEX_HOME` no caminho e numa pasta de início por link simbólico. Os tokens que plantamos em `env` e na senha e na query string de uma URL nunca apareceram na saída.
 
 ## O que mudar
 
 **Não deixe `.mcp.json` acima dos seus repositórios.** Nem em `~`, nem na pasta onde você clona, nem na pasta de trabalho de um runner de CI. Para um servidor pessoal, use `claude mcp add --scope user`, que é por usuário e aparece no `claude mcp list` com o escopo, e dê a ele um nome que nenhum repositório usa.
 
-**Num monorepo, defina cada servidor uma vez só.** Deixe os servidores do time no `.mcp.json` da raiz. Se um pacote precisa de outro build de um servidor, dê outro nome (`memory-api-dev`), para o da raiz continuar subindo ao lado e ninguém perder o servidor do time ao trocar de pasta.
+**Num monorepo, defina cada servidor uma vez só.** Deixe os servidores do time no `.mcp.json` da raiz. Se um pacote precisa de outro build de um servidor, dê outro nome (`memory-api-dev`), para o da raiz continuar subindo ao lado e ninguém perder o servidor do time ao trocar de pasta. O mesmo vale para o `.codex/config.toml`, onde uma entrada parcial com o mesmo nome ainda herdaria o token da raiz.
 
 **Em jobs headless do Claude Code, carregue o arquivo do repositório e mais nada.**
 
@@ -153,8 +155,8 @@ O que ele não faz:
 
 ## O que rodamos e o que não rodamos
 
-- **Rodamos:** em 19 de dezembro de 2026, numa máquina Linux: um servidor MCP stdio sem dependências que registra o próprio nome, cada chamada e o `MEM_TOKEN` que recebe; uma API de modelo falsa local que responde com uma chamada a `memory_store` e encerra o turno; `CLAUDE_CONFIG_DIR` e `CODEX_HOME` isolados por rodada em pastas descartáveis. Claude Code 2.1.329: 1 sondagem inicial, 20 rodadas de `claude -p` nos cinco arranjos da primeira tabela (4 cada) e 16 com uma mudança (4 cada: `--strict-mcp-config` na raiz e num pacote, `disabledMcpjsonServers`, `--setting-sources project,local`), mais `claude mcp list` e `claude mcp get memory` em cada uma. codex-cli 0.178.0: 16 rodadas de `codex exec` nos arranjos da tabela do Codex e `codex mcp list` em cada uma. Uma rodada a mais do Codex foi descartada: o nosso script marcou como confiável uma pasta que não existia.
-- **Não rodamos:** sessões interativas, onde a issue #118055 relata que a pergunta de confiança na 2.1.351 diz que "loads .mcp.json here or above"; servidores já aprovados; pastas mais de três níveis acima do início; o próprio `$HOME`; Windows ou macOS; Cursor, Gemini CLI ou outros clientes; um modelo de verdade escolhendo entre duas ferramentas; se dois arquivos de projeto do Codex mesclam campos.
+- **Rodamos:** em 19 de dezembro de 2026, numa máquina Linux: um servidor MCP stdio sem dependências que registra o próprio nome, cada chamada e o `MEM_TOKEN` que recebe; uma API de modelo falsa local que responde com uma chamada a `memory_store` e encerra o turno; `CLAUDE_CONFIG_DIR` e `CODEX_HOME` isolados por rodada em pastas descartáveis. Claude Code 2.1.329: 1 sondagem inicial, 20 rodadas de `claude -p` nos cinco arranjos da primeira tabela (4 cada) e 16 com uma mudança (4 cada: `--strict-mcp-config` na raiz e num pacote, `disabledMcpjsonServers`, `--setting-sources project,local`), mais `claude mcp list` e `claude mcp get memory` em cada uma. codex-cli 0.178.0: 24 rodadas de `codex exec` nos seis arranjos da tabela do Codex (4 cada), e `codex mcp list` nos quatro primeiros. Uma rodada a mais do Codex foi descartada: o nosso script marcou como confiável uma pasta que não existia.
+- **Não rodamos:** sessões interativas, onde a issue #118055 relata que a pergunta de confiança na 2.1.351 diz que "loads .mcp.json here or above"; servidores já aprovados; pastas mais de três níveis acima do início; o próprio `$HOME`; Windows ou macOS; Cursor, Gemini CLI ou outros clientes; um modelo de verdade escolhendo entre duas ferramentas; repositórios git aninhados.
 
 ## Perguntas frequentes
 
@@ -175,7 +177,7 @@ O mais próximo, nas nossas rodadas. Abrindo em `apps/api` de um monorepo, com `
 <details>
 <summary>O Codex lê .codex/config.toml de pastas acima do repositório?</summary>
 
-Não, nas nossas rodadas. Com o codex-cli 0.178.0 e o projeto confiável, o Codex carregou o `.codex/config.toml` da raiz do repositório a partir de uma subpasta em 4 de 4 rodadas e ignorou o da pasta acima da raiz em 4 de 4. Dentro do repositório, um arquivo mais próximo com o mesmo nome de servidor ganhou em 4 de 4. Sem confiança no projeto, não carregou nenhum arquivo de projeto.
+Não, nas nossas rodadas. Com o codex-cli 0.178.0 e o projeto confiável, o Codex carregou o `.codex/config.toml` da raiz do repositório a partir de uma subpasta em 4 de 4 rodadas e ignorou o da pasta acima da raiz em 4 de 4. Dentro do repositório, dois arquivos que definem o mesmo servidor se mesclam chave a chave: valem as chaves do mais próximo, e uma entrada de pacote só com `args` subiu com o `command` e o token da raiz em 4 de 4 rodadas. Sem confiança no projeto, não carregou nenhum arquivo de projeto.
 
 </details>
 
@@ -197,7 +199,7 @@ Não pelo evento init do `claude -p`. Um servidor de um `.mcp.json` acima do rep
 
 - Nenhum `.mcp.json` em `~`, na pasta onde você clona ou na pasta de trabalho de um runner de CI.
 - Servidores pessoais ficam em escopo de usuário, com nomes que nenhum repositório usa.
-- Num monorepo, cada nome de servidor é definido em um `.mcp.json` só, na raiz.
+- Num monorepo, cada nome de servidor é definido em um `.mcp.json` e um `.codex/config.toml` só, na raiz.
 - O `mcp-json-lookup-check.py` sai 0 em toda pasta onde pessoas ou jobs abrem o agente.
 - Jobs headless do Claude Code passam `--strict-mcp-config --mcp-config "$ROOT/.mcp.json"` e falham quando o servidor não conecta.
 - Jobs do Codex marcam a raiz do repositório como confiável e falham quando a rodada ficou sem servidor de memória.
