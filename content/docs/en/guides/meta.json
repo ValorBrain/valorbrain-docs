@@ -45,6 +45,7 @@
     "org-claude-md-changes-running-sessions",
     "team-mcp-server-different-version-on-each-machine",
     "mcp-tool-allowed-on-your-machine-denied-in-ci",
-    "mcp-server-same-name-personal-and-project-config"
+    "mcp-server-same-name-personal-and-project-config",
+    "mcp-json-in-a-parent-folder-starts-its-servers"
   ]
 }

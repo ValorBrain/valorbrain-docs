@@ -1,0 +1,209 @@
+---
+title: "A .mcp.json in a folder above your repo starts its servers too"
+description: "Claude Code reads .mcp.json in every folder above the one you start in, past the repository root. A personal file in ~/code reached every repo under it, and a package's file replaced the team's server. 37 claude -p runs, 24 codex exec runs and a check script."
+howto:
+  name: "List every MCP config file an agent picks up from the folder it starts in"
+  section: "Check a folder in one command"
+faq:
+  - question: "Does Claude Code load .mcp.json from parent directories?"
+    answer: "Yes. In our lab on December 19, 2026, with Claude Code 2.1.329, claude -p started the servers of a .mcp.json one folder above the repository root in 4 of 4 runs, next to the repository's own servers, and one three folders above the start folder in 4 of 4 runs. The init event marked them source project, the same as the repository's. Issue #118055 on the Claude Code repository reports the same from 2.1.283 to 2.1.351, up to 25 folders above and past $HOME."
+  - question: "Which .mcp.json wins when two of them define the same server name?"
+    answer: "The nearer one, in our runs. Started in apps/api of a monorepo, with memory defined in apps/api/.mcp.json and in the root's .mcp.json, Claude Code started only the package's server in 4 of 4 runs. With memory in a parent folder's file and in the repository's, the repository's won in 4 of 4. The other definition never started, and neither claude mcp list nor claude mcp get named the file."
+  - question: "Does Codex read .codex/config.toml from folders above the repository?"
+    answer: "No, in our runs. With codex-cli 0.178.0 and a trusted project, Codex loaded the repository root's .codex/config.toml from a subfolder in 4 of 4 runs and ignored one in the folder above the root in 4 of 4. Inside the repository, two files that define the same server merge key by key: the nearer file's keys win, and a package entry with only args started with the root's command and the root's token in 4 of 4 runs. Untrusted, it loaded no project file at all."
+  - question: "How do I stop a parent folder's .mcp.json from loading in a headless job?"
+    answer: "Pass --strict-mcp-config --mcp-config with the path of the repository's own .mcp.json. That kept the parent's server out in 8 of 8 runs, including from a package folder. --setting-sources project,local did not: the parent's server still started in 4 of 4. Listing the name in disabledMcpjsonServers worked in 4 of 4, but it turns that name off in every .mcp.json, the repository's too."
+  - question: "Can a CI check tell a repository server from a parent folder's?"
+    answer: "Not from the init event of claude -p. A server from a .mcp.json above the repository showed source project, exactly like the repository's own. Load the repository's file explicitly with --strict-mcp-config --mcp-config, where the server shows source dynamic, or run the check script in this guide in the folder the job starts in and fail on exit 1."
+---
+
+Your team keeps its agent config in the repository. You also keep a `.mcp.json` in `~/code`, the folder where you clone everything, with a personal notes server you set up once. Every Claude Code session you start in any repository under `~/code` starts that server too, next to the team's. If a repository has no server of its own with that name, the agent's writes go to yours, with your token.
+
+The same lookup works inside a monorepo. The root `.mcp.json` defines the team's `memory`. Someone adds `apps/api/.mcp.json` with a `memory` entry to try a local build. From then on, everyone who starts the agent in `apps/api` writes to that one, and the team's server never starts there.
+
+Claude Code's MCP page describes project scope as "a `.mcp.json` file at your project's root directory". It doesn't say that files in the folders above are read too. Issue [#118055](https://github.com/anthropics/claude-code/issues/118055) on the Claude Code repository reports it on versions 2.1.283 to 2.1.351, up to 25 folders above and past `$HOME`. We checked the cases a team runs into, on the version we have, and what keeps the extra files out.
+
+## What starts, by where the files are
+
+We started small MCP servers that log their name, every call and the token they receive, behind a local fake model API that always calls `memory_store`, so no model was billed. Each row is one layout of `.mcp.json` files: `ws/` is a folder above the repository (like `~/code`, or the work folder of a CI runner), `mono/` is the git repository, `mono/apps/api` and `mono/apps/web` are packages.
+
+| Files | Started in | Runs | Servers that started | Got the write |
+| --- | --- | --- | --- | --- |
+| `ws/.mcp.json`: `notes`. `mono/.mcp.json`: `memory` | `mono` | 4 | **`notes` from `ws/`** and `memory` | `memory` |
+| `mono/.mcp.json`: `memory` | `mono/apps/api` | 4 | `memory` from the root | root's `memory` |
+| `mono/.mcp.json`: `memory`. `apps/api/.mcp.json`: `memory` | `mono/apps/api` | 4 | **only the package's `memory`** | the package's |
+| `ws/.mcp.json`: `memory` with a personal token. `mono/.mcp.json`: `memory` | `mono` | 4 | only the repository's `memory` | the repository's |
+| `ws/.mcp.json`: `memory` with a personal token. No file in `mono` | `mono/apps/web` | 4 | **the personal `memory` from `ws/`**, three folders up | **the personal server, with the personal token** |
+
+Claude Code 2.1.329, `claude -p`, Linux. Every run exited 0.
+
+Three things in that table matter for a team:
+
+**1. A file above the repository adds servers to every session below it.** In the first row the model was offered `mcp__memory__memory_store` and `mcp__notes__memory_store`, in alphabetical order. Our fake model always picks the first, so `memory` got the write; a real model picks one of two tools with the same name and description.
+
+**2. The nearer file wins the name.** Between a package and the root, the package's definition started and the root's didn't. Between the repository and a parent folder, the repository's did. It's the whole entry that wins: nothing from the farther file carried over.
+
+**3. A repository without its own entry takes the parent's.** The last row is the one that writes to the wrong place. A repository that uses the team server through a user-scope entry, or not at all, picks up whatever `memory` sits in a folder above it, token included.
+
+## What the commands show
+
+`claude mcp list` in the first layout listed both servers, each with its command and ``⏸ Pending approval (run `claude` to approve)``, and no file. `claude mcp get memory` printed `Scope: Project config (shared via .mcp.json)`, which reads like the repository's own file, in every layout, including the one where the entry came from three folders up. In that layout it also printed the personal token in full under `Environment`, so don't paste its output into an issue or a CI log.
+
+In the stream-json output of `claude -p`, the init event marked the parent's servers `"source": "project"`, the same as the repository's:
+
+```json
+{"name": "notes", "status": "connected", "source": "project"}
+{"name": "memory", "status": "connected", "source": "project"}
+```
+
+So the check we suggested in an earlier guide, failing the job unless the server shows `source` `project`, passes for a server from a folder above the repository. In the last row of the table it passes while every write goes to a personal server. `claude -p` showed no prompt and no warning in any run.
+
+## Codex stops at the repository root
+
+We ran the same layouts with `.codex/config.toml` files in codex-cli 0.178.0, `codex exec`, with the project trusted in the job's `CODEX_HOME`.
+
+| Files | Started in | Runs | Result |
+| --- | --- | --- | --- |
+| `mono/.codex/config.toml`: `memory` | `mono/apps/api` | 4 | root's `memory` started and got the write |
+| `ws/.codex/config.toml`: `notes`. `mono/.codex/config.toml`: `memory` | `mono` | 4 | only `memory`; **the file above the root was ignored** |
+| root and `apps/api` both define a complete `memory` | `mono/apps/api` | 4 | only the package's `memory` |
+| root's `memory` has `command` and an `env` token. `apps/api`'s `memory` has only `args` | `mono/apps/api` | 4 | one `memory`: the package's `args` with **the root's `command` and token** |
+| `mono` not trusted (or only `ws` trusted) | `mono` | 4 | no MCP server, exit 0 |
+| no git repository. `ws/.codex/config.toml`: `notes`. `ws/sub/.codex/config.toml`: `memory`. Both trusted | `ws/sub` | 4 | only `ws/sub`'s `memory`; `notes` from `ws/` was ignored |
+
+So the parent-folder case doesn't happen in Codex, and the monorepo case does, with a difference: two project files that define the same server merge key by key. The nearer file's keys win, and the keys it leaves out come from the farther file, `env` included. A package entry that only changes `args` to point at a local build still runs the root's `command` and sends the root's token. Outside a git repository (`codex exec --skip-git-repo-check`), Codex read only the start folder's file. Our earlier guide found the same field-by-field merge between a project entry and a user entry.
+
+## Check a folder in one command
+
+[`mcp-json-lookup-check.py`](/guides/mcp-json-lookup-check.py) starts in a folder and walks up to `/`. It lists every `.mcp.json` and `.codex/config.toml` it finds, marks which ones are above the repository root, and for each server name defined in more than one file says which `.mcp.json` starts it and which never do, or which Codex files merge into it. It lists the Codex user config (`$CODEX_HOME/config.toml`) without checking it. It prints file paths and server names, never commands, URLs, arguments or `env` values. Standard library, Python 3.11 or newer.
+
+1. Download it: `curl -fsSO https://docs.valorbrain.com.br/guides/mcp-json-lookup-check.py`.
+2. Run it from the folder where you start the agent, or pass that folder: `python3 mcp-json-lookup-check.py --dir apps/api`. Add `--json` to feed a script.
+3. Read the exit code: 0 means no `.mcp.json` above the repository and no server name defined twice, 1 means at least one of those, 2 means a config file didn't parse or the folder doesn't exist. Outside a repository, "above" means above the start folder.
+4. Move or rename what it lists, as in [What to change](#what-to-change), and run it again until it exits 0.
+
+From `apps/api` in a monorepo inside `~/code`:
+
+```text
+start folder: /home/dev/code/mono/apps/api
+repository root: /home/dev/code/mono
+
+Claude Code (.mcp.json, every folder up to /)
+  /home/dev/code/mono/apps/api/.mcp.json  [inside the repository]  memory
+  /home/dev/code/mono/.mcp.json  [inside the repository]  memory
+  /home/dev/code/.mcp.json  [ABOVE the repository]  notes
+  ! 'memory' starts from /home/dev/code/mono/apps/api/.mcp.json; never starts from: /home/dev/code/mono/.mcp.json
+
+Codex (.codex/config.toml, up to the repository root)
+  no files
+
+problems:
+  - claude: server 'memory' is defined in 2 files; only the nearest starts
+  - claude: /home/dev/code/.mcp.json is above the repository and defines notes
+```
+
+It follows the resolved path, as issue #118055 reports Claude Code does, so starting through a symlink checks the real folders. We ran it against each layout above, a folder with no repository (exit 1 for a `.mcp.json` above it), a broken `.mcp.json` and a folder that doesn't exist (exit 2 for both), a `CODEX_HOME` inside the walk and a symlinked start folder. The tokens we planted in `env` and in a URL's password and query string never showed up in its output.
+
+## What to change
+
+**Don't keep a `.mcp.json` above your repositories.** Not in `~`, not in the folder you clone into, not in a CI runner's work folder. For a personal server, use `claude mcp add --scope user`, which is per user and shows up in `claude mcp list` with its scope, and give it a name no repository uses.
+
+**In a monorepo, define each server once.** Keep the team's servers in the root `.mcp.json`. If a package needs a different build of a server, give it a different name (`memory-api-dev`), so the root's still starts next to it and nobody loses the team's server by changing folder. The same goes for `.codex/config.toml`, where a partial entry under the same name would also inherit the root's token.
+
+**In headless Claude Code jobs, load the repository's file and nothing else.**
+
+```bash
+ROOT=$(git rev-parse --show-toplevel)
+SERVER=acme-memory
+claude -p "$PROMPT" --strict-mcp-config --mcp-config "$ROOT/.mcp.json" \
+  --output-format stream-json --verbose > run.jsonl
+jq -e -s --arg s "$SERVER" \
+  '[.[] | select(.type=="system" and .subtype=="init") | .mcp_servers[] | select(.name==$s and .status=="connected")] | length > 0' \
+  run.jsonl > /dev/null || { echo "FAIL: $SERVER not connected"; exit 1; }
+```
+
+With `--strict-mcp-config`, the parent's server stayed out in 4 of 4 runs from the repository root and the root's server started from `apps/api` in 4 of 4, past the package's file. The init event then shows `source` `dynamic`, so don't test for `project`.
+
+Two things we tried that are not the fix: `--setting-sources project,local` still started the parent's server in 4 of 4, because a parent `.mcp.json` counts as project. Listing the name in `disabledMcpjsonServers` kept it out in 4 of 4, but that switch is by name, so it also turns off a repository server with the same name.
+
+**In Codex jobs, trust the repository root, not a folder above it.** Trusting only the parent folder loaded nothing from the repository in our runs, and the job still exited 0.
+
+## Where ValorBrain fits
+
+Our install pages add the server as `valorbrain` in user scope (`claude mcp add --scope user valorbrain …`), not in a `.mcp.json`, so it doesn't depend on which folder a session starts in. If you also commit it in a repository's `.mcp.json`, everything above applies to that entry.
+
+What the server side adds is that the token decides where a write goes. The tenant and the user come from the credential, never from a header ([Tokens](/en/docs/concepts/tokens)). So if a session picks up a personal `.mcp.json` from a folder above, the write lands under that personal token's tenant and user, and the record says whose it was. That doesn't make the client pick the team's entry. The script above does that check.
+
+Create a workspace from the terminal (this also works from inside an agent session):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-mcp-json-in-a-parent-folder-starts-its-servers --agent-caller claude-code --json
+```
+
+Or connect an existing workspace to your tools:
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+```
+
+Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source=docs&utm_medium=guide&utm_campaign=mcp-json-in-a-parent-folder-starts-its-servers).
+
+What it doesn't do:
+
+- **It doesn't choose which `.mcp.json` loads.** Your client does, before any request reaches a server.
+- **It doesn't see a write that went to another server.** A `memory_store` sent to a personal server in a parent folder never reaches the team's.
+
+## What we ran and what we didn't
+
+- **Ran:** on December 19, 2026, on one Linux machine: a zero-dependency stdio MCP server that logs its name, each call and the `MEM_TOKEN` it gets; a local fake model API that answers with one call to `memory_store` and ends the turn; isolated `CLAUDE_CONFIG_DIR` and `CODEX_HOME` per run in throwaway folders. Claude Code 2.1.329: 1 first probe, 20 runs of `claude -p` over the five layouts in the first table (4 each) and 16 with a change (4 each: `--strict-mcp-config` from the root and from a package, `disabledMcpjsonServers`, `--setting-sources project,local`), plus `claude mcp list` and `claude mcp get memory` in each. codex-cli 0.178.0: 24 runs of `codex exec` over the six layouts in the Codex table (4 each), and `codex mcp list` in the first four. One more Codex run was discarded: our script trusted a folder that didn't exist.
+- **Didn't run:** interactive sessions, where issue #118055 reports the trust prompt on 2.1.351 says it "loads .mcp.json here or above"; approved servers; folders more than three levels above the start; `$HOME` itself; Windows or macOS; Cursor, Gemini CLI or other clients; a real model choosing between two tools; nested git repositories.
+
+## FAQ
+
+<details>
+<summary>Does Claude Code load .mcp.json from parent directories?</summary>
+
+Yes. In our lab on December 19, 2026, with Claude Code 2.1.329, `claude -p` started the servers of a `.mcp.json` one folder above the repository root in 4 of 4 runs, next to the repository's own servers, and one three folders above the start folder in 4 of 4 runs. The init event marked them `source` `project`, the same as the repository's. Issue #118055 on the Claude Code repository reports the same from 2.1.283 to 2.1.351, up to 25 folders above and past `$HOME`.
+
+</details>
+
+<details>
+<summary>Which .mcp.json wins when two of them define the same server name?</summary>
+
+The nearer one, in our runs. Started in `apps/api` of a monorepo, with `memory` defined in `apps/api/.mcp.json` and in the root's `.mcp.json`, Claude Code started only the package's server in 4 of 4 runs. With `memory` in a parent folder's file and in the repository's, the repository's won in 4 of 4. The other definition never started, and neither `claude mcp list` nor `claude mcp get` named the file.
+
+</details>
+
+<details>
+<summary>Does Codex read .codex/config.toml from folders above the repository?</summary>
+
+No, in our runs. With codex-cli 0.178.0 and a trusted project, Codex loaded the repository root's `.codex/config.toml` from a subfolder in 4 of 4 runs and ignored one in the folder above the root in 4 of 4. Inside the repository, two files that define the same server merge key by key: the nearer file's keys win, and a package entry with only `args` started with the root's `command` and the root's token in 4 of 4 runs. Untrusted, it loaded no project file at all.
+
+</details>
+
+<details>
+<summary>How do I stop a parent folder's .mcp.json from loading in a headless job?</summary>
+
+Pass `--strict-mcp-config --mcp-config` with the path of the repository's own `.mcp.json`. That kept the parent's server out in 8 of 8 runs, including from a package folder. `--setting-sources project,local` did not: the parent's server still started in 4 of 4. Listing the name in `disabledMcpjsonServers` worked in 4 of 4, but it turns that name off in every `.mcp.json`, the repository's too.
+
+</details>
+
+<details>
+<summary>Can a CI check tell a repository server from a parent folder's?</summary>
+
+Not from the init event of `claude -p`. A server from a `.mcp.json` above the repository showed `source` `project`, exactly like the repository's own. Load the repository's file explicitly with `--strict-mcp-config --mcp-config`, where the server shows `source` `dynamic`, or run the check script in this guide in the folder the job starts in and fail on exit 1.
+
+</details>
+
+## Checklist
+
+- No `.mcp.json` in `~`, in the folder you clone into, or in a CI runner's work folder.
+- Personal servers are in user scope, under names no repository uses.
+- In a monorepo, each server name is defined in one `.mcp.json` and one `.codex/config.toml` only, at the root.
+- `mcp-json-lookup-check.py` exits 0 from every folder where people or jobs start the agent.
+- Headless Claude Code jobs pass `--strict-mcp-config --mcp-config "$ROOT/.mcp.json"` and fail when the server isn't connected.
+- Codex jobs trust the repository root and fail when the run had no memory server.
+
+Sources, read on December 19, 2026: Claude Code [MCP](https://code.claude.com/docs/en/mcp) (installation scopes, project scope) and CLI help for 2.1.329 (`--strict-mcp-config`, `--mcp-config`, `--setting-sources`); issue [#118055](https://github.com/anthropics/claude-code/issues/118055) on anthropics/claude-code and its comments; OpenAI Codex [Config basics](https://developers.openai.com/codex/config-basic).
+
+Next: [Same MCP server name in your config and the repo](/en/docs/guides/mcp-server-same-name-personal-and-project-config), [The MCP tool runs on your machine and is denied in CI](/en/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci), and [Share an MCP server config without committing the token](/en/docs/guides/share-mcp-server-config-without-committing-the-token).
