@@ -1,5 +1,6 @@
 import { shareAlt } from '@/lib/guide-card';
 import type { Locale } from '@/lib/source';
+import { PREVIEW_IMAGE_CACHE } from '@/lib/preview-image-cache.mjs';
 
 /**
  * OG image Brand V. v2.0.0: obsidian + símbolo oficial + wordmark Hanken 800.
@@ -19,6 +20,28 @@ const symbolDataUri = `data:image/svg+xml;base64,${Buffer.from(SYMBOL_SVG).toStr
 
 /** Size of the generated share image; the og:image width/height metas repeat it. */
 export const DOCS_OG_SIZE = { width: 1200, height: 630 } as const;
+
+/**
+ * ImageResponse options of every /og route: the size and the edge cache of
+ * lib/preview-image-cache.mjs. Set on the response, not in next.config, which
+ * would put the same header on the 404 of an unknown slug.
+ */
+export const DOCS_OG_RESPONSE = {
+  ...DOCS_OG_SIZE,
+  headers: { 'Cache-Control': PREVIEW_IMAGE_CACHE },
+};
+
+/**
+ * 404 of an /og route whose slug has no page. notFound() answered with Next's
+ * `s-maxage=31536000`, so the edge could keep a missing image for a year and
+ * serve it after the guide ships; this one is never stored.
+ */
+export function docsOgNotFound(): Response {
+  return new Response('Not found', {
+    status: 404,
+    headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+  });
+}
 
 const ALT_PREFIX: Record<Locale, string> = {
   pt: 'Card das docs do ValorBrain',

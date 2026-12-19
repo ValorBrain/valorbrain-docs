@@ -1,4 +1,5 @@
 import { createMDX } from 'fumadocs-mdx/next';
+import { PREVIEW_IMAGE_CACHE } from './lib/preview-image-cache.mjs';
 
 const withMDX = createMDX();
 
@@ -111,6 +112,13 @@ const config = {
       {
         source: '/guides/:file*.py',
         headers: [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }],
+      },
+      // Guide cards (link previews), cached at the edge: see
+      // lib/preview-image-cache.mjs. A missing file still gets Next's no-store
+      // 404, so a card requested before its deploy is not cached as missing.
+      {
+        source: '/guides/:file*.png',
+        headers: [{ key: 'Cache-Control', value: PREVIEW_IMAGE_CACHE }],
       },
     ];
   },
