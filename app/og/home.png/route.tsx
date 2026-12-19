@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og';
-import { DocsOGImage } from '@/lib/og';
+import { DOCS_OG_RESPONSE, DocsOGImage } from '@/lib/og';
 import { appName } from '@/lib/shared';
 
 export const dynamic = 'force-static';
@@ -13,6 +13,6 @@ export function GET() {
       description="Memória persistente via MCP, REST e CLI, com fontes citáveis e fatos corrigíveis."
       site={appName}
     />,
-    { width: 1200, height: 630 },
+    DOCS_OG_RESPONSE,
   );
 }

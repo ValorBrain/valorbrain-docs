@@ -1,7 +1,6 @@
 import { getPageImageUrl, source } from '@/lib/source';
-import { notFound } from 'next/navigation';
 import { ImageResponse } from 'next/og';
-import { DOCS_OG_SIZE, DocsOGImage } from '@/lib/og';
+import { DOCS_OG_RESPONSE, docsOgNotFound, DocsOGImage } from '@/lib/og';
 import { appName } from '@/lib/shared';
 
 export const revalidate = false;
@@ -9,11 +8,11 @@ export const revalidate = false;
 export async function GET(_req: Request, { params }: RouteContext<'/en/og/docs/[...slug]'>) {
   const { slug } = await params;
   const page = source.getPage(slug.slice(0, -1), 'en');
-  if (!page) notFound();
+  if (!page) return docsOgNotFound();
 
   return new ImageResponse(
     <DocsOGImage title={page.data.title} description={page.data.description} site={appName} />,
-    { ...DOCS_OG_SIZE },
+    DOCS_OG_RESPONSE,
   );
 }
 
