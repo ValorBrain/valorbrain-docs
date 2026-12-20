@@ -91,7 +91,7 @@ Three doors, one index:
 |---|---|---|
 | `POST /search` | Ranking is your job; you want the hit list | Ranked results with scores and snippets |
 | `POST /retrieve` | You want auto-routing and one call for most questions | Ranked results, mode-aware |
-| `POST /ask` | You want an answer, not documents | LLM answer with source citations (`stream` supported) |
+| `POST /ask` | You want an answer, not documents | LLM answer with source citations (SSE with `"format": "stream"`) |
 
 ### Hybrid search
 
@@ -100,7 +100,7 @@ curl -sS -X POST https://valorbrain-api.valor.digital/search \
   -H "Authorization: Bearer $VALORBRAIN_MCP_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "q": "how does dedup across collections behave",
+    "query": "how does dedup across collections behave",
     "collection": "team-notes",
     "limit": 10,
     "mode": "hybrid",
@@ -108,11 +108,10 @@ curl -sS -X POST https://valorbrain-api.valor.digital/search \
   }'
 ```
 
-- `q` (required) — the query.
+- `query` (required) — the question, up to 2,000 characters. `q` is not an alias: a body without `query` gets `400 query is required`.
 - `mode` — `auto` (default), `keyword`, `semantic`, `causal`, `hybrid`. The production pipeline is BM25 (pt/en) + dense vectors + RRF + cross-encoder rerank + MMR ([details](/en/docs/concepts/how-retrieval-works)); `mode` biases which legs dominate.
 - `expand` — force HyDE-style query expansion on/off. Leave unset and the server decides.
 - `diverse` (default `true`) — MMR diversity filter, so ten hits are not ten paraphrases of one document.
-- `offset` — paging.
 
 ### Profiles and timing
 
@@ -133,7 +132,7 @@ spell out:
 curl -sS -X POST https://valorbrain-api.valor.digital/retrieve \
   -H "Authorization: Bearer $VALORBRAIN_MCP_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"q": "why did we switch the embedding model", "mode": "auto", "limit": 12}'
+  -d '{"query": "why did we switch the embedding model", "mode": "auto", "limit": 12}'
 ```
 
 `mode` adds `timeline` and `discovery` to the search set — `auto` routes why-questions to causal, when-questions to timeline, neighborhood questions to similar-docs. This is the same brain `memory_prepare` uses on the MCP side: one well-formed query beats five near-duplicates.
@@ -144,10 +143,10 @@ curl -sS -X POST https://valorbrain-api.valor.digital/retrieve \
 curl -sS -X POST https://valorbrain-api.valor.digital/ask \
   -H "Authorization: Bearer $VALORBRAIN_MCP_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"q": "What is the document cap for one write?", "collection": "team-notes", "limit": 8}'
+  -d '{"query": "What is the document cap for one write?", "collection": "team-notes", "limit": 8}'
 ```
 
-Fields: `q`, `collection`, `limit`, `language`, `stream`. The answer cites the documents it used; treat the citation list as the contract, not the prose.
+Fields: `query` (required), `collection` (comma-separated), `limit` (default 10, max 20), `language` (`en`, `pt` or `auto`, the default), `format` (`json`, the default, or `stream` for SSE). `/ask` is not in `/openapi.json` yet: these names come from the engine handler. The answer cites the documents it used; treat the citation list as the contract, not the prose.
 
 ## How to close the loop with memory_used
 

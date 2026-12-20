@@ -91,7 +91,7 @@ Três portas, um índice:
 |---|---|---|
 | `POST /search` | O ranking é problema seu; você quer a lista de hits | Resultados ranqueados com scores e snippets |
 | `POST /retrieve` | Você quer auto-roteamento e uma chamada para a maioria das perguntas | Resultados ranqueados, sensíveis ao modo |
-| `POST /ask` | Você quer uma resposta, não documentos | Resposta de LLM com citações das fontes (suporta `stream`) |
+| `POST /ask` | Você quer uma resposta, não documentos | Resposta de LLM com citações das fontes (SSE com `"format": "stream"`) |
 
 ### Busca híbrida
 
@@ -100,7 +100,7 @@ curl -sS -X POST https://valorbrain-api.valor.digital/search \
   -H "Authorization: Bearer $VALORBRAIN_MCP_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "q": "how does dedup across collections behave",
+    "query": "how does dedup across collections behave",
     "collection": "team-notes",
     "limit": 10,
     "mode": "hybrid",
@@ -108,11 +108,10 @@ curl -sS -X POST https://valorbrain-api.valor.digital/search \
   }'
 ```
 
-- `q` (obrigatório) — a consulta.
+- `query` (obrigatório) — a pergunta, até 2.000 caracteres. `q` não é apelido: corpo sem `query` recebe `400 query is required`.
 - `mode` — `auto` (padrão), `keyword`, `semantic`, `causal`, `hybrid`. O pipeline de produção é BM25 (pt/en) + vetores densos + RRF + rerank com cross-encoder + MMR ([detalhes](/docs/concepts/how-retrieval-works)); `mode` polariza quais pernas dominam.
 - `expand` — força liga/desliga da expansão de consulta estilo HyDE. Deixe sem setar e o servidor decide.
 - `diverse` (padrão `true`) — filtro de diversidade MMR, para que dez hits não sejam dez paráfrases de um documento só.
-- `offset` — paginação.
 
 ### Perfis e timing
 
@@ -132,7 +131,7 @@ spec não detalha:
 curl -sS -X POST https://valorbrain-api.valor.digital/retrieve \
   -H "Authorization: Bearer $VALORBRAIN_MCP_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"q": "why did we switch the embedding model", "mode": "auto", "limit": 12}'
+  -d '{"query": "why did we switch the embedding model", "mode": "auto", "limit": 12}'
 ```
 
 `mode` adiciona `timeline` e `discovery` ao conjunto de busca — `auto` roteia perguntas de porquê para causal, perguntas de quando para timeline, perguntas de vizinhança para similar-docs. É o mesmo cérebro que `memory_prepare` usa no lado MCP: uma consulta bem-formulada vale mais que cinco quase-duplicadas.
@@ -143,10 +142,10 @@ curl -sS -X POST https://valorbrain-api.valor.digital/retrieve \
 curl -sS -X POST https://valorbrain-api.valor.digital/ask \
   -H "Authorization: Bearer $VALORBRAIN_MCP_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"q": "What is the document cap for one write?", "collection": "team-notes", "limit": 8}'
+  -d '{"query": "What is the document cap for one write?", "collection": "team-notes", "limit": 8}'
 ```
 
-Campos: `q`, `collection`, `limit`, `language`, `stream`. A resposta cita os documentos que usou; trate a lista de citações como o contrato, não a prosa.
+Campos: `query` (obrigatório), `collection` (separadas por vírgula), `limit` (padrão 10, máximo 20), `language` (`en`, `pt` ou `auto`, o padrão), `format` (`json`, o padrão, ou `stream` para SSE). O `/ask` ainda não está no `/openapi.json`: esses nomes vêm do handler do engine. A resposta cita os documentos que usou; trate a lista de citações como o contrato, não a prosa.
 
 ## Como fechar o loop com memory_used
 
