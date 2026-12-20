@@ -10,6 +10,10 @@ Every example here runs against the hosted engine at `https://valorbrain-api.val
 The same paths work on your on-premise (Enterprise) engine (default port `:7438`, on your network).
 Field names come from the spec the engine itself serves at [`/openapi.json`](/openapi.json) — if this page and the spec ever disagree, the spec wins (a rebuild regenerates the reference pages from it).
 
+<a href="/guides/rest-cookbook-en.png">
+  <img src="/guides/rest-cookbook-en.png" alt="Card: The write returns at once. Search finds it later. The three behaviors of the ValorBrain REST cookbook that surprise people writing a document with POST /documents, one per column, each with what to do. At the top, the box for every call: Authorization: Bearer vbm_…; the token sets the tenant, do not send X-Tenant-ID. Column 1, embedding is asynchronous: the write returns at once and the vector comes later; embed_state goes from pending to synced, or failed with embed_error; the dense leg of search only sees the document once synced; poll GET /documents?collection=…. Column 2, dedup by hash: the same bytes never index twice, not even in another collection; team-notes/deploy is indexed and the copy in another collection is not indexed again; changing only the title is not enough, change the path or the content. Column 3, private means private: tenant-shared memory and private memory are not the same; with sensitivity: private the document is hidden from the other users of the tenant, not just unattributed. In the dark band, three rows from the guide's failure table: an empty search right after a write means embed_state is still pending; search never finding it means that content is already indexed elsewhere; a 400 means content is over 1 MB." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## Authentication and tenancy
 
 ```

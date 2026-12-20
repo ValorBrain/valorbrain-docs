@@ -10,6 +10,10 @@ Todo exemplo aqui roda contra o engine hospedado em `https://valorbrain-api.valo
 Os mesmos paths funcionam no seu engine on-premise (Enterprise; porta padrão `:7438` na sua rede).
 Os nomes de campo vêm da spec que o próprio engine serve em [`/openapi.json`](/openapi.json) — se esta página e a spec divergirem, a spec vence (um rebuild regenera as páginas de referência a partir dela).
 
+<a href="/guides/rest-cookbook-pt.png">
+  <img src="/guides/rest-cookbook-pt.png" alt="Card: O write volta na hora. A busca só acha depois. Os três comportamentos do cookbook REST do ValorBrain que surpreendem quem escreve um documento por POST /documents, cada um numa coluna com o que fazer. No alto, a caixa de toda chamada: Authorization: Bearer vbm_…; o tenant vem do token, não envie X-Tenant-ID. Coluna 1, o embedding é assíncrono: o write volta na hora e o vetor vem depois; embed_state vai de pending a synced, ou failed com embed_error; a perna densa da busca só vê o documento com synced; faça polling em GET /documents?collection=…. Coluna 2, dedup por hash: os mesmos bytes não indexam duas vezes, nem em outra coleção; team-notes/deploy fica indexado e a cópia em outra coleção não indexa de novo; mudar só o title não basta, mude o path ou o conteúdo. Coluna 3, privado é privado: a memória compartilhada do tenant não é a mesma que a privada; com sensitivity: private o documento fica oculto para os outros usuários do tenant, não é só ficar sem atribuição. Na faixa escura, três linhas da tabela de falhas do guia: busca vazia logo após o write quer dizer embed_state ainda pending; a busca nunca acha quer dizer conteúdo já indexado em outro lugar; 400 quer dizer content acima de 1 MB." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## Autenticação e tenancy
 
 ```
