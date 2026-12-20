@@ -5,6 +5,10 @@ howto:
   name: "Corrigir um fato errado na memória dos agentes"
 ---
 
+<a href="/guides/correct-a-fact-pt.png">
+  <img src="/guides/correct-a-fact-pt.png" alt="Card: Ranqueou em primeiro. Estava errado. Os quatro passos do guia Corrija um fato errado, das docs do ValorBrain, em linha. No alto, a regra: quando o humano diz que o valor está errado, não armazene só mais um documento em prosa; escreva um keyed fact. Passo 1, memory_retrieve como de costume: o documento #ab12cd vem em primeiro com o host antigo, e o humano diz que esse valor está errado. Passo 2, upsert_keyed_fact com o exemplo do guia: fact_key docs.public.host, fact_value https://docs.valorbrain.com.br, as_of 2026-08-30, authority human e human_order com as palavras da pessoa; sem elas a gravação é recusada com human_order_refused; para um valor que já enganou alguém, assert_authority_correction. Passo 3, memory_used com verdict corrected no docid velho, o #ab12cd. Passo 4, sessão nova, mesma pergunta: o keyed fact docs.public.host vence; se o documento velho ainda vier em primeiro, ele chega com a linha SUPERSEDED:, e vale o fato, não o corpo. Na faixa escura: se esse loop falhar, é defeito do produto, diga com feedback em vez de contornar; a próxima sessão não deve repetir o erro." width={2400} height={1350} loading="lazy" />
+</a>
+
 1. Recupere como de costume (`memory_retrieve` ou `search` no CLI).
 2. Se o humano disser que o valor está errado, **não** armazene só mais um
    documento em prosa. Escreva um keyed fact:
