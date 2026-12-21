@@ -142,7 +142,8 @@ npx -y @valorbrain/cli@latest init --email <email>
 ```
 
 Both credentials keep working after the claim. Unclaimed, both expire after
-30 days. The claim does not create an app login yet. Walkthrough:
+30 days. On the hosted service, the CLI then prints a `login_url` where the
+human creates the app login. Walkthrough:
 [Claim an agent account](/en/docs/guides/claim).
 
 The `init --json` output carries a `notice` (the signup response's `message`)

@@ -3,6 +3,10 @@ title: Claim de conta de agente
 description: "Vincule um e-mail à conta de agente sem trocar as credenciais: o claim mantém a mesma chave e todas as memórias, e remove a expiração de 30 dias."
 ---
 
+<a href="/guides/claim-pt.png">
+  <img src="/guides/claim-pt.png" alt="Card: O agente abriu a conta. Você assume. A chave fica. Os quatro passos do guia Claim de conta de agente, das docs do ValorBrain, em linha. No alto, o que é o claim: vincula um e-mail e tira a validade; não troca credencial nem memória. Passo 1, init --agent: o agente já tem as credenciais do signup, o mcp_token vbm_… e a api_key vb_agent_…; sem claim, as duas expiram em 30 dias. Passo 2, init --email: o humano assume depois, com o e-mail dele, rodando npx -y @valorbrain/cli@latest init --email e o endereço; chega um código por e-mail, válido por 10 minutos e com 5 tentativas, que se cola quando a CLI pede ou se passa com --otp. Passo 3, mesma conta: a CLI responde Claimed com o e-mail, e a chave REST e o token MCP não mudam; mesma chave, todas as memórias, e a validade de 30 dias vira sem expiração. Passo 4, login_url: a CLI mostra o link onde o humano cria o login do app; se o e-mail já tem conta, o workspace entra nela. Na faixa escura: por baixo são POST /api/v1/agents/claim e depois /claim/verify, com a api_key; para outro cliente, use o mesmo vbm_." width={2400} height={1350} loading="lazy" />
+</a>
+
 O agente já tem as credenciais do signup: o `mcp_token` (`vbm_…`) e a
 `api_key` (`vb_agent_…`). Um humano assume a posse depois, com o e-mail dele.
 
@@ -10,7 +14,7 @@ O agente já tem as credenciais do signup: o `mcp_token` (`vbm_…`) e a
 npx -y @valorbrain/cli@latest init --email <seu-email>
 ```
 
-O O ValorBrain envia um código de uso único por e-mail, válido por 10 minutos e
+O ValorBrain envia um código de uso único por e-mail, válido por 10 minutos e
 com 5 tentativas. O journal não imprime o OTP em cleartext no caminho de
 sucesso (corrigido em 2026-08-30). Cole o código quando o CLI pedir, ou passe
 `--otp`. Por baixo são `POST /api/v1/agents/claim` e depois
@@ -21,7 +25,9 @@ Aceitação, verificada em 2026-08-30 de uma rede limpa: a resposta é
 `vbm_` do signup continua valendo; o claim remove a expiração de 30 dias das
 duas credenciais.
 
-O claim vincula o e-mail ao workspace; ele ainda não cria um login no app.
+No serviço hospedado, o verify também devolve um `login_url` e o CLI mostra o
+link: ali o humano cria o login do app ou, se o e-mail já tem conta, junta o
+workspace a ela. Num motor sem o app, `login_url` vem `null`.
 Para conectar outro cliente, use o mesmo `vbm_` (veja
 [Conectar](/docs/integrations/connect)). Validade e revogação de cada
 credencial: [Ciclo de vida dos tokens](/docs/api/token-lifecycle).

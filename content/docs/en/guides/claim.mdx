@@ -3,6 +3,10 @@ title: Claim an agent account
 description: "Bind an email to the agent account without changing credentials: the claim keeps the same key and every memory, and removes the 30-day expiry."
 ---
 
+<a href="/guides/claim-en.png">
+  <img src="/guides/claim-en.png" alt="Card: The agent opened the account. You take it over. Same key. The four steps of the guide Claim an agent account, from the ValorBrain docs, in a row. At the top, what the claim is: it binds an email and drops the expiry; no new credentials, no lost memories. Step 1, init --agent: the agent already has the signup credentials, the mcp_token vbm_… and the api_key vb_agent_…; unclaimed, both expire after 30 days. Step 2, init --email: a human claims it later with their email, running npx -y @valorbrain/cli@latest init --email and the address; a one-time code arrives by email, valid for 10 minutes with 5 attempts, pasted when the CLI asks or passed with --otp. Step 3, same account: the CLI answers Claimed with the email, and the REST key and the MCP token are unchanged; same key, every memory, and the 30-day expiry becomes none. Step 4, login_url: the CLI prints the link where the human creates the app login; if the email already has an account, the workspace joins it. In the dark band: underneath it is POST /api/v1/agents/claim then /claim/verify, with the api_key; for another client, use the same vbm_." width={2400} height={1350} loading="lazy" />
+</a>
+
 The agent already has the signup credentials: the `mcp_token` (`vbm_…`) and
 the `api_key` (`vb_agent_…`). A human claims ownership later, with their email.
 
@@ -21,7 +25,9 @@ Acceptance, verified 2026-08-30 from a clean network: the response is
 change and the signup's `vbm_` keeps working; the claim removes the 30-day
 expiry from both credentials.
 
-The claim binds the email to the workspace; it does not create an app login
-yet. To connect another client, use the same `vbm_` (see
+On the hosted service, verify also returns a `login_url` and the CLI prints
+the link: there the human creates the app login or, if the email already has
+an account, adds the workspace to it. On an engine without the app,
+`login_url` is `null`. To connect another client, use the same `vbm_` (see
 [Connect](/en/docs/integrations/connect)). Expiry and revocation of each
 credential: [Token lifecycle](/en/docs/api/token-lifecycle).
