@@ -142,7 +142,8 @@ npx -y @valorbrain/cli@latest init --email <email>
 ```
 
 As duas credenciais continuam funcionando depois do claim. Sem claim, as duas
-expiram em 30 dias. O claim ainda não cria um login no app. Passo a passo:
+expiram em 30 dias. No serviço hospedado, o CLI mostra em seguida um
+`login_url`, onde o humano cria o login do app. Passo a passo:
 [Assumir uma conta de agente](/docs/guides/claim).
 
 A saída do `init --json` traz um `notice` (o `message` da resposta do signup)
