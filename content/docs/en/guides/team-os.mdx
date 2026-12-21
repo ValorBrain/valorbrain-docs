@@ -5,6 +5,10 @@ description: "Team OS coordinates humans and agents on the same memory: session 
 
 Team OS is ValorBrain's coordination layer: humans and agents share inbox, handoffs and mission — all inside the same tenant brain, all auditable. The contracts below come from the real schemas (`registerTool()`), regenerated at every build.
 
+<a href="/guides/team-os-en.png">
+  <img src="/guides/team-os-en.png" alt="Card: Briefing at the start. Consume at the end. The session routine from the Team OS guide, in the ValorBrain docs, in four steps. At the top, highlighted: a handoff nobody consumes is ghost work; consuming without doing is worse, the briefing lies. Step 1, team_briefing, at the start and with no arguments: returns the unread inbox, handoffs for you, the mission and recent activity, what needs attention without asking anyone. Step 2, the right verb, at the end: team_handoff when someone will execute, team_message for context or a question, team_notify_human when only a human can decide; none of the three expects a reply. Step 3, team_handoff create: to ana, a summary of what needs to be done, 5 to 500 characters, and a priority from low to critical; status pending for actionable work or blocked_on_human for work parked on a human. Step 4, consume, by the recipient, once it is done: handoff_id 42 and the note aplicada; parity ok. memory_store with type handoff keeps the learning after the item dies. In the dark band: blocked_on_human is never re-escalated; team_notify_human is an exception route and lands in the channel and the inbox. In the footer: who is who before escalating, team_roster." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## The session routine
 
 **Session start: `team_briefing`.** One call returns: unread inbox, handoffs pending for you, the team's shared mission (foundations) and recent activity. It is the "what needs attention" without asking anyone.

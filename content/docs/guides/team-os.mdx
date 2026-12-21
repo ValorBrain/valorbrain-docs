@@ -5,6 +5,10 @@ description: "Team OS coordena humanos e agentes na mesma memória: briefing de 
 
 Team OS é a camada de coordenação do ValorBrain: humanos e agentes compartilham inbox, handoffs e missão — tudo dentro do mesmo cérebro de tenant, tudo auditável. Os contratos abaixo vêm dos schemas reais (`registerTool()`), regenerados a cada build.
 
+<a href="/guides/team-os-pt.png">
+  <img src="/guides/team-os-pt.png" alt="Card: Briefing no início. Consume no fim. A rotina de sessão do guia Team OS, das docs do ValorBrain, em quatro passos. No alto, em destaque: handoff que ninguém consome é trabalho fantasma; consumir sem fazer é pior, o briefing mente. Passo 1, team_briefing, no início e sem argumentos: devolve inbox não lido, handoffs pra você, missão e atividade, o que precisa de atenção sem perguntar a ninguém. Passo 2, o verbo certo, no fim: team_handoff quando alguém vai executar, team_message para contexto ou pergunta, team_notify_human quando só um humano decide; nenhum dos três espera resposta. Passo 3, team_handoff create: to ana, summary com o que precisa ser feito, de 5 a 500 caracteres, e priority de low a critical; status pending para trabalho acionável ou blocked_on_human para o que ficou estacionado. Passo 4, consume, por quem recebe, depois de fazer: handoff_id 42 e note aplicada; parity ok. memory_store do tipo handoff guarda o aprendizado depois que o item morre. Na faixa escura: blocked_on_human não se re-escala; team_notify_human é rota de exceção e vai para o canal e o inbox. No rodapé: quem é quem antes de escalar, team_roster." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## A rotina de sessão
 
 **Início de sessão: `team_briefing`.** Uma chamada devolve: inbox não lido, handoffs pendentes pra você, a missão compartilhada do time (foundations) e atividade recente. É o "o que precisa de atenção" sem precisar perguntar a ninguém.
