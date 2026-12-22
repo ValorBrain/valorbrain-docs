@@ -121,7 +121,7 @@ O [`mcp-text-limits.py`](/guides/mcp-text-limits.py) conecta em um servidor, cha
 
 1. Baixe: `curl -fsSO https://docs.valorbrain.com.br/guides/mcp-text-limits.py`.
 2. Rode com um trecho da regra que importa. Para servidor stdio, ponha o comando depois de `--`: `python3 mcp-text-limits.py --rule "memory_search" -- npx -y seu-servidor-mcp`. Para HTTP: `python3 mcp-text-limits.py --rule "memory_search" --url https://mcp.example.com/mcp --bearer-env MCP_TOKEN`, com o token nessa variável de ambiente.
-3. Leia o código de saída: 0 quer dizer que nada é cortado e a regra aparece em todas as visões, 1 que algo se perde, 2 que o servidor não respondeu.
+3. Leia o código de saída: 0 quer dizer que nada é cortado e que os dois clientes mostram a regra à sessão principal logo de início, 1 que algo se perde, 2 que o servidor não deu uma resposta que sirva. O subagente do Claude Code começa sem as instructions nos três casos.
 4. Leve a regra para a primeira linha, enxugue o texto e rode de novo até sair 0. No CI, rode a cada mudança no texto do servidor.
 
 No servidor com o título:
