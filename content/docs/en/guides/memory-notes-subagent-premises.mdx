@@ -8,7 +8,7 @@ faq:
   - question: "Why does Claude Code pass something from memory to a subagent as a fact?"
     answer: "A subagent starts from a brief the parent model writes. Nothing in Claude Code marks which sentences of that brief came from a memory note and which were checked in the session, so the model can write a note as 'Fact: ...' and the subagent has no way to tell. Issue #97139 reported it in September 2026 and was closed as not planned by the stale bot on December 5. #114523 re-raised it on December 6 and is open."
   - question: "Does a Claude Code subagent see the auto memory MEMORY.md?"
-    answer: "In our runs of Claude Code 2.1.329 the general-purpose subagent received the project's MEMORY.md index, labelled as the user's auto-memory, next to the CLAUDE.md files. The Explore subagent received neither. The subagents page we read on December 8, 2026 says the main conversation's auto memory isn't loaded into a subagent, so check what your version sends before relying on either."
+    answer: "In our runs of Claude Code 2.1.329 the general-purpose subagent received the project's MEMORY.md index, labelled as the user's auto-memory, next to the CLAUDE.md files. The Explore subagent received neither. The subagents page said on December 8, 2026 that the main conversation's auto memory isn't loaded into a subagent. Read again on December 22, it no longer has that sentence and does not list auto memory among what a subagent receives, so check what your version sends before relying on it."
   - question: "Can a hook check what Claude Code tells a subagent before it starts?"
     answer: "Yes. A PreToolUse hook with the matcher Agent receives the delegation in tool_input, including prompt and subagent_type, and can return permissionDecision deny with a reason. The parent model gets the reason as the tool result and can delegate again. The script in this guide denies a delegation whose prompt has no Premises block with every line labelled checked or memory."
   - question: "How do I make Explore and Plan follow a rule from CLAUDE.md?"
@@ -169,7 +169,7 @@ A subagent starts from a brief the parent model writes. Nothing in Claude Code m
 <details>
 <summary>Does a Claude Code subagent see the auto memory MEMORY.md?</summary>
 
-In our runs of Claude Code 2.1.329 the general-purpose subagent received the project's `MEMORY.md` index, labelled as the user's auto-memory, next to the `CLAUDE.md` files. The Explore subagent received neither. The subagents page we read on December 8, 2026 says the main conversation's auto memory isn't loaded into a subagent, so check what your version sends before relying on either.
+In our runs of Claude Code 2.1.329 the general-purpose subagent received the project's `MEMORY.md` index, labelled as the user's auto-memory, next to the `CLAUDE.md` files. The Explore subagent received neither. The subagents page said on December 8, 2026 that the main conversation's auto memory isn't loaded into a subagent. Read again on December 22, it no longer has that sentence and does not list auto memory among what a subagent receives, so check what your version sends before relying on it.
 
 </details>
 
