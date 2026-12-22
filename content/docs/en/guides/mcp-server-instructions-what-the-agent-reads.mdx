@@ -27,6 +27,10 @@ Before you rewrite the rule in capital letters, check whether the agent had it. 
 
 None of the three shows an error.
 
+<a href="/guides/mcp-server-instructions-what-the-agent-reads-en.png">
+  <img src="/guides/mcp-server-instructions-what-the-agent-reads-en.png" alt="Card: Codex first lists one line. Make it the rule. Two examples side by side: what you wrote in the MCP server's instructions and what Codex sends to the model first, on gpt-5.5 and gpt-6.3-astra. In the first, in red, line 1 is the title # Acme team memory and the rule is on line 3: Codex sends only the title, in 6 of 6 runs. In the second, in green, line 1 is the rule Always call memory_search before you change shared config: Codex sends the rule, in 6 of 6. Highlighted, no error on screen: the server connects, the tools work, and the rest of the text comes only after a tool search, if at all. In the strip below: Codex, first line only, up to 250 characters; Claude Code cuts at 4,096 and only the debug log says so; Claude Code subagent, 0 of 27 at the start, 20 of 20 after its first tool. Lab of 2026-12-22, codex-cli 0.178.0 and Claude Code 2.1.329, with a fake API and no model." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## What Codex sends first
 
 We ran `codex exec` (codex-cli 0.178.0) against a local fake model API that saves every request, with a small MCP server whose text we control. With `gpt-5.5` and the `gpt-6` models we tried, Codex defers MCP tools: the first request has no tool description, only a list of servers.
