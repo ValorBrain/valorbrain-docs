@@ -27,6 +27,10 @@ Antes de reescrever a regra em maiúsculas, confira se o agente a recebeu. O pro
 
 Nenhuma das três mostra erro.
 
+<a href="/guides/mcp-server-instructions-what-the-agent-reads-pt.png">
+  <img src="/guides/mcp-server-instructions-what-the-agent-reads-pt.png" alt="Card: O Codex lista uma linha. Que seja a regra. Dois exemplos lado a lado: o que você escreveu nas instructions do servidor MCP e o que o Codex manda primeiro ao modelo, no gpt-5.5 e no gpt-6.3-astra. No primeiro, em vermelho, a linha 1 é o título # Acme team memory e a regra está na linha 3: o Codex manda só o título, em 6 de 6 execuções. No segundo, em verde, a linha 1 é a regra Always call memory_search before you change shared config: o Codex manda a regra, em 6 de 6. Em destaque, nenhum erro na tela: o servidor conecta, as ferramentas funcionam e o resto do texto só vem depois de uma busca de ferramenta, se vier. Na faixa de baixo: Codex, só a primeira linha, até 250 caracteres; Claude Code, corta em 4.096 e só o log de debug avisa; subagente do Claude Code, no início 0 de 27, após a primeira ferramenta 20 de 20. Laboratório de 22/12/2026, codex-cli 0.178.0 e Claude Code 2.1.329, com API falsa, sem modelo." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que o Codex manda primeiro
 
 Rodamos o `codex exec` (codex-cli 0.178.0) contra uma API de modelo falsa e local, que grava cada requisição, com um servidor MCP pequeno cujo texto controlamos. Com o `gpt-5.5` e os modelos `gpt-6` que testamos, o Codex adia as ferramentas MCP: a primeira requisição não tem descrição de ferramenta, só uma lista de servidores.
