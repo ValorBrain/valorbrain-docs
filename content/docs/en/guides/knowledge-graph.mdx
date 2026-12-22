@@ -46,6 +46,8 @@ Questions that belong to the graph, not search: "what relates to X?", "what was 
 
 Returns **why** the fact holds — including the Datalog proof tree when `pg_ripple.record_derivations` is on. A fact asserted directly comes back as `base`, and one derived by a rule as `inferred`, with the tree. `absent` means the triple is not in your tenant's graph; `unverified` means it exists but no record proves its origin. For literal facts, use `object_literal` (mutually exclusive with `object`). This is the audit tool: a fact that cannot be explained is not cited.
 
+`kg_explain` takes no date: it looks at the graph as it is now. A fact that has already ended can come back as `absent` or `unverified` even though `kg_query` with `as_of` still returns it; in that case, cite the fact with the end date the query shows. `unknown` means the check itself could not run: ask again instead of reading it as a no.
+
 ## Entity identity
 
 - Identity is `(tenant_id, entity_id)` — **the tenant isolates; the vault does not**. Two vaults in the same tenant share the graph.

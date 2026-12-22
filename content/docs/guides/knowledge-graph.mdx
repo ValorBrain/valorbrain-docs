@@ -46,6 +46,8 @@ Perguntas que são do grafo, não da busca: "o que se relaciona com X?", "o que 
 
 Devolve **por que** o fato vale — incluindo árvore de prova Datalog quando `pg_ripple.record_derivations` está ligado. Fato afirmado direto volta como `base`, e o derivado por regra como `inferred`, com a árvore. `absent` quer dizer que a tripla não está no grafo do seu tenant; `unverified`, que ela existe, mas a origem não tem registro que a prove. Para fatos literais, use `object_literal` (mutuamente exclusivo com `object`). É a ferramenta de auditoria: fato que não se explica não se cita.
 
+O `kg_explain` não recebe data: ele olha o grafo como está agora. Um fato que já acabou pode voltar como `absent` ou `unverified` mesmo que o `kg_query` com `as_of` ainda o devolva; nesse caso, cite o fato com a data de fim que a consulta mostra. `unknown` quer dizer que a própria checagem não rodou: pergunte de novo em vez de ler como um não.
+
 ## Identidade de entidade
 
 - Identidade é `(tenant_id, entity_id)` — **o tenant isola; o vault, não**. Dois vaults no mesmo tenant compartilham o grafo.
