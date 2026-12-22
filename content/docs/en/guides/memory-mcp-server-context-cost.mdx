@@ -50,7 +50,7 @@ MCP_URL=https://mcpbrain.valor.digital/mcp MCP_TOKEN=$VALORBRAIN_MCP_TOKEN node 
 node mcp-tools-cost.mjs -- npx -y @modelcontextprotocol/server-memory
 ```
 
-On ValorBrain, use a token no agent is using: connecting over HTTP marks the notices it shows as read, up to 5 at a time.
+On ValorBrain, the HTTP command counts as an agent connecting, so the notices it shows are marked as read, up to 5 at a time. A spare token doesn't fully avoid that, because a notice sent to everyone is marked once per person, not once per agent. Add `SHOW_INSTRUCTIONS=1` to print them, or list them later with the `notifications` tool, `action: "check"` and `filter: "all"`.
 
 For each tool it measures the JSON a client forwards (`name`, `description`, `input_schema`) and adds them up. This is the output for ValorBrain, on a token created with no account:
 
@@ -160,7 +160,7 @@ Then test it, because none of the above is a guarantee. Open a fresh session and
 
 The other rules come next, 2,109 characters in all, and then a short block about the connection (workspace, agent, scopes). When we measured in November the connection block came first and the rule began about 800 characters in, which is what the ruler in the card at the top shows.
 
-The whole text measured 2,680 characters on November 28, so it fits under Claude Code's 4,096. On Claude Code before v2.1.296, with the 2,048 limit, the cut now falls in the last line of the rules, the one about credentials. The end of that line and everything after the rules are lost.
+The whole text measured 2,680 characters on November 28, so it fits under Claude Code's 4,096. On Claude Code before v2.1.296, with the 2,048 limit, the cut now falls in the last line of the rules, the one about credentials. The end of that line and everything after the rules are lost. We ran the new text on v2.1.295: the model received the first 2,048 characters, up to `secret:/`, and then `… [truncated]`.
 
 On a working connection the text is longer. After the rules and the connection block, the server adds up to 800 characters of pending notices for the agent and then a short brief of the workspace's state (open goals, handoffs, the agent's next step). It caps the whole text at 3,900 characters, so it stays under the 4,096 cut. What does not fit is dropped from the notices and the brief, and the rules are never cut. Our first connection on November 28 carried one notice and measured 3,376 characters.
 

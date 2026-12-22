@@ -50,7 +50,7 @@ MCP_URL=https://mcpbrain.valor.digital/mcp MCP_TOKEN=$VALORBRAIN_MCP_TOKEN node 
 node mcp-tools-cost.mjs -- npx -y @modelcontextprotocol/server-memory
 ```
 
-No ValorBrain, use um token que nenhum agente esteja usando: a conexão por HTTP marca como lidos os avisos que mostra, até 5 por vez.
+No ValorBrain, o comando por HTTP conta como um agente se conectando, então os avisos que ele mostra ficam marcados como lidos, até 5 por vez. Um token reserva não evita isso por completo, porque um aviso enviado a todos é marcado uma vez por pessoa, não uma vez por agente. Acrescente `SHOW_INSTRUCTIONS=1` para imprimir os avisos, ou liste depois com a ferramenta `notifications`, `action: "check"` e `filter: "all"`.
 
 Para cada ferramenta ele mede o JSON que um cliente repassa (`name`, `description`, `input_schema`) e soma. Esta é a saída para o ValorBrain, com um token criado sem conta:
 
@@ -160,7 +160,7 @@ Depois teste, porque nada disso é garantia. Abra uma sessão nova e faça uma p
 
 As outras regras vêm em seguida, 2.109 caracteres ao todo, e depois um bloco curto sobre a conexão (workspace, agente, escopos). Quando medimos, em novembro, o bloco da conexão vinha antes e a regra começava perto do caractere 800, que é o que a régua do card lá em cima mostra.
 
-O texto inteiro mediu 2.680 caracteres em 28 de novembro, então cabe nos 4.096 do Claude Code. No Claude Code anterior à v2.1.296, com o limite de 2.048, o corte agora cai na última linha das regras, a de credenciais. Perdem-se o fim dessa linha e tudo o que vem depois das regras.
+O texto inteiro mediu 2.680 caracteres em 28 de novembro, então cabe nos 4.096 do Claude Code. No Claude Code anterior à v2.1.296, com o limite de 2.048, o corte agora cai na última linha das regras, a de credenciais. Perdem-se o fim dessa linha e tudo o que vem depois das regras. Rodamos o texto novo na v2.1.295: o modelo recebeu os primeiros 2.048 caracteres, até `secret:/`, e depois `… [truncated]`.
 
 Numa conexão em uso o texto é maior. Depois das regras e do bloco da conexão, o servidor acrescenta até 800 caracteres de avisos pendentes para o agente e depois um resumo curto do estado do workspace (metas abertas, repasses, o próximo passo do agente). O texto inteiro tem teto de 3.900 caracteres, então fica abaixo do corte de 4.096. O que não cabe sai dos avisos e do resumo, e as regras nunca são cortadas. A nossa primeira conexão em 28 de novembro trazia um aviso e mediu 3.376 caracteres.
 

@@ -192,7 +192,7 @@ Team memory: call `memory_prepare` FIRST at session start, before acting on assu
 
 As outras regras vêm em seguida, e o bloco da conexão depois delas. O servidor limita o texto todo a 3.900 caracteres e nunca corta as regras. Depois da mudança, passamos na conferência o texto que uma conexão real tinha recebido, e ela não achou problema. Não medimos se os agentes passaram a chamar mais o `memory_prepare`.
 
-Para conferir o seu workspace, use um token que nenhum agente esteja usando. A conexão por HTTP marca como lidos os avisos que mostra, até 5 por vez, e um agente com aquele token pode perder um deles.
+Se você rodar a conferência no seu workspace, o servidor trata isso como um agente se conectando e marca como lidos os avisos que mostra, até 5 por vez. Um token reserva não evita isso por completo: um aviso enviado a todos é marcado uma vez por pessoa, então conta como lido para os outros agentes de quem é dono do token. Para ver esses avisos de novo, peça a um agente que chame `notifications` com `action: "check"` e `filter: "all"`.
 
 A regra não mora só ali, porque a primeira linha não resolve tudo: um subagente do Claude Code continua começando sem as instructions. O `@valorbrain/connect` também escreve a regra no arquivo de instruções da própria ferramenta e instala hooks que trazem a memória do time no início da sessão, no Claude Code e no Codex. Se você adicionou o servidor à mão, só com a URL e um token, ponha esta linha no seu `AGENTS.md`:
 
