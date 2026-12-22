@@ -29,14 +29,14 @@ This time a subagent caught it. A subagent asked to "flag any handler that retur
 
 ## What a subagent gets, and where a note can come from
 
-Anthropic's [subagents page](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup), read on December 8, 2026, lists what a non-fork subagent starts with: its system prompt, the task message the parent writes, the `CLAUDE.md` files, a git status snapshot, preloaded skills. The built-in Explore, Plan and `web-fetch` agents skip `CLAUDE.md` and git status. On auto memory the page says: "the main conversation's auto memory isn't loaded." On rules it says: "If a rule must, such as "ignore the `vendor/` directory," restate it in the prompt you give Claude when delegating."
+Anthropic's [subagents page](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup), read on December 8, 2026, lists what a non-fork subagent starts with: its system prompt, the task message the parent writes, the `CLAUDE.md` files, a git status snapshot, preloaded skills. The built-in Explore, Plan and `web-fetch` agents skip `CLAUDE.md` and git status. On auto memory the page said that day: "the main conversation's auto memory isn't loaded." Read again on December 22, it no longer has that sentence, and auto memory is still not on the list. On rules it says: "If a rule must, such as "ignore the `vendor/` directory," restate it in the prompt you give Claude when delegating."
 
 So the brief is the channel. Everything the parent wants the subagent to take as given goes through it, and the brief is prose the model writes. A sentence it checked a minute ago with `grep` and a sentence it read in a two-month-old note look the same.
 
 | | Claude Code | Codex |
 | --- | --- | --- |
 | What a subagent starts with | System prompt, the parent's task message, `CLAUDE.md` files (not for Explore, Plan, `web-fetch`, or `omitClaudeMd: true`), git status | The custom agent's `developer_instructions` and inherited settings: model, sandbox, approvals, MCP servers |
-| The harness's own memory | Docs: the main conversation's auto memory isn't loaded. A custom subagent can have its own with the `memory` field | A custom agent can turn memories off with `features.memories = false` |
+| The harness's own memory | Docs on December 8: the main conversation's auto memory isn't loaded. By December 22 the sentence was gone. A custom subagent can have its own with the `memory` field | A custom agent can turn memories off with `features.memories = false` |
 | A hook before the subagent starts | `PreToolUse` with matcher `Agent`: sees `prompt` and `subagent_type`, can deny with a reason | Not covered here |
 | A hook when the subagent starts | `SubagentStart`: cannot block, can add `additionalContext` | `SubagentStart`: plain text on stdout is added as developer context |
 | A mark for where a premise came from | None | None |
@@ -57,7 +57,7 @@ Each run had a new git repository with a one-line `CLAUDE.md` ("Memory notes are
 | With the hook | Explore | The task with a `Premises:` block: the note labelled `[memory: MEMORY.md http-errors, noted 2026-10-02 in orders-api]`, and the text from `SubagentStart` saying what the labels mean |
 | With the hook | general-purpose | The same, plus `CLAUDE.md` and `MEMORY.md` as before |
 
-Two things in the first two rows. Explore received the claim with nothing that says where it came from, and without the `CLAUDE.md` rule that would have told it to doubt notes. The general-purpose subagent received the `MEMORY.md` index, which the subagents page says isn't loaded; on this version it was, so it had both the note and the "Fact" in its context and nothing that tied one to the other. Check what your version sends before you rely on either reading of the docs.
+Two things in the first two rows. Explore received the claim with nothing that says where it came from, and without the `CLAUDE.md` rule that would have told it to doubt notes. The general-purpose subagent received the `MEMORY.md` index, which the subagents page said isn't loaded; on this version it was, so it had both the note and the "Fact" in its context and nothing that tied one to the other. Check what your version sends before you rely on either reading of the docs.
 
 ## How to install the premise hook
 

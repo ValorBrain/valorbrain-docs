@@ -29,14 +29,14 @@ Desta vez um subagente pegou. Um subagente instruído a "apontar qualquer handle
 
 ## O que o subagente recebe e de onde uma nota pode vir
 
-A [página de subagentes](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup) da Anthropic, lida em 8 de dezembro de 2026, lista com o que um subagente que não é fork começa: o prompt de sistema dele, a mensagem de tarefa que o pai escreve, os arquivos `CLAUDE.md`, um retrato do git status, skills pré-carregadas. Os agentes embutidos Explore, Plan e `web-fetch` pulam o `CLAUDE.md` e o git status. Sobre auto memory a página diz (citações no original): "the main conversation's auto memory isn't loaded." Sobre regras: "If a rule must, such as "ignore the `vendor/` directory," restate it in the prompt you give Claude when delegating."
+A [página de subagentes](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup) da Anthropic, lida em 8 de dezembro de 2026, lista com o que um subagente que não é fork começa: o prompt de sistema dele, a mensagem de tarefa que o pai escreve, os arquivos `CLAUDE.md`, um retrato do git status, skills pré-carregadas. Os agentes embutidos Explore, Plan e `web-fetch` pulam o `CLAUDE.md` e o git status. Sobre auto memory a página dizia naquele dia (citações no original): "the main conversation's auto memory isn't loaded." Relida em 22 de dezembro, ela não tem mais essa frase, e a auto memory continua fora da lista. Sobre regras: "If a rule must, such as "ignore the `vendor/` directory," restate it in the prompt you give Claude when delegating."
 
 Então o canal é o briefing. Tudo o que o pai quer que o subagente tome como dado passa por ele, e o briefing é prosa escrita pelo modelo. Uma frase que ele conferiu com `grep` há um minuto e uma frase que ele leu numa nota de dois meses atrás ficam iguais.
 
 | | Claude Code | Codex |
 | --- | --- | --- |
 | Com o que o subagente começa | Prompt de sistema, a mensagem de tarefa do pai, arquivos `CLAUDE.md` (não para Explore, Plan, `web-fetch` ou `omitClaudeMd: true`), git status | As `developer_instructions` do agente customizado e as configurações herdadas: modelo, sandbox, aprovações, servidores MCP |
-| A memória do próprio harness | Docs: a auto memory da conversa principal não é carregada. Um subagente customizado pode ter a própria com o campo `memory` | Um agente customizado pode desligar memórias com `features.memories = false` |
+| A memória do próprio harness | Docs em 8 de dezembro: a auto memory da conversa principal não é carregada. Em 22 de dezembro a frase tinha saído. Um subagente customizado pode ter a própria com o campo `memory` | Um agente customizado pode desligar memórias com `features.memories = false` |
 | Hook antes do subagente começar | `PreToolUse` com matcher `Agent`: vê `prompt` e `subagent_type`, pode negar com um motivo | Fora deste guia |
 | Hook quando o subagente começa | `SubagentStart`: não bloqueia, pode adicionar `additionalContext` | `SubagentStart`: texto puro no stdout vira contexto de desenvolvedor |
 | Marca de onde veio uma premissa | Nenhuma | Nenhuma |
@@ -57,7 +57,7 @@ Cada execução teve um repositório git novo com um `CLAUDE.md` de uma linha ("
 | Com o hook | Explore | A tarefa com um bloco `Premises:`: a nota rotulada `[memory: MEMORY.md http-errors, noted 2026-10-02 in orders-api]`, e o texto do `SubagentStart` dizendo o que os rótulos significam |
 | Com o hook | general-purpose | O mesmo, mais `CLAUDE.md` e `MEMORY.md` como antes |
 
-Duas coisas nas duas primeiras linhas. O Explore recebeu a afirmação sem nada dizendo de onde ela veio, e sem a regra do `CLAUDE.md` que mandaria desconfiar de notas. O general-purpose recebeu o índice `MEMORY.md`, que a página de subagentes diz que não é carregado; nesta versão foi, então ele tinha a nota e o "Fact" no contexto e nada ligando um ao outro. Confira o que a sua versão manda antes de contar com qualquer leitura da documentação.
+Duas coisas nas duas primeiras linhas. O Explore recebeu a afirmação sem nada dizendo de onde ela veio, e sem a regra do `CLAUDE.md` que mandaria desconfiar de notas. O general-purpose recebeu o índice `MEMORY.md`, que a página de subagentes dizia que não é carregado; nesta versão foi, então ele tinha a nota e o "Fact" no contexto e nada ligando um ao outro. Confira o que a sua versão manda antes de contar com qualquer leitura da documentação.
 
 ## Como instalar o hook de premissas
 
