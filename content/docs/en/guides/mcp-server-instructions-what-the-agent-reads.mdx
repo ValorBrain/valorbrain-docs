@@ -192,7 +192,7 @@ Team memory: call `memory_prepare` FIRST at session start, before acting on assu
 
 The other rules come next and the connection block after them. The server caps the whole text at 3,900 characters and never cuts the rules. After the change we ran the check on the text a live connection had received, and it found no problem. We haven't measured whether agents call `memory_prepare` more often now.
 
-To check your own workspace, use a token no agent is using. Connecting over HTTP marks the notices it shows as read, up to 5 at a time, and an agent on that token could miss one.
+If you run the check on your own workspace, the server treats it as an agent connecting and marks the notices it shows as read, up to 5 at a time. A spare token doesn't fully avoid that: a notice sent to everyone is marked once per person, so it counts as read for the other agents of whoever owns the token. To see those notices again, have an agent call `notifications` with `action: "check"` and `filter: "all"`.
 
 The rule doesn't live only there, because the first line doesn't solve everything: a Claude Code subagent still starts without the instructions. `@valorbrain/connect` also writes the rule in the tool's own instruction file and installs hooks that bring the team's memory in at session start, on Claude Code and Codex. If you added the server by hand, with only the URL and a token, put this line in your `AGENTS.md`:
 
