@@ -8,7 +8,7 @@ faq:
   - question: "Por que o Claude Code passa algo da memória para um subagente como fato?"
     answer: "O subagente começa de um briefing que o modelo pai escreve. Nada no Claude Code marca quais frases desse briefing vieram de uma nota de memória e quais foram conferidas na sessão, então o modelo pode escrever uma nota como 'Fato: ...' e o subagente não tem como saber. A issue #97139 relatou isso em setembro de 2026 e foi fechada como not planned pelo bot de inatividade em 5 de dezembro. A #114523 reabriu o assunto em 6 de dezembro e segue aberta."
   - question: "O subagente do Claude Code enxerga o MEMORY.md da auto memory?"
-    answer: "Nos nossos testes com o Claude Code 2.1.329, o subagente general-purpose recebeu o índice MEMORY.md do projeto, rotulado como auto-memory do usuário, junto com os arquivos CLAUDE.md. O subagente Explore não recebeu nenhum dos dois. A página de subagentes que lemos em 8 de dezembro de 2026 diz que a auto memory da conversa principal não é carregada no subagente, então confira o que a sua versão manda antes de contar com qualquer uma das leituras."
+    answer: "Nos nossos testes com o Claude Code 2.1.329, o subagente general-purpose recebeu o índice MEMORY.md do projeto, rotulado como auto-memory do usuário, junto com os arquivos CLAUDE.md. O subagente Explore não recebeu nenhum dos dois. Em 8 de dezembro de 2026, a página de subagentes dizia que a auto memory da conversa principal não é carregada no subagente. Relida em 22 de dezembro, ela não tem mais essa frase e não lista a auto memory entre o que o subagente recebe, então confira o que a sua versão manda antes de contar com ela."
   - question: "Um hook consegue conferir o que o Claude Code diz ao subagente antes de ele começar?"
     answer: "Sim. Um hook de PreToolUse com matcher Agent recebe a delegação em tool_input, com prompt e subagent_type, e pode devolver permissionDecision deny com um motivo. O modelo pai recebe o motivo como resultado da ferramenta e pode delegar de novo. O script deste guia nega a delegação cujo prompt não tem um bloco Premises com toda linha rotulada como checked ou memory."
   - question: "Como faço o Explore e o Plan seguirem uma regra do CLAUDE.md?"
@@ -169,7 +169,7 @@ O subagente começa de um briefing que o modelo pai escreve. Nada no Claude Code
 <details>
 <summary>O subagente do Claude Code enxerga o MEMORY.md da auto memory?</summary>
 
-Nos nossos testes com o Claude Code 2.1.329, o subagente general-purpose recebeu o índice `MEMORY.md` do projeto, rotulado como auto-memory do usuário, junto com os arquivos `CLAUDE.md`. O subagente Explore não recebeu nenhum dos dois. A página de subagentes que lemos em 8 de dezembro de 2026 diz que a auto memory da conversa principal não é carregada no subagente, então confira o que a sua versão manda antes de contar com qualquer uma das leituras.
+Nos nossos testes com o Claude Code 2.1.329, o subagente general-purpose recebeu o índice `MEMORY.md` do projeto, rotulado como auto-memory do usuário, junto com os arquivos `CLAUDE.md`. O subagente Explore não recebeu nenhum dos dois. Em 8 de dezembro de 2026, a página de subagentes dizia que a auto memory da conversa principal não é carregada no subagente. Relida em 22 de dezembro, ela não tem mais essa frase e não lista a auto memory entre o que o subagente recebe, então confira o que a sua versão manda antes de contar com ela.
 
 </details>
 
