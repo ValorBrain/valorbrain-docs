@@ -125,7 +125,7 @@ What a subagent did have in its first request was the description of any tool al
 
 1. Download it: `curl -fsSO https://docs.valorbrain.com.br/guides/mcp-text-limits.py`.
 2. Run it with a piece of the rule that matters. For a stdio server, put the command after `--`: `python3 mcp-text-limits.py --rule "memory_search" -- npx -y your-mcp-server`. For HTTP: `python3 mcp-text-limits.py --rule "memory_search" --url https://mcp.example.com/mcp --bearer-env MCP_TOKEN`, with the token in that environment variable.
-3. Read the exit code: 0 means nothing is cut and the rule is in every view, 1 means something is lost, 2 means the server didn't answer.
+3. Read the exit code: 0 means nothing is cut and both clients show the main session the rule upfront, 1 means something is lost, 2 means the server gave no usable answer. A Claude Code subagent starts without the instructions either way.
 4. Move the rule to the first line, trim the text, and run it again until it exits 0. In CI, run it on every change to the server's text.
 
 On the server with the title:

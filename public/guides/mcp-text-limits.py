@@ -6,9 +6,11 @@
 
 Calls initialize and tools/list, never a tool. Limits measured on Claude Code
 2.1.329 and codex-cli 0.178.0 (December 22, 2026). Standard library only.
-Exit: 0 nothing is cut and the rule is in every view, 1 something is, 2 no answer.
+Exit: 0 nothing is cut and both clients show the main session the rule upfront,
+1 something is lost, 2 no usable answer. A Claude Code subagent starts without the
+instructions whatever the exit code.
 """
-import argparse, json, os, queue, subprocess, sys, threading, urllib.error, urllib.request
+import argparse, json, os, queue, subprocess, sys, threading, time, urllib.error, urllib.request
 
 CLAUDE = 4096          # UTF-16 units: instructions, and a description loaded upfront
 CLAUDE_SEARCH = 16384  # UTF-16 units: a description loaded through tool search
@@ -30,6 +32,17 @@ def first_units(s, n):
 def codex_preview(s):
     line = s.strip().split("\n")[0].strip()
     return line if len(line) <= CODEX_LINE else line[: CODEX_LINE - 3] + "..."
+
+
+def clean(s):
+    # Server text goes to a terminal or a CI log: no control characters.
+    return "".join(c if c.isprintable() else "?" for c in str(s))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    # Following a redirect would send the token to another address.
+    def redirect_request(self, *a, **k):
+        return None
 
 
 class Stdio:
@@ -55,9 +68,10 @@ class Stdio:
             self.p.stdin.flush()
         except OSError:
             raise Failed("the server closed its input")
+        end = time.monotonic() + self.timeout
         while "id" in msg:
             try:
-                r = self.q.get(timeout=self.timeout)
+                r = self.q.get(timeout=max(0, end - time.monotonic()))
             except queue.Empty:
                 raise Failed(f"no answer to {msg['method']} in {self.timeout} s")
             if r is None:
@@ -72,14 +86,16 @@ class Stdio:
 class Http:
     def __init__(self, url, token, timeout):
         self.url, self.timeout = url, timeout
+        self.open = urllib.request.build_opener(NoRedirect).open
         self.h = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
         if token:
             self.h["authorization"] = "Bearer " + token
 
     def send(self, msg):
         req = urllib.request.Request(self.url, json.dumps(msg).encode(), self.h)
+        end = time.monotonic() + self.timeout
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            with self.open(req, timeout=self.timeout) as r:
                 if r.headers.get("mcp-session-id"):
                     self.h["mcp-session-id"] = r.headers["mcp-session-id"]
                 if "id" not in msg:
@@ -88,16 +104,19 @@ class Http:
                     return json.loads(r.read())
                 data = []
                 for raw in r:
+                    if time.monotonic() > end:
+                        raise Failed(f"no answer to {msg['method']} in {self.timeout} s")
                     line = raw.decode("utf-8", "replace").rstrip("\r\n")
                     if line.startswith("data:"):
                         data.append(line[5:].lstrip())
                     elif not line and data:
                         m = json.loads("\n".join(data))
                         data = []
-                        if m.get("id") == msg["id"] and "method" not in m:
+                        if isinstance(m, dict) and m.get("id") == msg["id"] and "method" not in m:
                             return m
         except urllib.error.HTTPError as e:
-            raise Failed(f"HTTP {e.code} on {msg['method']}")
+            to = e.headers.get("location") if 300 <= e.code < 400 else None
+            raise Failed(f"HTTP {e.code} on {msg['method']}" + (f", redirects to {clean(to)}: pass the final URL" if to else ""))
         except (OSError, ValueError) as e:
             raise Failed(f"{type(e).__name__} on {msg['method']}")
         raise Failed(f"no answer to {msg['method']}")
@@ -108,9 +127,11 @@ class Http:
 
 def ask(conn, i, method, params):
     r = conn.send({"jsonrpc": "2.0", "id": i, "method": method, "params": params})
-    if "error" in r:
-        raise Failed(f"{method}: {r['error'].get('message', 'error')}")
-    return r.get("result") or {}
+    if isinstance(r, dict) and isinstance(r.get("error"), dict):
+        raise Failed(f"{method}: {clean(r['error'].get('message', 'error'))}")
+    if not isinstance(r, dict) or not isinstance(r.get("result"), dict):
+        raise Failed(f"the answer to {method} is not a JSON-RPC result")
+    return r["result"]
 
 
 def main():
@@ -161,7 +182,7 @@ def main():
     if size > CLAUDE:
         problems.append(f"Claude Code drops the last {size - CLAUDE} of {size} characters of the instructions")
     for name, n in long_tools:
-        problems.append(f"description of {name}: {n} characters, cut at {CLAUDE} when it loads upfront"
+        problems.append(f"description of {clean(name)}: {n} characters, cut at {CLAUDE} when it loads upfront"
                         + (f" and at {CLAUDE_SEARCH} through tool search" if n > CLAUDE_SEARCH else ""))
     if o.rule and text:
         if o.rule not in text:
