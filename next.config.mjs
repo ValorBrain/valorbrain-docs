@@ -58,6 +58,9 @@ const config = {
   // from app/global-not-found.tsx.
   experimental: {
     globalNotFound: true,
+    // The release is built on the host that serves production: one worker per core (15) took 9 GB and
+    // the memory guard killed the build on 2026-12-21.
+    cpus: 5,
   },
   async redirects() {
     // Origin-side edge: a plain-http request through the tunnel goes to https.
