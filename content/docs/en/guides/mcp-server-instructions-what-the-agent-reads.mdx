@@ -184,9 +184,17 @@ And `.claude/subagent-rules.json`:
 
 ## Where ValorBrain fits
 
-We fail our own check. ValorBrain's instructions stay under the Claude Code limit: the server caps them at 3,900 characters and never cuts the rules. But the text opens with a block about the connection, so the line Codex lists first is `ValorBrain connection:`. The rule to call `memory_prepare` before acting comes further down, and Codex gets it only after it searches for the tool. We found that while writing this guide.
+We failed our own check while writing this guide. ValorBrain's instructions opened with a block about the connection, so the line Codex would list first was `ValorBrain connection:`, and the rule to call `memory_prepare` came further down. On December 22, 2026 we moved the rule to the first line. It has 170 characters:
 
-What covers it today is that the rule doesn't live only there. `@valorbrain/connect` writes it in the tool's own instruction file and installs hooks that bring the team's memory in at session start, on Claude Code and Codex. If you added the server by hand, with only the URL and a token, put this line in your `AGENTS.md`:
+```text
+Team memory: call `memory_prepare` FIRST at session start, before acting on assumptions and before asking the human what memory holds (incl. how a similar task was done).
+```
+
+The other rules come next and the connection block after them. The server caps the whole text at 3,900 characters and never cuts the rules. After the change we ran the check on the text a live connection had received, and it found no problem. We haven't measured whether agents call `memory_prepare` more often now.
+
+If you run the check on your own workspace, the server treats it as an agent connecting and marks the notices it shows as read, up to 5 at a time. A spare token doesn't fully avoid that: a notice sent to everyone is marked once per person, so it counts as read for the other agents of whoever owns the token. To see those notices again, have an agent call `notifications` with `action: "check"` and `filter: "all"`.
+
+The rule doesn't live only there, because the first line doesn't solve everything: a Claude Code subagent still starts without the instructions. `@valorbrain/connect` also writes the rule in the tool's own instruction file and installs hooks that bring the team's memory in at session start, on Claude Code and Codex. If you added the server by hand, with only the URL and a token, put this line in your `AGENTS.md`:
 
 ```text
 Call memory_prepare before acting on assumptions about this project.
