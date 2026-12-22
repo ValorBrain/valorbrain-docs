@@ -1,9 +1,13 @@
 ---
 title: Grafo de conhecimento
-description: "Grafo de conhecimento temporal e explicável: entidades, triplas com validade, quarentena SHACL, linhagem PROV-O e nenhum fato aceito sem prova."
+description: "Grafo de conhecimento temporal e explicável: entidades, triplas com validade, quarentena SHACL, linhagem PROV-O e kg_explain, que diz por que um fato vale."
 ---
 
 O grafo do ValorBrain é temporal e explicável: cada tripla SPO carrega `valid_from`/`valid_to`, passa por um pre-check SHACL antes de entrar, e cada escrita gera linhagem PROV-O. Contratos abaixo são os schemas reais das ferramentas.
+
+<a href="/guides/knowledge-graph-pt.png">
+  <img src="/guides/knowledge-graph-pt.png" alt="Card: O grafo é uma linha do tempo, não um snapshot. Um exemplo de kg_query do guia Grafo de conhecimento, das docs do ValorBrain, com entity checkout e as_of 2026-08-01. A entidade checkout se liga a três triplas, cada uma desenhada como uma barra entre valid_from e valid_to, de fevereiro a dezembro de 2026. Uma linha vertical marca o as_of. depends_on queue-v1, de 2026-02-10 a 2026-05-20: já tinha acabado. Em verde, uses gateway-a, de 2026-03-02 a 2026-09-10: valia nesse dia, é a que a consulta devolve. uses gateway-b, desde 2026-09-11: ainda não valia. Em destaque, auditoria: kg_explain devolve por que o fato vale, e fato que não se explica não se cita. Na faixa escura: antes de entrar, a tripla passa pelo pre-check SHACL; a rejeitada nunca entra em silêncio, vai para a kg_quarantine, onde approve re-valida e reject descarta. No rodapé: relação é kg_query, prosa é memory_retrieve." width={2400} height={1350} loading="lazy" />
+</a>
 
 ## Consultar: `kg_query`
 
@@ -22,7 +26,8 @@ O grafo do ValorBrain é temporal e explicável: cada tripla SPO carrega `valid_
 - `entity` aceita **nome** (`"ValorBrain"`) ou **id canônico** (`"default:service:valorbrain"` — formato `vault:tipo:slug`).
 - `as_of` (YYYY-MM-DD): só fatos **válidos naquela data** — o grafo é uma linha do tempo, não um snapshot.
 - `direction`: `outgoing` / `incoming` / `both`.
-- `max_hops`: 1 = estrela direta; 2–3 = multihop (via SPARQL/Datalog quando o engine híbrido está ligado; default vem de `VALORBRAIN_KG_MAX_HOPS`).
+- `max_hops`: de 1 a 4. 1 = estrela direta; 2 ou mais = multihop (via SPARQL/Datalog quando o engine híbrido está ligado; o default vem de `VALORBRAIN_KG_MAX_HOPS`, 2 se não estiver definido).
+- `limit`: máximo de fatos na resposta, saltos mais próximos primeiro (default 200, teto 1000). Quando a resposta avisa que foi truncada, aumente o `limit` ou restrinja com `direction` ou `max_hops: 1`.
 
 Perguntas que são do grafo, não da busca: "o que se relaciona com X?", "o que era verdade sobre X em Y?", "quem/o que está conectado a X?". Vizinhos semânticos de um documento são `find_similar`; relações nomeadas são daqui.
 
@@ -39,7 +44,7 @@ Perguntas que são do grafo, não da busca: "o que se relaciona com X?", "o que 
 }
 ```
 
-Devolve **por que** o fato vale — incluindo árvore de prova Datalog quando `pg_ripple.record_derivations` está ligado. Para fatos literais, use `object_literal` (mutuamente exclusivo com `object`). É a ferramenta de auditoria: fato que não se explica não se cita.
+Devolve **por que** o fato vale — incluindo árvore de prova Datalog quando `pg_ripple.record_derivations` está ligado. Fato afirmado direto volta como `base`, e o derivado por regra como `inferred`, com a árvore. `absent` quer dizer que a tripla não está no grafo do seu tenant; `unverified`, que ela existe, mas a origem não tem registro que a prove. Para fatos literais, use `object_literal` (mutuamente exclusivo com `object`). É a ferramenta de auditoria: fato que não se explica não se cita.
 
 ## Identidade de entidade
 

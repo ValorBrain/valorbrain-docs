@@ -1,9 +1,13 @@
 ---
 title: Knowledge graph
-description: "Entities, triples with temporal validity, SHACL quarantine and explainability: the KG that accepts no fact without proof."
+description: "Entities, triples with temporal validity, SHACL quarantine and kg_explain: ask what was true on a date and why a fact holds."
 ---
 
 ValorBrain's graph is temporal and explainable: every SPO triple carries `valid_from`/`valid_to`, passes a SHACL pre-check before entering, and every write produces PROV-O lineage. The contracts below are the tools' real schemas.
+
+<a href="/guides/knowledge-graph-en.png">
+  <img src="/guides/knowledge-graph-en.png" alt="Card: The graph is a timeline, not a snapshot. A kg_query example from the Knowledge graph guide, in the ValorBrain docs, with entity checkout and as_of 2026-08-01. The checkout entity links to three triples, each drawn as a bar between valid_from and valid_to, from February to December 2026. A vertical line marks the as_of date. Triple depends_on queue-v1, from 2026-02-10 to 2026-05-20: already over. In green, uses gateway-a, from 2026-03-02 to 2026-09-10: valid that day, the one the query returns. Triple uses gateway-b, since 2026-09-11: not valid yet. Highlighted, audit: kg_explain returns why the fact holds, and a fact that cannot be explained is not cited. In the dark band: before entering, a triple goes through the SHACL pre-check; a rejected one never enters silently, it goes to kg_quarantine, where approve re-validates and reject discards. In the footer: relationships are kg_query, prose is memory_retrieve." width={2400} height={1350} loading="lazy" />
+</a>
 
 ## Query: `kg_query`
 
@@ -22,7 +26,8 @@ ValorBrain's graph is temporal and explainable: every SPO triple carries `valid_
 - `entity` accepts a **name** (`"ValorBrain"`) or the **canonical id** (`"default:service:valorbrain"` — format `vault:type:slug`).
 - `as_of` (YYYY-MM-DD): only facts **valid on that date** — the graph is a timeline, not a snapshot.
 - `direction`: `outgoing` / `incoming` / `both`.
-- `max_hops`: 1 = direct star; 2–3 = multihop (via SPARQL/Datalog when the hybrid engine is on; default comes from `VALORBRAIN_KG_MAX_HOPS`).
+- `max_hops`: 1 to 4. 1 = direct star; 2 or more = multihop (via SPARQL/Datalog when the hybrid engine is on; the default comes from `VALORBRAIN_KG_MAX_HOPS`, 2 when unset).
+- `limit`: maximum facts in the answer, closest hops first (default 200, cap 1000). When the answer says it was truncated, raise `limit` or narrow with `direction` or `max_hops: 1`.
 
 Questions that belong to the graph, not search: "what relates to X?", "what was true about X at Y?", "who/what is connected to X?". A document's semantic neighbors are `find_similar`; named relationships live here.
 
@@ -39,7 +44,7 @@ Questions that belong to the graph, not search: "what relates to X?", "what was 
 }
 ```
 
-Returns **why** the fact holds — including the Datalog proof tree when `pg_ripple.record_derivations` is on. For literal facts, use `object_literal` (mutually exclusive with `object`). This is the audit tool: a fact that cannot be explained is not cited.
+Returns **why** the fact holds — including the Datalog proof tree when `pg_ripple.record_derivations` is on. A fact asserted directly comes back as `base`, and one derived by a rule as `inferred`, with the tree. `absent` means the triple is not in your tenant's graph; `unverified` means it exists but no record proves its origin. For literal facts, use `object_literal` (mutually exclusive with `object`). This is the audit tool: a fact that cannot be explained is not cited.
 
 ## Entity identity
 
