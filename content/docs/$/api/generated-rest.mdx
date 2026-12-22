@@ -1290,7 +1290,8 @@ post:
                 type: string
             exclude_private_info:
               type: boolean
-              default: false
+              description: 'Hide private documents from this token. Omitted: true
+                for a gateway without acts_for_users, false for every other token.'
             exclude_company_confidential:
               type: boolean
               default: false
@@ -1313,11 +1314,11 @@ post:
               - personal
               - gateway
               default: personal
-              description: personal = bound to a person (user_id, else the creator)
+              description: 'personal = bound to a person (user_id, else the creator)
                 and acts as that person. gateway = no person, admin only; reads the
-                company view (private documents included), narrowed to the X-User-ID
-                a request names — always send X-User-ID for a person's request. integration
-                credentials are created at POST /api/v1/authority/integrations.
+                company view, narrowed to the X-User-ID a request names — always send
+                X-User-ID for a person''s request. Private documents only with exclude_private_info:
+                false. integration credentials are created at POST /api/v1/authority/integrations.'
             acts_for_users:
               type: boolean
               default: false
