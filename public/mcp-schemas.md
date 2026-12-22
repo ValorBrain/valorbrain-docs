@@ -206,7 +206,7 @@ z.object({
 
 ## operations
 
-Long operations submitted with run_async=true. status checks a handle (wait_ms long-polls instead of spinning); list shows recent operations in the tenant, newest first — find a lost handle or see whether a reindex is already running; cancel asks a runner to stop cooperatively at its next checkpoint.
+Long operations submitted with run_async=true. status checks a handle (wait_ms long-polls instead of spinning); list shows your recent operations, newest first — find a lost handle or see whether a reindex is already running (a tenant admin also sees others', without their arguments or results); cancel asks a runner to stop cooperatively at its next checkpoint.
 
 ```
 z.object({
@@ -236,7 +236,7 @@ z.object({
 
 ## operation_list
 
-DEPRECATED — use operations with action list. Recent long operations in this tenant, newest first. Use to find a handle you lost, or to see whether somebody else already has a reindex running.
+DEPRECATED — use operations with action list. Your recent long operations, newest first (a tenant admin also sees others', without their arguments or results). Use to find a handle you lost, or to see whether a reindex is already running.
 
 ```
 z.object({
