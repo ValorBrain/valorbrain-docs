@@ -1,0 +1,267 @@
+---
+title: "Codex lists only the first line of your MCP server's instructions"
+description: "Your rules sit in the MCP server's instructions and the agent never read them. Codex first shows one line, 250 characters at most. Claude Code cuts at 4,096 and gives subagents nothing until their first tool call. 99 runs and a check script."
+howto:
+  name: "Check what an agent reads of an MCP server's instructions"
+  section: "Check your server in one command"
+faq:
+  - question: "How long can MCP server instructions be?"
+    answer: "The protocol sets no limit, the clients do. In our lab on December 22, 2026, Claude Code 2.1.329 kept the first 4,096 characters, counted in UTF-16 units, and added a truncation mark. codex-cli 0.178.0, with the models in its catalog that we tried, first listed only the first line, cut at 250 characters, and delivered the whole text after a tool search. Put the rule that matters in the first line and keep the text under 4,096."
+  - question: "Do Claude Code subagents get the MCP server's instructions?"
+    answer: "Not at the start. In 27 of 27 subagent runs on Claude Code 2.1.329, the first request of the subagent had no server instructions, even when it had the server's tool. In the 20 runs where the subagent called a tool, the instructions were in its second request, after the result. A subagent that answers without calling a tool never sees them."
+  - question: "Why does Codex ignore the rules in my MCP server's instructions?"
+    answer: "It may not have them yet. When tools are deferred, the first request carries one line per server: the first line of the instructions, at most 250 characters. If that line is a title, the title is all the model has when it decides whether to look for your tools. The rest arrives with the result of a tool search."
+  - question: "Does Claude Code warn when it cuts server instructions?"
+    answer: "Not where you would see it. In our runs the exit code was 0, stderr was empty and the stream-json output had no mention of it. The debug log did: Server instructions truncated from 9000 to 4096 chars. The model gets the text with a truncation mark at the end. Run claude with --debug-file and search the file for truncated."
+  - question: "Where should a rule go if every agent must follow it from the first step?"
+    answer: "In a place that is in the first request. For subagents in Claude Code, that is the subagent's own prompt, the description of a tool it already has loaded, or a SubagentStart hook, which delivered its text in the first request in 7 of 7 runs. For the main session, use the first line of the server instructions plus the project's rules file."
+---
+
+You run an MCP server for your team, and its `instructions` field says what the agent must do: check the memory before touching shared config, never deploy on a freeze day. The server connects and the tools work. The agent changes the config without checking anything.
+
+Before you rewrite the rule in capital letters, check whether the agent had it. The protocol says the client ["MAY"](https://modelcontextprotocol.io/specification/2025-06-18/schema#initializeresult) add that text to the system prompt. It doesn't say how much of it, or when. We recorded what Claude Code and Codex send to the model, and three things get between your rule and the agent:
+
+- **Codex first shows one line.** The first line of the instructions, 250 characters at most. If your text opens with `# Acme team memory`, that title is all the model has when it decides whether to look for your tools.
+- **Claude Code cuts at 4,096 characters.** Whatever is past that never reaches the model.
+- **Claude Code subagents start without the instructions.** They arrive after the subagent's first tool call.
+
+None of the three shows an error.
+
+<a href="/guides/mcp-server-instructions-what-the-agent-reads-en.png">
+  <img src="/guides/mcp-server-instructions-what-the-agent-reads-en.png" alt="Card: Codex first lists one line. Make it the rule. Two examples side by side: what you wrote in the MCP server's instructions and what Codex sends to the model first, on gpt-5.5 and gpt-6.3-astra. In the first, in red, line 1 is the title # Acme team memory and the rule is on line 3: Codex sends only the title, in 6 of 6 runs. In the second, in green, line 1 is the rule Always call memory_search before you change shared config: Codex sends the rule, in 6 of 6. Highlighted, no error on screen: the server connects, the tools work, and the rest of the text comes only after a tool search, if at all. In the strip below: Codex, first line only, up to 250 characters; Claude Code cuts at 4,096 and only the debug log says so; Claude Code subagent, 0 of 27 at the start, 20 of 20 after its first tool. Lab of 2026-12-22, codex-cli 0.178.0 and Claude Code 2.1.329, with a fake API and no model." width={2400} height={1350} loading="lazy" />
+</a>
+
+## What Codex sends first
+
+We ran `codex exec` (codex-cli 0.178.0) against a local fake model API that saves every request, with a small MCP server whose text we control. With `gpt-5.5` and the `gpt-6` models we tried, Codex defers MCP tools: the first request has no tool description, only a list of servers.
+
+This server's instructions have a title, a blank line and the rule:
+
+```text
+# Acme team memory
+
+Always call memory_search before you change shared config.
+```
+
+This is what the first request had about it, in 6 of 6 runs (3 on `gpt-5.5`, 3 on `gpt-6.3-astra`):
+
+```text
+Deferred tool namespaces:
+- mcp__alpha: # Acme team memory
+```
+
+With the rule moved to the first line, also 6 of 6:
+
+```text
+- mcp__alpha: Always call memory_search before you change shared config.
+```
+
+| Instructions | In the first request |
+| --- | --- |
+| a title, then the rule | the title |
+| the rule, then a title | the rule |
+| one line of 250 characters | the whole line |
+| one line of 251 or more | 247 characters and `...` |
+| no instructions | the server's name |
+| 20 servers with long first lines | about 180 characters each |
+| 40 servers with long first lines | about 80 characters each |
+
+The last two rows come from a cap on the whole list, 4,096 bytes. [Codex's source](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/core/src/context/world_state/tools.rs) for this version has the three limits: the first line, 250 characters, 4 KB.
+
+The full text exists for Codex, but later. After a `tool_search` call on `gpt-5.5`, the result carried the instructions and the tool description whole, 9,000 characters each in 3 of 3 runs, and 40,000 in one. The `gpt-6` models reach MCP tools from a script instead. There the full text came when the script printed the tool's entry from `ALL_TOOLS`. A script that called the tool directly by name worked too, and in 3 of 3 runs the model got the tool's answer without ever receiving the full text.
+
+OpenAI's page gives different advice: ["Keep the first 512 characters self-contained"](https://developers.openai.com/codex/mcp). For the list in the first request, on this version, the number is 250 and a line break ends it sooner.
+
+One exception: with a model name Codex didn't know, it sent the tools upfront, and the instructions went whole, up to the 40,000 characters we tried.
+
+## What Claude Code cuts
+
+Same setup, `claude -p` on Claude Code 2.1.329. The first request of the main session always had the server's instructions, up to the limit.
+
+| Text | Sent to the model |
+| --- | --- |
+| instructions, 4,000 characters | whole |
+| instructions, 9,000 | first 4,096 and `… [truncated]` |
+| tool description, 9,000, tools loaded upfront | first 4,096 and `… [truncated]` |
+| tool description, 9,000, loaded through tool search | whole |
+| tool description, 20,000, loaded through tool search | first 16,384 and `… [truncated]` |
+| two servers, 9,000 each | 4,096 for each |
+
+Those are the numbers in [Claude Code's MCP page](https://code.claude.com/docs/en/mcp). It adds that before v2.1.296 the shorter limit was 2,048, so a teammate on an older version loses more of the same text. It also says tool search reads only the part of a description within the shorter limit when it looks for a match.
+
+The count is in UTF-16 units, so most emoji count as two. A text of 3,000 characters, nearly all emoji, was cut at 2,054.
+
+The environment variable `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` moves both limits. At `20000`, a 9,000-character text and a 20,000-character description arrived whole. It's set on each machine, so it doesn't fix a server for the rest of the team.
+
+**Where the cut shows up.** Exit code 0, empty stderr, nothing in the `stream-json` output. Only the debug log says it:
+
+```bash
+claude -p "hi" --debug-file mcp-debug.txt > /dev/null
+grep -i truncated mcp-debug.txt
+```
+
+```text
+MCP server "alpha": Server instructions truncated from 9000 to 4096 chars
+```
+
+## Subagents start without the rules
+
+We had the main session start a subagent, and looked at the subagent's own requests. We used `general-purpose`, `Explore`, a custom agent with the server's tool and a custom agent with only `Read`.
+
+| Subagent request | Runs | Had the server's instructions |
+| --- | --- | --- |
+| first, before any tool call | 27 | **0** |
+| second, after its first tool call | 20 | 20 |
+
+So a subagent decides its first step without your rule. If that step is the write the rule was about, the rule arrives with the result. If the subagent answers without calling a tool, it never gets it.
+
+It doesn't matter which tool that is, or whether the agent can use the server at all: the custom agent with only `Read` received the server's instructions after reading a file, in 3 of 3 runs. Issue [#85307](https://github.com/anthropics/claude-code/issues/85307) describes both halves on 2.1.226. It was closed as not planned.
+
+What a subagent did have in its first request was the description of any tool already loaded for it, cut at 4,096.
+
+## Check your server in one command
+
+[`mcp-text-limits.py`](/guides/mcp-text-limits.py) connects to a server, calls `initialize` and `tools/list`, and says what each client would show. It never calls a tool. Standard library, no install.
+
+1. Download it: `curl -fsSO https://docs.valorbrain.com.br/guides/mcp-text-limits.py`.
+2. Run it with a piece of the rule that matters. For a stdio server, put the command after `--`: `python3 mcp-text-limits.py --rule "memory_search" -- npx -y your-mcp-server`. For HTTP: `python3 mcp-text-limits.py --rule "memory_search" --url https://mcp.example.com/mcp --bearer-env MCP_TOKEN`, with the token in that environment variable.
+3. Read the exit code: 0 means nothing is cut and both clients show the main session the rule upfront, 1 means something is lost, 2 means the server gave no usable answer. A Claude Code subagent starts without the instructions either way.
+4. Move the rule to the first line, trim the text, and run it again until it exits 0. In CI, run it on every change to the server's text.
+
+On the server with the title:
+
+```text
+instructions: 79 characters (UTF-16), 3 lines
+  Claude Code, main session: whole
+  Claude Code, subagent: nothing until its first tool call returns
+  Codex, before it searches for a tool: "# Acme team memory"
+tools: 1, longest description 100 characters
+problems:
+  - the rule is not in what Codex lists upfront
+```
+
+We also pointed it at four public servers on December 22. All four fit under 4,096. The first line is where they differ:
+
+| Server | Instructions | First line, as Codex would list it |
+| --- | --- | --- |
+| Context7 | 1,761 | "Call Context7 for current docs BEFORE you write code that uses, or answer a question about, a library, framework, SDK, API, CLI tool, or cloud service. Skip it for…" |
+| Hugging Face | 304 | "Prefer these Hugging Face tools over web search for live Hub data; start with hf_fs." |
+| DeepWiki | 3,752 | "DeepWiki MCP provides AI-powered documentation for GitHub repositories." |
+| Microsoft Learn | 1,545 | "# Microsoft Learn MCP Server" |
+
+The first two tell the agent when to call them. Copy that.
+
+## What to change
+
+**Make the first line the rule.** One sentence, under 250 characters, no title above it: when to call the server and which tool to start with. "Call `memory_search` before you change shared config or answer about a past decision." If people run dozens of servers, keep it under 80.
+
+**Keep the whole text under 4,096 characters.** If part of your team is on Claude Code before v2.1.296, under 2,048. Order it by what you can least afford to lose.
+
+**Put how to use a tool in that tool's description.** It travels with the tool, reaches subagents that have it loaded, and arrives whole in Codex after the search.
+
+**Give subagents the rule in something they start with.** In a custom agent, write it in the agent's prompt. For all of them, a `SubagentStart` hook delivered its text in the first request in 7 of 7 runs. In the project's `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SubagentStart": [{ "hooks": [{ "type": "command", "command": "cat \"$CLAUDE_PROJECT_DIR/.claude/subagent-rules.json\"" }] }]
+  }
+}
+```
+
+And `.claude/subagent-rules.json`:
+
+```json
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SubagentStart",
+    "additionalContext": "Call memory_search before you change shared config."
+  }
+}
+```
+
+**If breaking the rule does damage, don't leave it as text.** All of this decides whether the model reads the rule, not whether it obeys. A deploy freeze belongs in the server, which can refuse the call, or in a `PreToolUse` hook.
+
+## Where ValorBrain fits
+
+We fail our own check. ValorBrain's instructions stay under the Claude Code limit: the server caps them at 3,900 characters and never cuts the rules. But the text opens with a block about the connection, so the line Codex lists first is `ValorBrain connection:`. The rule to call `memory_prepare` before acting comes further down, and Codex gets it only after it searches for the tool. We found that while writing this guide.
+
+What covers it today is that the rule doesn't live only there. `@valorbrain/connect` writes it in the tool's own instruction file and installs hooks that bring the team's memory in at session start, on Claude Code and Codex. If you added the server by hand, with only the URL and a token, put this line in your `AGENTS.md`:
+
+```text
+Call memory_prepare before acting on assumptions about this project.
+```
+
+Create a workspace from the terminal (this also works from inside an agent session):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-mcp-server-instructions-what-the-agent-reads --agent-caller claude-code --json
+```
+
+Or connect an existing workspace to your tools:
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+```
+
+Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source=docs&utm_medium=guide&utm_campaign=mcp-server-instructions-what-the-agent-reads).
+
+What it doesn't do:
+
+- **It doesn't control what the client shows.** The limits above are the client's, for every server.
+- **It doesn't make a model follow a rule.** It delivers the text.
+
+## What we ran and what we didn't
+
+- **Ran:** on December 22, 2026, on one Linux machine, with isolated config folders, a stdio MCP server with texts of exact length and local fake model APIs that save the full request, so no model was billed. 41 runs of `claude -p` on Claude Code 2.1.329, 27 of them with a subagent. 58 runs of `codex exec` on codex-cli 0.178.0, with `gpt-5.5`, `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.3-astra` and two names it handled with tools upfront. The headline cases ran 3 times or more; the lengths around 250, the 20 and 40 servers, the emoji text and the environment variable ran once each.
+- **Didn't run:** a real model, so we can't say how often one obeys a rule it did receive; interactive sessions; Codex subagents; HTTP servers in the client runs; claude.ai connectors, where issue [#112121](https://github.com/anthropics/claude-code/issues/112121) reports a cut at 2,048; Cursor, Gemini CLI and other clients; Windows and macOS. The four public servers were read by the script, not loaded in a client.
+
+## FAQ
+
+<details>
+<summary>How long can MCP server instructions be?</summary>
+
+The protocol sets no limit, the clients do. In our lab on December 22, 2026, Claude Code 2.1.329 kept the first 4,096 characters, counted in UTF-16 units, and added a truncation mark. codex-cli 0.178.0, with the models in its catalog that we tried, first listed only the first line, cut at 250 characters, and delivered the whole text after a tool search. Put the rule that matters in the first line and keep the text under 4,096.
+
+</details>
+
+<details>
+<summary>Do Claude Code subagents get the MCP server's instructions?</summary>
+
+Not at the start. In 27 of 27 subagent runs on Claude Code 2.1.329, the first request of the subagent had no server instructions, even when it had the server's tool. In the 20 runs where the subagent called a tool, the instructions were in its second request, after the result. A subagent that answers without calling a tool never sees them.
+
+</details>
+
+<details>
+<summary>Why does Codex ignore the rules in my MCP server's instructions?</summary>
+
+It may not have them yet. When tools are deferred, the first request carries one line per server: the first line of the instructions, at most 250 characters. If that line is a title, the title is all the model has when it decides whether to look for your tools. The rest arrives with the result of a tool search.
+
+</details>
+
+<details>
+<summary>Does Claude Code warn when it cuts server instructions?</summary>
+
+Not where you would see it. In our runs the exit code was 0, stderr was empty and the `stream-json` output had no mention of it. The debug log did: `Server instructions truncated from 9000 to 4096 chars`. The model gets the text with a truncation mark at the end. Run `claude` with `--debug-file` and search the file for `truncated`.
+
+</details>
+
+<details>
+<summary>Where should a rule go if every agent must follow it from the first step?</summary>
+
+In a place that is in the first request. For subagents in Claude Code, that is the subagent's own prompt, the description of a tool it already has loaded, or a `SubagentStart` hook, which delivered its text in the first request in 7 of 7 runs. For the main session, use the first line of the server instructions plus the project's rules file.
+
+</details>
+
+## Checklist
+
+- The first line of the instructions is the rule, not a title, and has fewer than 250 characters.
+- The whole text is under 4,096 characters, or 2,048 if someone is on Claude Code before v2.1.296.
+- No tool description is over 4,096 characters.
+- `mcp-text-limits.py --rule "…"` exits 0, and CI runs it when the server's text changes.
+- Subagents get the rule in their prompt or from a `SubagentStart` hook.
+- A rule that protects production is enforced by the server or a hook, not only written.
+
+Sources, read on December 22, 2026: Claude Code [MCP](https://code.claude.com/docs/en/mcp); issues [#81268](https://github.com/anthropics/claude-code/issues/81268) (the cut is not shown), [#107117](https://github.com/anthropics/claude-code/issues/107117) (UTF-16 count) and [#85307](https://github.com/anthropics/claude-code/issues/85307) (subagents) on anthropics/claude-code; OpenAI Codex [MCP](https://developers.openai.com/codex/mcp) and [`tools.rs`](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/core/src/context/world_state/tools.rs) at 0.178.0; the [MCP specification](https://modelcontextprotocol.io/specification/2025-06-18/schema#initializeresult).
+
+Next: [What a memory MCP server costs in context](/en/docs/guides/memory-mcp-server-context-cost), [A 40,000-character MCP tool result: what the model gets](/en/docs/guides/mcp-tool-result-too-large-what-the-model-sees), and [AGENTS.md past 32 KiB: the rules Codex never reads](/en/docs/guides/agents-md-size-limit-what-codex-cuts).

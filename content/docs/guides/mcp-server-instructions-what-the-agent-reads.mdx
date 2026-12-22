@@ -1,0 +1,267 @@
+---
+title: "O Codex lista só a primeira linha das instructions do seu MCP"
+description: "Suas regras estão nas instructions do servidor MCP e o agente não leu. O Codex mostra primeiro uma linha, de até 250 caracteres. O Claude Code corta em 4.096 e só entrega ao subagente depois da primeira ferramenta. 99 execuções e um script."
+howto:
+  name: "Conferir o que o agente lê das instructions de um servidor MCP"
+  section: "Confira seu servidor com um comando"
+faq:
+  - question: "Qual o tamanho máximo das instructions de um servidor MCP?"
+    answer: "O protocolo não define limite, quem define é o cliente. No nosso laboratório, em 22 de dezembro de 2026, o Claude Code 2.1.329 manteve os primeiros 4.096 caracteres, contados em unidades UTF-16, e pôs uma marca de corte. O codex-cli 0.178.0, com os modelos do catálogo dele que testamos, listou primeiro só a primeira linha, cortada em 250 caracteres, e entregou o texto inteiro depois de uma busca de ferramenta. Ponha a regra que importa na primeira linha e mantenha o texto abaixo de 4.096."
+  - question: "Os subagentes do Claude Code recebem as instructions do servidor MCP?"
+    answer: "No começo, não. Em 27 de 27 execuções com subagente no Claude Code 2.1.329, a primeira requisição do subagente não tinha as instructions, mesmo quando ele tinha a ferramenta do servidor. Nas 20 em que o subagente chamou uma ferramenta, elas estavam na segunda requisição, depois do resultado. Um subagente que responde sem chamar ferramenta nunca recebe esse texto."
+  - question: "Por que o Codex ignora as regras das instructions do meu servidor MCP?"
+    answer: "Talvez ele ainda não tenha recebido. Quando as ferramentas ficam adiadas, a primeira requisição leva uma linha por servidor: a primeira linha das instructions, com até 250 caracteres. Se essa linha é um título, o título é tudo o que o modelo tem para decidir se procura suas ferramentas. O resto chega com o resultado da busca de ferramenta."
+  - question: "O Claude Code avisa quando corta as instructions?"
+    answer: "Não onde você veria. Nas nossas execuções o código de saída foi 0, o stderr ficou vazio e a saída stream-json não dizia nada. O log de depuração dizia: Server instructions truncated from 9000 to 4096 chars. O modelo recebe o texto com uma marca de corte no fim. Rode o claude com --debug-file e procure truncated no arquivo."
+  - question: "Onde pôr uma regra que todo agente precisa seguir desde o primeiro passo?"
+    answer: "Em um lugar que já esteja na primeira requisição. Para subagentes no Claude Code, é o prompt do próprio subagente, a descrição de uma ferramenta que ele já tem carregada ou um hook SubagentStart, que entregou o texto na primeira requisição em 7 de 7 execuções. Para a sessão principal, use a primeira linha das instructions e o arquivo de regras do projeto."
+---
+
+Seu time tem um servidor MCP, e o campo `instructions` dele diz o que o agente precisa fazer: consultar a memória antes de mexer em configuração compartilhada, nunca publicar em dia de congelamento. O servidor conecta e as ferramentas funcionam. O agente muda a configuração sem consultar nada.
+
+Antes de reescrever a regra em maiúsculas, confira se o agente a recebeu. O protocolo diz que o cliente ["MAY"](https://modelcontextprotocol.io/specification/2025-06-18/schema#initializeresult) (pode) incluir esse texto no prompt de sistema. Não diz quanto dele, nem quando. Gravamos o que o Claude Code e o Codex mandam ao modelo, e três coisas ficam entre a sua regra e o agente:
+
+- **O Codex mostra primeiro uma linha.** A primeira linha das instructions, com até 250 caracteres. Se o texto abre com `# Memória do time Acme`, esse título é tudo o que o modelo tem para decidir se procura suas ferramentas.
+- **O Claude Code corta em 4.096 caracteres.** O que passa disso nunca chega ao modelo.
+- **Os subagentes do Claude Code começam sem as instructions.** Elas chegam depois da primeira chamada de ferramenta do subagente.
+
+Nenhuma das três mostra erro.
+
+<a href="/guides/mcp-server-instructions-what-the-agent-reads-pt.png">
+  <img src="/guides/mcp-server-instructions-what-the-agent-reads-pt.png" alt="Card: O Codex lista uma linha. Que seja a regra. Dois exemplos lado a lado: o que você escreveu nas instructions do servidor MCP e o que o Codex manda primeiro ao modelo, no gpt-5.5 e no gpt-6.3-astra. No primeiro, em vermelho, a linha 1 é o título # Acme team memory e a regra está na linha 3: o Codex manda só o título, em 6 de 6 execuções. No segundo, em verde, a linha 1 é a regra Always call memory_search before you change shared config: o Codex manda a regra, em 6 de 6. Em destaque, nenhum erro na tela: o servidor conecta, as ferramentas funcionam e o resto do texto só vem depois de uma busca de ferramenta, se vier. Na faixa de baixo: Codex, só a primeira linha, até 250 caracteres; Claude Code, corta em 4.096 e só o log de debug avisa; subagente do Claude Code, no início 0 de 27, após a primeira ferramenta 20 de 20. Laboratório de 22/12/2026, codex-cli 0.178.0 e Claude Code 2.1.329, com API falsa, sem modelo." width={2400} height={1350} loading="lazy" />
+</a>
+
+## O que o Codex manda primeiro
+
+Rodamos o `codex exec` (codex-cli 0.178.0) contra uma API de modelo falsa e local, que grava cada requisição, com um servidor MCP pequeno cujo texto controlamos. Com o `gpt-5.5` e os modelos `gpt-6` que testamos, o Codex adia as ferramentas MCP: a primeira requisição não tem descrição de ferramenta, só uma lista de servidores.
+
+As instructions deste servidor têm um título, uma linha em branco e a regra:
+
+```text
+# Acme team memory
+
+Always call memory_search before you change shared config.
+```
+
+Isto é o que a primeira requisição tinha sobre ele, em 6 de 6 execuções (3 no `gpt-5.5`, 3 no `gpt-6.3-astra`):
+
+```text
+Deferred tool namespaces:
+- mcp__alpha: # Acme team memory
+```
+
+Com a regra na primeira linha, também em 6 de 6:
+
+```text
+- mcp__alpha: Always call memory_search before you change shared config.
+```
+
+| Instructions | Na primeira requisição |
+| --- | --- |
+| um título, depois a regra | o título |
+| a regra, depois um título | a regra |
+| uma linha de 250 caracteres | a linha inteira |
+| uma linha de 251 ou mais | 247 caracteres e `...` |
+| sem instructions | o nome do servidor |
+| 20 servidores com primeira linha longa | cerca de 180 caracteres de cada |
+| 40 servidores com primeira linha longa | cerca de 80 caracteres de cada |
+
+As duas últimas linhas vêm de um teto para a lista toda, de 4.096 bytes. O [código do Codex](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/core/src/context/world_state/tools.rs) nesta versão tem os três limites: a primeira linha, 250 caracteres, 4 KB.
+
+O texto inteiro existe para o Codex, só que depois. Após uma chamada a `tool_search` no `gpt-5.5`, o resultado trouxe as instructions e a descrição da ferramenta inteiras, com 9.000 caracteres cada em 3 de 3 execuções, e com 40.000 em uma. Os modelos `gpt-6` chegam às ferramentas MCP por um script. Neles, o texto inteiro veio quando o script imprimiu a entrada da ferramenta em `ALL_TOOLS`. Um script que chamou a ferramenta direto pelo nome também funcionou, e em 3 de 3 execuções o modelo recebeu a resposta da ferramenta sem nunca receber o texto inteiro.
+
+A página da OpenAI dá outro conselho: ["Keep the first 512 characters self-contained"](https://developers.openai.com/codex/mcp) (que os primeiros 512 caracteres se bastem). Para a lista da primeira requisição, nesta versão, o número é 250, e uma quebra de linha encerra antes.
+
+Uma exceção: com um nome de modelo que o Codex não conhecia, ele mandou as ferramentas logo de início, e as instructions foram inteiras, até os 40.000 caracteres que testamos.
+
+## O que o Claude Code corta
+
+Mesma montagem, `claude -p` no Claude Code 2.1.329. A primeira requisição da sessão principal sempre tinha as instructions do servidor, até o limite.
+
+| Texto | Enviado ao modelo |
+| --- | --- |
+| instructions, 4.000 caracteres | inteiras |
+| instructions, 9.000 | os primeiros 4.096 e `… [truncated]` |
+| descrição de ferramenta, 9.000, carregada de início | os primeiros 4.096 e `… [truncated]` |
+| descrição de ferramenta, 9.000, carregada pela busca | inteira |
+| descrição de ferramenta, 20.000, carregada pela busca | os primeiros 16.384 e `… [truncated]` |
+| dois servidores, 9.000 cada | 4.096 de cada |
+
+São os números da [página de MCP do Claude Code](https://code.claude.com/docs/en/mcp). Ela acrescenta que antes da v2.1.296 o limite menor era 2.048, então um colega em versão mais antiga perde mais do mesmo texto. Diz também que a busca de ferramentas só lê a parte da descrição dentro do limite menor quando procura uma correspondência.
+
+A conta é em unidades UTF-16, então a maioria dos emojis vale dois. Um texto de 3.000 caracteres, quase todo de emojis, foi cortado em 2.054.
+
+A variável de ambiente `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` muda os dois limites. Com `20000`, um texto de 9.000 caracteres e uma descrição de 20.000 chegaram inteiros. Ela vale por máquina, então não conserta o servidor para o resto do time.
+
+**Onde o corte aparece.** Código de saída 0, stderr vazio, nada na saída `stream-json`. Só o log de depuração conta:
+
+```bash
+claude -p "oi" --debug-file mcp-debug.txt > /dev/null
+grep -i truncated mcp-debug.txt
+```
+
+```text
+MCP server "alpha": Server instructions truncated from 9000 to 4096 chars
+```
+
+## Subagentes começam sem as regras
+
+Fizemos a sessão principal abrir um subagente e olhamos as requisições do próprio subagente. Usamos o `general-purpose`, o `Explore`, um agente personalizado com a ferramenta do servidor e um agente personalizado só com `Read`.
+
+| Requisição do subagente | Execuções | Tinha as instructions do servidor |
+| --- | --- | --- |
+| primeira, antes de qualquer ferramenta | 27 | **0** |
+| segunda, depois da primeira ferramenta | 20 | 20 |
+
+Ou seja, o subagente decide o primeiro passo sem a sua regra. Se esse passo é a gravação de que a regra tratava, ela chega junto com o resultado. Se o subagente responde sem chamar ferramenta, nunca chega.
+
+Não importa qual ferramenta foi, nem se o agente pode usar o servidor: o agente personalizado só com `Read` recebeu as instructions do servidor depois de ler um arquivo, em 3 de 3 execuções. A issue [#85307](https://github.com/anthropics/claude-code/issues/85307) descreve as duas metades na 2.1.226. Foi fechada como "not planned".
+
+O que o subagente tinha na primeira requisição era a descrição das ferramentas já carregadas para ele, cortada em 4.096.
+
+## Confira seu servidor com um comando
+
+O [`mcp-text-limits.py`](/guides/mcp-text-limits.py) conecta em um servidor, chama `initialize` e `tools/list` e diz o que cada cliente mostraria. Nunca chama uma ferramenta. Só biblioteca padrão, sem instalar nada.
+
+1. Baixe: `curl -fsSO https://docs.valorbrain.com.br/guides/mcp-text-limits.py`.
+2. Rode com um trecho da regra que importa. Para servidor stdio, ponha o comando depois de `--`: `python3 mcp-text-limits.py --rule "memory_search" -- npx -y seu-servidor-mcp`. Para HTTP: `python3 mcp-text-limits.py --rule "memory_search" --url https://mcp.example.com/mcp --bearer-env MCP_TOKEN`, com o token nessa variável de ambiente.
+3. Leia o código de saída: 0 quer dizer que nada é cortado e que os dois clientes mostram a regra à sessão principal logo de início, 1 que algo se perde, 2 que o servidor não deu uma resposta que sirva. O subagente do Claude Code começa sem as instructions nos três casos.
+4. Leve a regra para a primeira linha, enxugue o texto e rode de novo até sair 0. No CI, rode a cada mudança no texto do servidor.
+
+No servidor com o título:
+
+```text
+instructions: 79 characters (UTF-16), 3 lines
+  Claude Code, main session: whole
+  Claude Code, subagent: nothing until its first tool call returns
+  Codex, before it searches for a tool: "# Acme team memory"
+tools: 1, longest description 100 characters
+problems:
+  - the rule is not in what Codex lists upfront
+```
+
+Também apontamos o script para quatro servidores públicos em 22 de dezembro. Os quatro cabem nos 4.096. A diferença está na primeira linha:
+
+| Servidor | Instructions | Primeira linha, como o Codex listaria |
+| --- | --- | --- |
+| Context7 | 1.761 | "Call Context7 for current docs BEFORE you write code that uses, or answer a question about, a library, framework, SDK, API, CLI tool, or cloud service. Skip it for…" |
+| Hugging Face | 304 | "Prefer these Hugging Face tools over web search for live Hub data; start with hf_fs." |
+| DeepWiki | 3.752 | "DeepWiki MCP provides AI-powered documentation for GitHub repositories." |
+| Microsoft Learn | 1.545 | "# Microsoft Learn MCP Server" |
+
+Os dois primeiros dizem ao agente quando chamá-los. Copie isso.
+
+## O que mudar
+
+**Faça da primeira linha a regra.** Uma frase, com menos de 250 caracteres, sem título acima: quando chamar o servidor e por qual ferramenta começar. "Chame `memory_search` antes de mudar configuração compartilhada ou responder sobre uma decisão passada." Se as pessoas usam dezenas de servidores, fique abaixo de 80.
+
+**Mantenha o texto todo abaixo de 4.096 caracteres.** Se parte do time está no Claude Code anterior à v2.1.296, abaixo de 2.048. Ordene pelo que você menos pode perder.
+
+**Ponha o modo de usar uma ferramenta na descrição dela.** A descrição vai junto com a ferramenta, chega aos subagentes que a têm carregada e chega inteira no Codex depois da busca.
+
+**Dê a regra aos subagentes em algo que eles já tenham no começo.** Em um agente personalizado, escreva no prompt do agente. Para todos, um hook `SubagentStart` entregou o texto na primeira requisição em 7 de 7 execuções. No `.claude/settings.json` do projeto:
+
+```json
+{
+  "hooks": {
+    "SubagentStart": [{ "hooks": [{ "type": "command", "command": "cat \"$CLAUDE_PROJECT_DIR/.claude/subagent-rules.json\"" }] }]
+  }
+}
+```
+
+E no `.claude/subagent-rules.json`:
+
+```json
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SubagentStart",
+    "additionalContext": "Chame memory_search antes de mudar configuração compartilhada."
+  }
+}
+```
+
+**Se quebrar a regra causa estrago, não a deixe só como texto.** Tudo isto decide se o modelo lê a regra, não se ele obedece. Um congelamento de deploy fica no servidor, que pode recusar a chamada, ou em um hook `PreToolUse`.
+
+## Onde o ValorBrain entra
+
+Nós não passamos na nossa própria conferência. As instructions do ValorBrain ficam abaixo do limite do Claude Code: o servidor limita o texto a 3.900 caracteres e nunca corta as regras. Mas o texto abre com um bloco sobre a conexão, então a linha que o Codex lista primeiro é `ValorBrain connection:`. A regra de chamar `memory_prepare` antes de agir vem mais abaixo, e o Codex só a recebe depois de buscar a ferramenta. Descobrimos isso escrevendo este guia.
+
+O que cobre isso hoje é que a regra não mora só ali. O `@valorbrain/connect` escreve a regra no arquivo de instruções da própria ferramenta e instala hooks que trazem a memória do time no início da sessão, no Claude Code e no Codex. Se você adicionou o servidor à mão, só com a URL e um token, ponha esta linha no seu `AGENTS.md`:
+
+```text
+Chame memory_prepare antes de agir com base em suposições sobre este projeto.
+```
+
+Crie um workspace pelo terminal (também funciona de dentro de uma sessão de agente):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-mcp-server-instructions-what-the-agent-reads --agent-caller claude-code --json
+```
+
+Ou conecte um workspace que já existe às suas ferramentas:
+
+```bash
+npx -y @valorbrain/connect@latest --token <vbm_…> --harness <claude-code|codex|cursor>
+```
+
+Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_source=docs&utm_medium=guide&utm_campaign=mcp-server-instructions-what-the-agent-reads).
+
+O que ele não faz:
+
+- **Não controla o que o cliente mostra.** Os limites acima são do cliente e valem para todo servidor.
+- **Não faz o modelo seguir uma regra.** Ele entrega o texto.
+
+## O que rodamos e o que não rodamos
+
+- **Rodamos:** em 22 de dezembro de 2026, em uma máquina Linux, com pastas de configuração isoladas, um servidor MCP stdio com textos de tamanho exato e APIs de modelo falsas e locais que gravam a requisição inteira, então nenhum modelo foi cobrado. 41 execuções do `claude -p` no Claude Code 2.1.329, 27 delas com subagente. 58 do `codex exec` no codex-cli 0.178.0, com `gpt-5.5`, `gpt-6-sol`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.3-astra` e dois nomes que ele tratou com as ferramentas de início. Os casos principais rodaram 3 vezes ou mais; os tamanhos em torno de 250, os 20 e 40 servidores, o texto de emojis e a variável de ambiente rodaram uma vez cada.
+- **Não rodamos:** um modelo real, então não sabemos dizer com que frequência ele obedece a uma regra que recebeu; sessões interativas; subagentes do Codex; servidores HTTP nas execuções dos clientes; conectores do claude.ai, onde a issue [#112121](https://github.com/anthropics/claude-code/issues/112121) relata corte em 2.048; Cursor, Gemini CLI e outros clientes; Windows e macOS. Os quatro servidores públicos foram lidos pelo script, não carregados em um cliente.
+
+## Perguntas frequentes
+
+<details>
+<summary>Qual o tamanho máximo das instructions de um servidor MCP?</summary>
+
+O protocolo não define limite, quem define é o cliente. No nosso laboratório, em 22 de dezembro de 2026, o Claude Code 2.1.329 manteve os primeiros 4.096 caracteres, contados em unidades UTF-16, e pôs uma marca de corte. O codex-cli 0.178.0, com os modelos do catálogo dele que testamos, listou primeiro só a primeira linha, cortada em 250 caracteres, e entregou o texto inteiro depois de uma busca de ferramenta. Ponha a regra que importa na primeira linha e mantenha o texto abaixo de 4.096.
+
+</details>
+
+<details>
+<summary>Os subagentes do Claude Code recebem as instructions do servidor MCP?</summary>
+
+No começo, não. Em 27 de 27 execuções com subagente no Claude Code 2.1.329, a primeira requisição do subagente não tinha as instructions, mesmo quando ele tinha a ferramenta do servidor. Nas 20 em que o subagente chamou uma ferramenta, elas estavam na segunda requisição, depois do resultado. Um subagente que responde sem chamar ferramenta nunca recebe esse texto.
+
+</details>
+
+<details>
+<summary>Por que o Codex ignora as regras das instructions do meu servidor MCP?</summary>
+
+Talvez ele ainda não tenha recebido. Quando as ferramentas ficam adiadas, a primeira requisição leva uma linha por servidor: a primeira linha das instructions, com até 250 caracteres. Se essa linha é um título, o título é tudo o que o modelo tem para decidir se procura suas ferramentas. O resto chega com o resultado da busca de ferramenta.
+
+</details>
+
+<details>
+<summary>O Claude Code avisa quando corta as instructions?</summary>
+
+Não onde você veria. Nas nossas execuções o código de saída foi 0, o stderr ficou vazio e a saída `stream-json` não dizia nada. O log de depuração dizia: `Server instructions truncated from 9000 to 4096 chars`. O modelo recebe o texto com uma marca de corte no fim. Rode o `claude` com `--debug-file` e procure `truncated` no arquivo.
+
+</details>
+
+<details>
+<summary>Onde pôr uma regra que todo agente precisa seguir desde o primeiro passo?</summary>
+
+Em um lugar que já esteja na primeira requisição. Para subagentes no Claude Code, é o prompt do próprio subagente, a descrição de uma ferramenta que ele já tem carregada ou um hook `SubagentStart`, que entregou o texto na primeira requisição em 7 de 7 execuções. Para a sessão principal, use a primeira linha das instructions e o arquivo de regras do projeto.
+
+</details>
+
+## Checklist
+
+- A primeira linha das instructions é a regra, não um título, e tem menos de 250 caracteres.
+- O texto todo tem menos de 4.096 caracteres, ou 2.048 se alguém usa o Claude Code anterior à v2.1.296.
+- Nenhuma descrição de ferramenta passa de 4.096 caracteres.
+- O `mcp-text-limits.py --rule "…"` sai 0, e o CI o roda quando o texto do servidor muda.
+- Os subagentes recebem a regra no prompt ou por um hook `SubagentStart`.
+- Regra que protege a produção é aplicada pelo servidor ou por um hook, não só escrita.
+
+Fontes, lidas em 22 de dezembro de 2026: Claude Code [MCP](https://code.claude.com/docs/en/mcp); issues [#81268](https://github.com/anthropics/claude-code/issues/81268) (o corte não aparece), [#107117](https://github.com/anthropics/claude-code/issues/107117) (conta em UTF-16) e [#85307](https://github.com/anthropics/claude-code/issues/85307) (subagentes) em anthropics/claude-code; OpenAI Codex [MCP](https://developers.openai.com/codex/mcp) e [`tools.rs`](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/core/src/context/world_state/tools.rs) na 0.178.0; a [especificação do MCP](https://modelcontextprotocol.io/specification/2025-06-18/schema#initializeresult).
+
+A seguir: [Quanto um servidor MCP de memória custa em contexto](/docs/guides/memory-mcp-server-context-cost), [Resultado MCP de 40.000 caracteres: o que o modelo recebe](/docs/guides/mcp-tool-result-too-large-what-the-model-sees) e [AGENTS.md acima de 32 KiB: as regras que o Codex não lê](/docs/guides/agents-md-size-limit-what-codex-cuts).
