@@ -184,9 +184,17 @@ E no `.claude/subagent-rules.json`:
 
 ## Onde o ValorBrain entra
 
-Nós não passamos na nossa própria conferência. As instructions do ValorBrain ficam abaixo do limite do Claude Code: o servidor limita o texto a 3.900 caracteres e nunca corta as regras. Mas o texto abre com um bloco sobre a conexão, então a linha que o Codex lista primeiro é `ValorBrain connection:`. A regra de chamar `memory_prepare` antes de agir vem mais abaixo, e o Codex só a recebe depois de buscar a ferramenta. Descobrimos isso escrevendo este guia.
+Nós não passamos na nossa própria conferência quando escrevemos este guia. As instructions do ValorBrain abriam com um bloco sobre a conexão, então a linha que o Codex listaria primeiro era `ValorBrain connection:`, e a regra de chamar `memory_prepare` vinha mais abaixo. Em 22 de dezembro de 2026 levamos a regra para a primeira linha. Ela tem 170 caracteres:
 
-O que cobre isso hoje é que a regra não mora só ali. O `@valorbrain/connect` escreve a regra no arquivo de instruções da própria ferramenta e instala hooks que trazem a memória do time no início da sessão, no Claude Code e no Codex. Se você adicionou o servidor à mão, só com a URL e um token, ponha esta linha no seu `AGENTS.md`:
+```text
+Team memory: call `memory_prepare` FIRST at session start, before acting on assumptions and before asking the human what memory holds (incl. how a similar task was done).
+```
+
+As outras regras vêm em seguida, e o bloco da conexão depois delas. O servidor limita o texto todo a 3.900 caracteres e nunca corta as regras. Depois da mudança, passamos na conferência o texto que uma conexão real tinha recebido, e ela não achou problema. Não medimos se os agentes passaram a chamar mais o `memory_prepare`.
+
+Para conferir o seu workspace, use um token que nenhum agente esteja usando. A conexão por HTTP marca como lidos os avisos que mostra, até 5 por vez, e um agente com aquele token pode perder um deles.
+
+A regra não mora só ali, porque a primeira linha não resolve tudo: um subagente do Claude Code continua começando sem as instructions. O `@valorbrain/connect` também escreve a regra no arquivo de instruções da própria ferramenta e instala hooks que trazem a memória do time no início da sessão, no Claude Code e no Codex. Se você adicionou o servidor à mão, só com a URL e um token, ponha esta linha no seu `AGENTS.md`:
 
 ```text
 Chame memory_prepare antes de agir com base em suposições sobre este projeto.

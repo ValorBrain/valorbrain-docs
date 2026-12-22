@@ -50,6 +50,8 @@ MCP_URL=https://mcpbrain.valor.digital/mcp MCP_TOKEN=$VALORBRAIN_MCP_TOKEN node 
 node mcp-tools-cost.mjs -- npx -y @modelcontextprotocol/server-memory
 ```
 
+No ValorBrain, use um token que nenhum agente esteja usando: a conexão por HTTP marca como lidos os avisos que mostra, até 5 por vez.
+
 Para cada ferramenta ele mede o JSON que um cliente repassa (`name`, `description`, `input_schema`) e soma. Esta é a saída para o ValorBrain, com um token criado sem conta:
 
 ```text
@@ -152,13 +154,15 @@ Depois teste, porque nada disso é garantia. Abra uma sessão nova e faça uma p
 
 **A parte fixa.** Tokens MCP novos recebem o conjunto `agent`: as 36 ferramentas medidas acima. Os conjuntos `graph` e `ops` são aditivos e um token só os enxerga quando foi criado com eles, então um agente de trabalho não carrega por padrão as ferramentas de grafo e de manutenção. Tokens criados antes de 17/08/2026 veem tudo. A lista completa está no [catálogo gerado](/docs/api/generated-mcp), e os conjuntos na [Referência das ferramentas MCP](/docs/api/mcp-tools).
 
-**As instruções.** Abrem com um bloco curto sobre a conexão (workspace, agente, escopos) e depois vêm as regras. Na conexão que medimos, a primeira regra começa perto do caractere 800:
+**As instruções.** Desde 22 de dezembro de 2026 elas abrem com a regra de chamar primeiro, já na primeira linha:
 
-> Remember — call `memory_prepare` FIRST at session start, before acting on assumptions about this operation and before asking the human what memory may already hold
+> Team memory: call `memory_prepare` FIRST at session start, before acting on assumptions and before asking the human what memory holds (incl. how a similar task was done).
 
-O texto inteiro mediu 2.680 caracteres, então cabe nos 4.096 do Claude Code. No Claude Code anterior à v2.1.296, com o limite de 2.048, o corte cai dentro da terceira regra: perdem-se as regras de passar trabalho a um colega e de perguntar a uma pessoa, a linha sobre reportar defeito e a de credenciais.
+As outras regras vêm em seguida, 2.109 caracteres ao todo, e depois um bloco curto sobre a conexão (workspace, agente, escopos). Quando medimos, em novembro, o bloco da conexão vinha antes e a regra começava perto do caractere 800, que é o que a régua do card lá em cima mostra.
 
-Numa conexão em uso o texto é maior. Depois das regras, o servidor acrescenta até 800 caracteres de avisos pendentes para o agente e depois um resumo curto do estado do workspace (metas abertas, repasses, o próximo passo do agente). O texto inteiro tem teto de 3.900 caracteres, então fica abaixo do corte de 4.096. O que não cabe sai dos avisos e do resumo, e as regras nunca são cortadas. A nossa primeira conexão do dia trazia um aviso e mediu 3.376 caracteres.
+O texto inteiro mediu 2.680 caracteres em 28 de novembro, então cabe nos 4.096 do Claude Code. No Claude Code anterior à v2.1.296, com o limite de 2.048, o corte agora cai na última linha das regras, a de credenciais. Perdem-se o fim dessa linha e tudo o que vem depois das regras.
+
+Numa conexão em uso o texto é maior. Depois das regras e do bloco da conexão, o servidor acrescenta até 800 caracteres de avisos pendentes para o agente e depois um resumo curto do estado do workspace (metas abertas, repasses, o próximo passo do agente). O texto inteiro tem teto de 3.900 caracteres, então fica abaixo do corte de 4.096. O que não cabe sai dos avisos e do resumo, e as regras nunca são cortadas. A nossa primeira conexão em 28 de novembro trazia um aviso e mediu 3.376 caracteres.
 
 **Sem depender do modelo.** O `@valorbrain/connect` escreve o mesmo ciclo no arquivo de instruções do harness e instala hooks. No Claude Code, no Codex, no Gemini CLI e no Kiro, um hook roda no início da sessão e a cada prompt, e o harness espera a resposta, até 4 segundos, porque ela vira contexto. O harness `cursor` recebe hook de início de sessão e não recebe hook de prompt. O que esses hooks enviam e como desligá-los está em [O que sai da sua máquina](/docs/concepts/what-leaves-your-machine).
 
@@ -169,7 +173,7 @@ Numa conexão em uso o texto é maior. Depois das regras, o servidor acrescenta 
 - **Não é a opção pequena.** O conjunto padrão custa umas 3,4 vezes o do servidor de referência em definições. Se o seu harness carrega tudo de início e você quer as anotações de um usuário entre conversas, o servidor menor sai mais barato.
 - **Não tem versão enxuta do `agent`.** Os conjuntos são `agent`, `graph` e `ops`, e eles se somam: `graph` e `ops` trazem outras ferramentas, não um pedaço do `agent`. Para carregar nove ferramentas em vez de 36, corte no cliente, como no exemplo do Codex, e aceite que as instruções vão citar ferramentas que o agente não consegue chamar.
 - **Não marca nenhuma ferramenta para carregar de início.** Nenhuma entrada do `tools/list` trazia `_meta` quando medimos, então no Claude Code até o `memory_prepare` fica adiado, a não ser que você ponha `alwaysLoad` no servidor.
-- **As instruções não cabem no limite antigo de 2.048 caracteres.** Só as regras têm 2.088 caracteres. No Claude Code anterior à v2.1.296 as últimas regras são cortadas, como descrito acima.
+- **As instruções não cabem no limite antigo de 2.048 caracteres.** Só as regras têm 2.109 caracteres. No Claude Code anterior à v2.1.296 o fim da última regra é cortado, como descrito acima.
 - **Não medimos tokens reais dentro de um harness.** Todo número de token nesta página é caractere dividido por quatro. O número em que confiar é o do seu `/context`.
 - **Não medimos quantas vezes um agente chama a memória com e sem adiamento.** O teste de cinco e cinco acima é para você rodar na sua configuração. Se a chamada não acontecer aí, reporte com a ferramenta `feedback`.
 

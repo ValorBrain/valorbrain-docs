@@ -50,6 +50,8 @@ MCP_URL=https://mcpbrain.valor.digital/mcp MCP_TOKEN=$VALORBRAIN_MCP_TOKEN node 
 node mcp-tools-cost.mjs -- npx -y @modelcontextprotocol/server-memory
 ```
 
+On ValorBrain, use a token no agent is using: connecting over HTTP marks the notices it shows as read, up to 5 at a time.
+
 For each tool it measures the JSON a client forwards (`name`, `description`, `input_schema`) and adds them up. This is the output for ValorBrain, on a token created with no account:
 
 ```text
@@ -152,13 +154,15 @@ Then test it, because none of the above is a guarantee. Open a fresh session and
 
 **The fixed part.** New MCP tokens get the `agent` toolset: the 36 tools measured above. The `graph` and `ops` toolsets are additive and a token only sees them when it was created with them, so a working agent does not carry the knowledge-graph and maintenance tools by default. Tokens created before 2026-08-17 see everything. The full list is in the [generated catalog](/en/docs/api/generated-mcp), and the toolsets in [MCP tools](/en/docs/api/mcp-tools).
 
-**The instructions.** They open with a short block about the connection (workspace, agent, scopes), and then the rules. On the connection we measured, the first rule begins about 800 characters in:
+**The instructions.** Since December 22, 2026 they open with the call-first rule, on the first line:
 
-> Remember — call `memory_prepare` FIRST at session start, before acting on assumptions about this operation and before asking the human what memory may already hold
+> Team memory: call `memory_prepare` FIRST at session start, before acting on assumptions and before asking the human what memory holds (incl. how a similar task was done).
 
-The whole text measured 2,680 characters, so it fits under Claude Code's 4,096. On Claude Code before v2.1.296, with the 2,048 limit, the cut falls inside the third rule: the rules about handing work to a teammate and asking a person, the line about reporting defects and the one about credentials are lost.
+The other rules come next, 2,109 characters in all, and then a short block about the connection (workspace, agent, scopes). When we measured in November the connection block came first and the rule began about 800 characters in, which is what the ruler in the card at the top shows.
 
-On a working connection the text is longer. After the rules, the server adds up to 800 characters of pending notices for the agent and then a short brief of the workspace's state (open goals, handoffs, the agent's next step). It caps the whole text at 3,900 characters, so it stays under the 4,096 cut. What does not fit is dropped from the notices and the brief, and the rules are never cut. Our first connection of the day carried one notice and measured 3,376 characters.
+The whole text measured 2,680 characters on November 28, so it fits under Claude Code's 4,096. On Claude Code before v2.1.296, with the 2,048 limit, the cut now falls in the last line of the rules, the one about credentials. The end of that line and everything after the rules are lost.
+
+On a working connection the text is longer. After the rules and the connection block, the server adds up to 800 characters of pending notices for the agent and then a short brief of the workspace's state (open goals, handoffs, the agent's next step). It caps the whole text at 3,900 characters, so it stays under the 4,096 cut. What does not fit is dropped from the notices and the brief, and the rules are never cut. Our first connection on November 28 carried one notice and measured 3,376 characters.
 
 **Not depending on the model.** `@valorbrain/connect` writes the same loop into the harness's instruction file and installs hooks. On Claude Code, Codex, Gemini CLI and Kiro, a hook runs at session start and on each prompt, and the harness waits for the answer, up to 4 seconds, because the answer becomes context. The `cursor` harness gets a session-start hook and no prompt hook. What those hooks send and how to turn them off is in [What leaves your machine](/en/docs/concepts/what-leaves-your-machine).
 
@@ -169,7 +173,7 @@ On a working connection the text is longer. After the rules, the server adds up 
 - **It is not the small option.** The default set costs about 3.4 times the reference server's in definitions. If your harness loads everything upfront and you want one user's notes across chats, the smaller server is the cheaper fit.
 - **It has no trimmed version of `agent`.** The toolsets are `agent`, `graph` and `ops`, and they add up: `graph` and `ops` hold other tools, not a subset of `agent`. To load nine tools instead of 36, trim on the client, as in the Codex example, and accept that the instructions will mention tools the agent cannot call.
 - **It does not mark any tool to load upfront.** No entry in `tools/list` carried `_meta` when we measured, so in Claude Code even `memory_prepare` is deferred unless you set `alwaysLoad` for the server.
-- **Its instructions do not fit the older 2,048-character limit.** The rules alone are 2,088 characters. On Claude Code before v2.1.296 the last rules are cut, as described above.
+- **Its instructions do not fit the older 2,048-character limit.** The rules alone are 2,109 characters. On Claude Code before v2.1.296 the end of the last rule is cut, as described above.
 - **We did not measure real tokens inside a harness.** Every token figure on this page is characters divided by four. Your `/context` is the number to trust.
 - **We did not measure how often an agent calls the memory with deferral on and off.** The five-and-five test above is yours to run on your own setup. If the call does not happen there, report it with the `feedback` tool.
 
