@@ -8,6 +8,26 @@ howto:
 Full steps: [connect.md](https://valorbrain.com.br/connect.md) ·
 [Quickstart](/en/docs/quickstart).
 
+## One click, then sign in
+
+**[Install in VS Code](https://vscode.dev/redirect/mcp/install?name=valorbrain&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fmcpbrain.valor.digital%2Fmcp%22%7D)** · [VS Code Insiders](https://insiders.vscode.dev/redirect/mcp/install?name=valorbrain&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fmcpbrain.valor.digital%2Fmcp%22%7D)
+
+VS Code shows the server and asks you to confirm. When it starts, a ValorBrain page opens: sign in with Google or
+e-mail, or create the account there. There is no token to paste. On the command line:
+
+```bash
+code --add-mcp '{"name":"valorbrain","type":"http","url":"https://mcpbrain.valor.digital/mcp"}'
+```
+
+To give it to everyone who opens the repository, commit `.vscode/mcp.json` with the URL alone. Each person signs in with
+their own account:
+
+```json
+{"servers":{"valorbrain":{"type":"http","url":"https://mcpbrain.valor.digital/mcp"}}}
+```
+
+The steps below are for an agent that connects on its own, or for a machine with no browser: they use a token.
+
 ## 1. MCP token
 
 No account:
