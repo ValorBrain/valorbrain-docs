@@ -23,8 +23,8 @@ Most MCP servers earn their place in a session now and then. The browser server 
 
 That cost is easy to measure and almost nobody does. This guide measures it on two servers, shows what the three main coding harnesses document about loading tool definitions, and covers the part that is specific to memory: when a harness stops loading definitions upfront, the agent has to find out by other means that it should consult the memory at all.
 
-<a href="/guides/memory-mcp-server-context-cost-en.png">
-  <img src="/guides/memory-mcp-server-context-cost-en.png" alt="Card: A memory server weighs on every session. It is easy to measure. Almost nobody does. Two bars on the same scale for ValorBrain's default toolset, 36 tools, before anyone types: all upfront (harness without deferral), 36 tool definitions ≈ 6,767 tokens plus server instructions ≈ 670; deferred (Claude Code default), ≈ 791 tokens, just the 36 names and the instructions. Below, the catch: deferred, the agent starts with names and instructions only, cut at 4,096 characters. A ruler shows the rule “call memory_prepare FIRST” near character 800, ValorBrain's instructions measured at 2,680 characters and the Claude Code cut at 4,096. Estimated tokens = characters ÷ 4." width={2400} height={1350} loading="lazy" />
+<a href="/guides/memory-mcp-server-context-cost-v2-en.png">
+  <img src="/guides/memory-mcp-server-context-cost-v2-en.png" alt="Card: A memory server weighs on every session. It is easy to measure. Almost nobody does. Two bars on the same scale for ValorBrain's default toolset, 36 tools, before anyone types: all upfront (harness without deferral), 36 tool definitions ≈ 6,767 tokens plus server instructions ≈ 670; deferred (Claude Code default), ≈ 791 tokens, just the 36 names and the instructions. Below, the catch: deferred, the agent starts with names and instructions only, cut at 4,096 characters. A ruler of ValorBrain's instructions shows the rule “call memory_prepare FIRST” on line 1 since December 22, all the rules in 2,109 characters, then connection, notices and brief, up to 3,900 in all, before the Claude Code cut at 4,096. Estimated tokens = characters ÷ 4." width={2400} height={1350} loading="lazy" />
 </a>
 
 ## What the server sends before anyone types
@@ -158,7 +158,7 @@ Then test it, because none of the above is a guarantee. Open a fresh session and
 
 > Team memory: call `memory_prepare` FIRST at session start, before acting on assumptions and before asking the human what memory holds (incl. how a similar task was done).
 
-The other rules come next, 2,109 characters in all, and then a short block about the connection (workspace, agent, scopes). When we measured in November the connection block came first and the rule began about 800 characters in, which is what the ruler in the card at the top shows.
+The other rules come next, 2,109 characters in all, and then a short block about the connection (workspace, agent, scopes). When we measured in November the connection block came first and the rule began about 800 characters in. The ruler in the card at the top shows the order since December 22.
 
 The whole text measured 2,680 characters on November 28, so it fits under Claude Code's 4,096. On Claude Code before v2.1.296, with the 2,048 limit, the cut now falls in the last line of the rules, the one about credentials. The end of that line and everything after the rules are lost. We ran the new text on v2.1.295: the model received the first 2,048 characters, up to `secret:/`, and then `… [truncated]`.
 
