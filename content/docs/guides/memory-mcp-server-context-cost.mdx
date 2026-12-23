@@ -23,8 +23,8 @@ A maioria dos servidores MCP se paga de vez em quando numa sessão. O do navegad
 
 Esse custo é fácil de medir e quase ninguém mede. Este guia mede em dois servidores, mostra o que os três principais harnesses de código documentam sobre carregar definições de ferramenta e trata da parte que é específica de memória: quando o harness deixa de carregar as definições logo de início, o agente precisa descobrir por outro caminho que deveria consultar a memória.
 
-<a href="/guides/memory-mcp-server-context-cost-pt.png">
-  <img src="/guides/memory-mcp-server-context-cost-pt.png" alt="Card: O servidor de memória pesa em toda sessão. É fácil de medir e quase ninguém mede. Duas barras na mesma escala para o conjunto padrão do ValorBrain, 36 ferramentas, antes de alguém digitar: tudo de início (harness sem adiamento), 36 definições de ferramenta ≈ 6.767 tokens mais as instruções do servidor ≈ 670; adiado (padrão do Claude Code), ≈ 791 tokens, só os 36 nomes e as instruções. Embaixo, a pegadinha: adiado, o agente começa só com os nomes e as instruções, cortadas em 4.096 caracteres. Uma régua mostra a regra “call memory_prepare FIRST” perto do caractere 800, as instruções do ValorBrain medidas em 2.680 caracteres e o corte do Claude Code em 4.096. Tokens estimados = caracteres ÷ 4." width={2400} height={1350} loading="lazy" />
+<a href="/guides/memory-mcp-server-context-cost-v2-pt.png">
+  <img src="/guides/memory-mcp-server-context-cost-v2-pt.png" alt="Card: O servidor de memória pesa em toda sessão. É fácil de medir e quase ninguém mede. Duas barras na mesma escala para o conjunto padrão do ValorBrain, 36 ferramentas, antes de alguém digitar: tudo de início (harness sem adiamento), 36 definições de ferramenta ≈ 6.767 tokens mais as instruções do servidor ≈ 670; adiado (padrão do Claude Code), ≈ 791 tokens, só os 36 nomes e as instruções. Embaixo, a pegadinha: adiado, o agente começa só com os nomes e as instruções, cortadas em 4.096 caracteres. Uma régua das instruções do ValorBrain mostra a regra “call memory_prepare FIRST” na linha 1 desde 22 de dezembro, as regras todas em 2.109 caracteres e depois conexão, avisos e resumo, até 3.900 no total, antes do corte do Claude Code em 4.096. Tokens estimados = caracteres ÷ 4." width={2400} height={1350} loading="lazy" />
 </a>
 
 ## O que o servidor manda antes de alguém digitar
@@ -158,7 +158,7 @@ Depois teste, porque nada disso é garantia. Abra uma sessão nova e faça uma p
 
 > Team memory: call `memory_prepare` FIRST at session start, before acting on assumptions and before asking the human what memory holds (incl. how a similar task was done).
 
-As outras regras vêm em seguida, 2.109 caracteres ao todo, e depois um bloco curto sobre a conexão (workspace, agente, escopos). Quando medimos, em novembro, o bloco da conexão vinha antes e a regra começava perto do caractere 800, que é o que a régua do card lá em cima mostra.
+As outras regras vêm em seguida, 2.109 caracteres ao todo, e depois um bloco curto sobre a conexão (workspace, agente, escopos). Quando medimos, em novembro, o bloco da conexão vinha antes e a regra começava perto do caractere 800. A régua do card lá em cima mostra a ordem desde 22 de dezembro.
 
 O texto inteiro mediu 2.680 caracteres em 28 de novembro, então cabe nos 4.096 do Claude Code. No Claude Code anterior à v2.1.296, com o limite de 2.048, o corte agora cai na última linha das regras, a de credenciais. Perdem-se o fim dessa linha e tudo o que vem depois das regras. Rodamos o texto novo na v2.1.295: o modelo recebeu os primeiros 2.048 caracteres, até `secret:/`, e depois `… [truncated]`.
 
