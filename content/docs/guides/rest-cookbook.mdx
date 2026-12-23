@@ -134,7 +134,7 @@ curl -sS -X POST https://valorbrain-api.valor.digital/retrieve \
   -d '{"query": "why did we switch the embedding model", "mode": "auto", "limit": 12}'
 ```
 
-`mode` adiciona `timeline` e `discovery` ao conjunto de busca — `auto` roteia perguntas de porquê para causal, perguntas de quando para timeline, perguntas de vizinhança para similar-docs. É o mesmo cérebro que `memory_prepare` usa no lado MCP: uma consulta bem-formulada vale mais que cinco quase-duplicadas.
+`mode` adiciona `timeline` e `discovery` ao conjunto de busca. O `auto` manda pergunta sobre a última sessão para timeline, pergunta de vizinhança para similar-docs, nome de arquivo ou de configuração sozinho para keyword e todo o resto, inclusive o porquê, para a busca híbrida; `causal` só roda quando você pede. É o mesmo cérebro que `memory_prepare` usa no lado MCP: uma consulta bem-formulada vale mais que cinco quase-duplicadas.
 
 ### Resposta RAG
 

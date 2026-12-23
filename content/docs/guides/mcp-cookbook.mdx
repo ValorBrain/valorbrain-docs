@@ -55,7 +55,7 @@ Uma chamada devolve: hits de recall + fatos do vault + foresights + o funil (epi
 ```
 
 - Uma consulta bem-formulada. O servidor expande e funde; cinco recuperações quase-duplicadas custam 5× e ranqueiam pior que uma.
-- `mode`: `auto` roteia (porquê → causal, última sessão → timeline, relacionado → vizinhos); `keyword` / `semantic` / `causal` / `timeline` / `discovery` / `complex` / `hybrid` explícitos quando você sabe melhor.
+- `mode`: `auto` roteia (última sessão → timeline, relacionado → vizinhos, nome de arquivo ou de configuração sozinho → keyword, todo o resto → hybrid); `keyword` / `semantic` / `causal` / `timeline` / `discovery` / `complex` / `hybrid` explícitos quando você sabe melhor.
 - `limit` (alias `max_results`): padrão 12; 15–20 para tópicos amplos.
 - `budget` é um orçamento de *tokens* para recall ranqueado por categoria — um eixo diferente de `limit`.
 - Snippets voltam por padrão (`snippet_chars`); chame `get`/`multi_get` só quando o snippet não bastar.
