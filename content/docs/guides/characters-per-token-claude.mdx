@@ -100,7 +100,8 @@ Se uma chamada por estimativa é demais, mantenha o atalho e troque o número:
 // Caracteres por token: Lei de IA da UE, tokenizador do Claude 4.7+, dezembro de 2026.
 const CHARS_PER_TOKEN = { en: 3.37, es: 2.67, fr: 2.67, pt: 2.59, it: 2.51, de: 2.14 };
 
-// Qualquer outro idioma: a menor proporção da tabela (grego), para o palpite errar para cima.
+// Outro idioma da tabela: a menor proporção dela (grego), para o palpite errar para cima.
+// Fora da tabela não temos proporção: conte um arquivo real antes.
 const estimateClaudeTokens = (text, lang) =>
   Math.ceil(text.length / (CHARS_PER_TOKEN[lang] ?? 1.56));
 ```
@@ -119,7 +120,9 @@ Para o Claude, o `count_tokens` aceita uma lista `tools`. Conte uma mensagem cur
 
 Nós também usamos o atalho. No ValorBrain, a memória compartilhada que fazemos para times de agentes, o `memory_prepare` recebe um `recall_budget` em tokens, 600 por padrão. Em 23 de dezembro de 2026, o servidor preenche esse espaço contando 4 caracteres por token.
 
-Então 600 são uns 2.400 caracteres de memória. Nas proporções acima, isso dá uns 930 tokens do Claude em português e 710 em inglês. Se as suas notas são em português e o espaço é apertado, peça menos: `recall_budget: 390` chega perto de 600 reais.
+Então em 600 cabem uns 2.400 caracteres de memórias recuperadas. Nas proporções acima, isso dá uns 930 tokens do Claude em português e 710 em inglês. Se as suas notas são em português e o espaço é apertado, peça menos: com `recall_budget: 390`, essa parte fica perto de 600 tokens reais.
+
+O limite vale para as memórias recuperadas, não para a resposta inteira. Metas, fatos atuais e trechos de documentos vêm na mesma resposta, fora dele. Para saber quanto uma chamada custa, conte a resposta completa.
 
 O [guia de custo de contexto](/docs/guides/memory-mcp-server-context-cost) também estima com ÷ 4, e avisa. Use para comparar um servidor com outro, não para prever a conta.
 

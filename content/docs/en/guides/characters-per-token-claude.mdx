@@ -100,7 +100,8 @@ If a call per estimate is too much, keep the shortcut and change the number:
 // Characters per token: EU AI Act, Claude 4.7+ tokenizer, December 2026.
 const CHARS_PER_TOKEN = { en: 3.37, es: 2.67, fr: 2.67, pt: 2.59, it: 2.51, de: 2.14 };
 
-// Any other language: the lowest ratio in the table (Greek), so the guess errs high.
+// Any other language in the table: its lowest ratio (Greek), so the guess errs high.
+// Outside the table we have no ratio: count a real file first.
 const estimateClaudeTokens = (text, lang) =>
   Math.ceil(text.length / (CHARS_PER_TOKEN[lang] ?? 1.56));
 ```
@@ -119,7 +120,9 @@ For Claude, `count_tokens` accepts a `tools` list. Count a short message with yo
 
 We use the shortcut too. In ValorBrain, the shared memory we make for teams of agents, `memory_prepare` takes a `recall_budget` in tokens, 600 by default. As of December 23, 2026 the server fills it by counting 4 characters per token.
 
-So 600 is about 2,400 characters of memory. At the ratios above, that is about 710 Claude tokens in English and 930 in Portuguese. If your notes aren't in English and the budget is tight, ask for less: in Portuguese, `recall_budget: 390` lands near 600 real ones.
+So 600 is room for about 2,400 characters of recalled memories. At the ratios above, that is about 710 Claude tokens in English and 930 in Portuguese. If your notes aren't in English and space is tight, ask for less: in Portuguese, `recall_budget: 390` brings that part near 600 real tokens.
+
+The budget covers the recalled memories, not the whole answer. Goals, current facts and document excerpts come in the same answer, outside it. To know what a call costs you, count the full answer.
 
 The [context-cost guide](/en/docs/guides/memory-mcp-server-context-cost) also estimates with ÷ 4, and says so. Use it to compare servers with each other, not to predict a bill.
 
