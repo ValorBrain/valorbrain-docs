@@ -211,6 +211,70 @@ class PublicReferenceCheck(unittest.TestCase):
         self.assertEqual(rc, 0, out)
 
 
+class RegisteredToolDescriptions(unittest.TestCase):
+    """public/mcp-schemas.md keeps a description for the tools described outside registerTool()."""
+
+    PROFILE = """
+const PLUGIN_TOOL_TEXT: Record<string, { title: string; description: string }> = {
+  memory_draft: {
+    title: "Prepare an entry",
+    description:
+      "Prepares an entry {not saved}. " +
+      "Use when the user asks to \\"save\\" something.",
+  },
+  get: {
+    title: "Open an entry",
+    description: "Plugin text of get.",
+  },
+};
+const OTHER = { get: { description: "not this one" } };
+"""
+    GET = """
+server.registerTool("get", {
+  description: "Default text of get.",
+  inputSchema: { file: z.string() },
+}, handler);
+"""
+    DRAFT = """
+server.registerTool("memory_draft", {inputSchema:memoryDraftSchema}, // title and description: PLUGIN_TOOL_TEXT
+  handler);
+"""
+
+    def tools(self, source: str, profile: str | None) -> dict[str, str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "mcp-tools.ts"
+            src.write_text(source, encoding="utf-8")
+            if profile is not None:
+                src.with_name("plugin-profile.ts").write_text(profile, encoding="utf-8")
+            return {t["name"]: t["description"] for t in gr.extract_registered_tools(src)}
+
+    def test_a_tool_described_only_in_the_plugin_map_takes_that_text(self) -> None:
+        self.assertEqual(
+            self.tools(self.DRAFT, self.PROFILE)["memory_draft"],
+            'Prepares an entry {not saved}. Use when the user asks to "save" something.',
+        )
+
+    def test_the_plugin_map_never_replaces_the_registered_description(self) -> None:
+        self.assertEqual(self.tools(self.GET, self.PROFILE)["get"], "Default text of get.")
+
+    def test_a_single_quoted_description_is_read_and_wins_over_the_plugin_map(self) -> None:
+        source = """
+server.registerTool("get", {
+  title: "Get",
+  // The path's shape lives in the schema.
+  description: 'Default "text" of get, it\\'s short.', // the engine's own words
+  inputSchema: { file: z.string() },
+}, handler);
+"""
+        self.assertEqual(self.tools(source, self.PROFILE)["get"], 'Default "text" of get, it\'s short.')
+
+    def test_a_tool_described_nowhere_stops_the_generator(self) -> None:
+        for profile in (None, self.PROFILE.replace("memory_draft", "memory_other")):
+            with self.subTest(profile=profile is not None), self.assertRaises(SystemExit) as stop:
+                self.tools(self.GET + self.DRAFT, profile)
+            self.assertIn("memory_draft has no description", str(stop.exception))
+
+
 class DefinitionLists(unittest.TestCase):
     """Reference fields are served as <dl>: one term and one non-empty definition per pair."""
 
