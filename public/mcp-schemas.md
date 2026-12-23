@@ -6,7 +6,7 @@ Tool count: https://docs.valorbrain.com.br/docs/api/generated-mcp (catalog).
 
 ## memory_retrieve
 
-Unified retrieval; one call (server expands/fuses). Routing: why→causal, last session→timeline, related→neighbors, else→hybrid.
+Unified retrieval; one call (server expands/fuses). Routing: last session→timeline, related→neighbors, else→hybrid.
 
 ```
 z.object({

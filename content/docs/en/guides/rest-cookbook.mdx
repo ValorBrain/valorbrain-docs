@@ -135,7 +135,7 @@ curl -sS -X POST https://valorbrain-api.valor.digital/retrieve \
   -d '{"query": "why did we switch the embedding model", "mode": "auto", "limit": 12}'
 ```
 
-`mode` adds `timeline` and `discovery` to the search set — `auto` routes why-questions to causal, when-questions to timeline, neighborhood questions to similar-docs. This is the same brain `memory_prepare` uses on the MCP side: one well-formed query beats five near-duplicates.
+`mode` adds `timeline` and `discovery` to the search set. `auto` sends last-session questions to timeline, neighborhood questions to similar-docs, a file name or setting on its own to keyword and everything else, why-questions included, to the hybrid search; `causal` runs only when you ask for it. This is the same brain `memory_prepare` uses on the MCP side: one well-formed query beats five near-duplicates.
 
 ### RAG answer
 
