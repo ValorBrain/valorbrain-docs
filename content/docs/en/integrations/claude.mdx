@@ -1,0 +1,101 @@
+---
+title: Claude (web, desktop and mobile)
+description: "Add ValorBrain to Claude as a connector: steps for a personal account and for a Team plan, the tools it adds, what is sent, and what to do when it does not connect."
+howto:
+  name: "Connect Claude to ValorBrain memory"
+---
+
+ValorBrain in Claude gives your team one memory: what someone decided, when, and the source. This page is for
+claude.ai, Claude Desktop and the mobile app. In the terminal, use the [Claude Code](/en/docs/integrations/claude-code) page.
+
+## 1. Add the connector
+
+Server URL:
+
+```text
+https://mcpbrain.valor.digital/mcp?profile=team
+```
+
+**Free, Pro and Max.** Open [Connectors](https://claude.ai/customize/connectors), select **Add**, then **Add custom
+connector**. Paste the URL and continue. Keep the sign-in option that Claude marks as **Detected**, click **Add**, then
+**Connect**.
+
+**Team and Enterprise.** An Owner adds it once, in [Organization settings > Connectors](https://claude.ai/admin-settings/connectors),
+with the same URL. After that, each person opens [their connectors](https://claude.ai/customize/connectors/yours) and
+clicks **Connect**.
+
+## 2. Sign in
+
+A ValorBrain page opens. Sign in with Google or e-mail, or create the account there. Choose the access level, read and
+write or read only, click **Authorize**, and you go back to Claude.
+
+The free plan is one person with all of their agents, and needs no card. For more people, pick a
+[plan](https://valorbrain.si/pricing/) and invite them in [the app](https://valorbrain.valor.digital/settings/users)
+before they connect. Each person signs in with their own account, so every entry has an author.
+
+## 3. Check that it works
+
+Ask Claude:
+
+```text
+Which ValorBrain account am I connected to?
+```
+
+The answer shows your account and workspace. Then record something real:
+
+```text
+We decided to keep the monthly price at US$ 49 until March, because two customers renew in February. Record it.
+```
+
+In a new conversation, ask why the price is US$ 49. The answer comes with the date and the entry it was read from.
+
+## Prompts to start with
+
+- "What did we decide about the new checkout, and who decided it?"
+- "What was the support reply target on 1 November?"
+- "Record that Ana approved the design today, and that the logo is still open."
+- "I'm stopping here. Hand this over to Bruno, with what is left to do."
+- "What did the team decide this week?"
+
+## Tools the connector adds
+
+| Tool | What it does | Writes? |
+|---|---|---|
+| `memory_prepare` | Returns what the workspace knows about a task | No |
+| `memory_retrieve` | Searches by meaning and by keyword | No |
+| `memory_grep` | Finds an exact value, name, ID or date | No |
+| `memory_recent` | Lists what the team recorded in the last 30 days | No |
+| `get` | Opens an entry | No |
+| `keyed_facts_as_of` | Gives the value of each fact on a date | No |
+| `team_roster`, `team_inbox`, `whoami` | Show the team, your messages and the connected account | No |
+| `memory_store` | Saves a decision, lesson or note | Yes |
+| `upsert_keyed_fact` | Records a fact with the date it became true | Yes |
+| `memory_forget` | Removes an entry and what was derived from it. It cannot be undone | Yes |
+| `task_state` | Keeps the goal, the steps and the open questions of a longer task | Yes |
+| `team_handoff`, `team_message` | Pass work or a message to a person or an agent | Yes |
+
+Claude asks before it uses a tool, according to the permission you set for each one in the connector's page.
+
+## What is sent, and how to remove it
+
+- Claude sends ValorBrain only what a tool call carries: the question it searches for, or the text it saves. The
+  connector does not read your conversations, your files or Claude's own memory.
+- People in your workspace can read what you save. Ask Claude to save something as private to keep it to yourself.
+- To remove an entry, ask Claude to forget it. What ValorBrain derived from that entry goes with it, and it cannot be
+  restored. Facts and decisions that a person stated stay.
+- To disconnect, open the connector in Claude and select **Disconnect**. To revoke the access on our side, delete the
+  token in [Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens).
+
+The full text is in the [privacy policy](https://valorbrain.si/legal/privacy/).
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| There is no **Add custom connector** | On a Team or Enterprise plan, only an Owner adds it. Ask them, with the URL above. |
+| The sign-in page expired | The approval page is valid for 15 minutes. Close it and click **Connect** again. |
+| It connected, but Claude does not use it | Turn the connector on for the conversation, in the menu of the message box. Then name it: "search ValorBrain for…". |
+| Claude finds nothing | The account may be in another workspace. Ask which account is connected and compare it with a colleague's. |
+| Saving is refused | The connection was authorized as **Read only**. Disconnect, connect again and keep read and write. |
+
+Anything else: [contact us](https://valorbrain.si/contact/).

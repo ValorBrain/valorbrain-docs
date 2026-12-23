@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "connect",
+    "claude",
     "claude-code",
     "codex",
     "gemini",
