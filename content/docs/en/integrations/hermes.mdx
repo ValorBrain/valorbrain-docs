@@ -8,13 +8,13 @@ howto:
 ValorBrain is a memory provider for Hermes Agent. What the team already decided about a message arrives with
 it, and the agent has tools to search and to write.
 
-> What does our Pro plan cost from January, who decided it and what did we turn down?
+> Why did the Pro plan of Example Stores get more expensive?
 >
-> The Pro plan goes from US$ 49 to US$ 59 per month from 1 January 2027. Decided by Ana Souza (product), on
-> 10 December 2026. Turned down: a storage cap, because 3 of the 5 largest customers would hit it in the first
-> month.
+> The Pro plan goes from US$ 29 to US$ 35 a month on 1 January 2027. Ana Souza (product) decided this on 10
+> December 2026: storage per account doubled since June and the plan no longer covered its cost. A cap on storage
+> was considered and rejected, because 3 of the 5 largest customers would have hit it in the first month.
 
-That is a real answer from Hermes 1.0.8, over a test workspace with made-up data.
+That is a real answer from Hermes 1.0.8, shortened, over the demo: a made-up company that you can ask too.
 
 ## 1. Install the plugin
 
@@ -55,17 +55,24 @@ recorded. When memory was used, Hermes says so in a line above the answer.
 The six tools, the settings and what leaves your machine are in the
 [plugin's README](https://github.com/ValorBrain/hermes-valorbrain#readme).
 
-## With hooks at the start and end of each session
+## With the installer
 
-The installer writes another version of the plugin, which also runs hooks when a session starts and ends:
+The installer writes another version of the plugin, which updates itself. It runs a hook when a session starts and,
+only with `--transcript on`, takes decisions from the whole transcript when it ends:
 
 ```bash
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness hermes
 hermes memory setup        # pick valorbrain
 ```
 
-The two versions use the same name, so keep only one. [What leaves your machine](/en/docs/concepts/what-leaves-your-machine)
-lists what the hooks send.
+[What leaves your machine](/en/docs/concepts/what-leaves-your-machine) lists what it sends.
+
+The two versions use the same name, so keep only one. To change from this one to the plugin of step 1:
+
+```bash
+npx -y @valorbrain/connect@latest --harness hermes --remove
+hermes plugins install ValorBrain/hermes-valorbrain --force
+```
 
 ## Only the tools, over MCP
 

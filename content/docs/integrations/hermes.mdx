@@ -8,13 +8,14 @@ howto:
 O ValorBrain é um provedor de memória do Hermes Agent. O que o time já decidiu sobre uma mensagem chega junto
 com ela, e o agente tem ferramentas para buscar e gravar.
 
-> What does our Pro plan cost from January, who decided it and what did we turn down?
+> Why did the Pro plan of Example Stores get more expensive?
 >
-> The Pro plan goes from US$ 49 to US$ 59 per month from 1 January 2027. Decided by Ana Souza (product), on
-> 10 December 2026. Turned down: a storage cap, because 3 of the 5 largest customers would hit it in the first
-> month.
+> The Pro plan goes from US$ 29 to US$ 35 a month on 1 January 2027. Ana Souza (product) decided this on 10
+> December 2026: storage per account doubled since June and the plan no longer covered its cost. A cap on storage
+> was considered and rejected, because 3 of the 5 largest customers would have hit it in the first month.
 
-É uma resposta real do Hermes 1.0.8, num workspace de teste com dados inventados.
+É uma resposta real do Hermes 1.0.8, encurtada, sobre a demonstração: uma empresa inventada a que você também
+pode perguntar.
 
 ## 1. Instale o plugin
 
@@ -55,17 +56,24 @@ time registrou. Quando a memória foi usada, o Hermes avisa numa linha acima da 
 As seis ferramentas, os ajustes e o que sai da sua máquina estão no
 [README do plugin](https://github.com/ValorBrain/hermes-valorbrain#readme), em inglês.
 
-## Com hooks no começo e no fim da sessão
+## Com o instalador
 
-O instalador escreve outra versão do plugin, que também roda hooks quando a sessão começa e termina:
+O instalador escreve outra versão do plugin, que se atualiza sozinha. Ela roda um hook quando a sessão começa e,
+só com `--transcript on`, tira decisões da transcrição inteira quando a sessão termina:
 
 ```bash
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness hermes
 hermes memory setup        # escolha valorbrain
 ```
 
-As duas versões usam o mesmo nome, então fique só com uma. A página
-[O que sai da sua máquina](/docs/concepts/what-leaves-your-machine) lista o que os hooks enviam.
+A página [O que sai da sua máquina](/docs/concepts/what-leaves-your-machine) lista o que ela envia.
+
+As duas versões usam o mesmo nome, então fique só com uma. Para trocar esta pelo plugin do passo 1:
+
+```bash
+npx -y @valorbrain/connect@latest --harness hermes --remove
+hermes plugins install ValorBrain/hermes-valorbrain --force
+```
 
 ## Só as ferramentas, por MCP
 
