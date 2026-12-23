@@ -165,6 +165,8 @@ FAQ_REQUIRED = {
     "/en/docs/guides/mcp-json-in-a-parent-folder-starts-its-servers": 5,
     "/docs/guides/mcp-server-instructions-what-the-agent-reads": 5,
     "/en/docs/guides/mcp-server-instructions-what-the-agent-reads": 5,
+    "/docs/guides/characters-per-token-claude": 4,
+    "/en/docs/guides/characters-per-token-claude": 4,
 }
 # Pages whose procedure must be published as a HowTo (`howto` in the frontmatter, steps read from
 # the page by lib/howto.ts), with their number of steps, and pages that hold no procedure and must
@@ -222,6 +224,8 @@ HOWTO_REQUIRED = {
     "/en/docs/guides/mcp-json-in-a-parent-folder-starts-its-servers": 4,
     "/docs/guides/mcp-server-instructions-what-the-agent-reads": 4,
     "/en/docs/guides/mcp-server-instructions-what-the-agent-reads": 4,
+    "/docs/guides/characters-per-token-claude": 4,
+    "/en/docs/guides/characters-per-token-claude": 4,
 }
 HOWTO_FORBIDDEN = {
     "/docs/guides/claude-side-sessions-cant-write-dotclaude",

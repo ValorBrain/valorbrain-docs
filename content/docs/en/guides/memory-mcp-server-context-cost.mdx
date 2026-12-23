@@ -68,7 +68,7 @@ largest five:
   memory_retrieve                  1240 chars ≈ 310 tokens
 ```
 
-The token figures are characters divided by four. That is an estimate, and the real count depends on the model's tokenizer and on how the harness wraps each definition. Use the estimate to compare servers and settings. For the real number in a Claude Code session, run `/context`.
+The token figures are characters divided by four. That is an estimate, and the real count depends on the model's tokenizer and on how the harness wraps each definition. For prose on Claude 4.7 and later, dividing by four comes out low: 16% in English on one legal text, more in [other languages](/en/docs/guides/characters-per-token-claude). Use the estimate to compare servers and settings. For the real number in a Claude Code session, run `/context`.
 
 `SHOW_INSTRUCTIONS=1` also prints the instructions text. You will want it further down.
 

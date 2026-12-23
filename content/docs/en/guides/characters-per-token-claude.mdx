@@ -1,0 +1,181 @@
+---
+title: "Characters ÷ 4 undercounts Claude tokens, in 24 languages"
+description: "A context budget sized with characters ÷ 4 comes out 16% low for English prose on Claude and 47% low for German. The measured divisor for 24 languages, a free exact count, and where the shortcut hides."
+howto:
+  name: "Replace characters ÷ 4 in a context budget"
+  section: "Fix a budget that uses ÷ 4"
+faq:
+  - question: "How many characters is one Claude token?"
+    answer: "In our count of the EU AI Act, 3.37 characters per token in English, 2.67 in Spanish and French, 2.59 in Portuguese and 2.14 in German, on the tokenizer that Claude 4.7 and later models use. It is one legal text, so treat the numbers as a starting point and count your own files."
+  - question: "Is characters divided by 4 a good token estimate?"
+    answer: "Not for Claude 4.7 and later. On the same law it came out 16% low in English and between 33% and 61% low in the other 23 languages. On OpenAI's o200k_base it erred the other way in English: 31% too high."
+  - question: "How do I get the exact token count for Claude?"
+    answer: "Send the text to Anthropic's count_tokens endpoint with the model you will use. It is free, needs an API key and has its own rate limit. Anthropic calls the result an estimate that may differ from the real request by a small amount."
+  - question: "Can I use tiktoken to count Claude tokens?"
+    answer: "No. tiktoken has OpenAI's tokenizers. On the same English text, o200k_base gave 110,769 tokens and Claude gave 172,844. In German, Claude's count was 2.15 times OpenAI's."
+---
+
+Somewhere in your agent setup there is a line like `Math.ceil(text.length / 4)`. It decides how much memory fits in a prompt, when to trim a rules file, or what a dashboard calls "tokens". It needs no API key and no library, so it stays.
+
+On Claude it comes out low. We had the token counts for one law in 24 languages, so we divided:
+
+- **English:** 3.37 characters per token. Dividing by 4 misses 16% of the tokens.
+- **Spanish and French:** 2.67. It misses 33%.
+- **German:** 2.14. It misses 47%, so the text takes almost twice what you planned.
+
+The same shortcut is 31% too high for English on OpenAI's `o200k_base`. One constant can't serve both.
+
+## The divisor for each language
+
+Characters per token on the EU AI Act, the same law in each language. The last column is what to multiply your current ÷ 4 figure by.
+
+| Language | Claude 4.7 and later | OpenAI `o200k_base` | ÷ 4 on Claude | Multiply ÷ 4 by |
+| --- | --- | --- | --- | --- |
+| English | 3.37 | 5.26 | 16% low | 1.19 |
+| Bulgarian | 2.70 | 3.25 | 33% low | 1.48 |
+| French | 2.67 | 4.56 | 33% low | 1.50 |
+| Spanish | 2.67 | 4.85 | 33% low | 1.50 |
+| Portuguese | 2.59 | 4.68 | 35% low | 1.54 |
+| Italian | 2.51 | 4.11 | 37% low | 1.59 |
+| Romanian | 2.49 | 3.71 | 38% low | 1.61 |
+| Swedish | 2.43 | 3.65 | 39% low | 1.65 |
+| Dutch | 2.35 | 4.55 | 41% low | 1.70 |
+| Danish | 2.33 | 3.59 | 42% low | 1.72 |
+| Czech | 2.21 | 3.11 | 45% low | 1.81 |
+| Hungarian | 2.16 | 2.98 | 46% low | 1.85 |
+| German | 2.14 | 4.59 | 47% low | 1.87 |
+| Polish | 2.13 | 3.39 | 47% low | 1.88 |
+| Croatian | 2.12 | 3.31 | 47% low | 1.89 |
+| Slovenian | 2.10 | 3.31 | 48% low | 1.91 |
+| Slovak | 2.06 | 3.03 | 49% low | 1.94 |
+| Estonian | 2.02 | 3.24 | 50% low | 1.98 |
+| Lithuanian | 1.95 | 3.03 | 51% low | 2.05 |
+| Finnish | 1.93 | 3.40 | 52% low | 2.08 |
+| Irish | 1.92 | 3.06 | 52% low | 2.08 |
+| Latvian | 1.90 | 2.81 | 52% low | 2.10 |
+| Maltese | 1.80 | 2.99 | 55% low | 2.22 |
+| Greek | 1.56 | 2.93 | 61% low | 2.57 |
+
+The Claude column was measured on Claude Haiku 5.5. Anthropic says [Claude 4.7 and later models use a newer tokenizer](https://platform.claude.com/docs/en/build-with-claude/token-counting) that gives about 30% more tokens for the same text than earlier ones. So a constant that somebody checked on an older Claude is out of date too.
+
+`o200k_base` is the tokenizer from GPT-4o to GPT-5. There, ÷ 4 is too high in seven of the 24 languages (English, Spanish, Portuguese, German, French, Dutch and Italian) and too low in the other 17.
+
+## What it does to a budget
+
+A rules file of 8,000 characters, if its prose behaves like the law:
+
+| Written in | ÷ 4 says | At the measured ratio |
+| --- | --- | --- |
+| English | 2,000 | 2,374 |
+| Spanish | 2,000 | 3,000 |
+| Portuguese | 2,000 | 3,086 |
+| German | 2,000 | 3,746 |
+
+The file still works. What goes wrong is around it: the budget you set is not the one you get, a cost forecast is short by the same share, and a comparison between an English team and a German one looks even when it isn't.
+
+A limit counted in characters or lines doesn't have this problem. Claude Code cuts an MCP server's instructions at [4,096 characters](/en/docs/guides/mcp-server-instructions-what-the-agent-reads), whatever the language.
+
+## Fix a budget that uses ÷ 4
+
+1. Find the shortcut. In a JavaScript, TypeScript or Python repo: `grep -rnE "(length|len\(.*\)) ?//? ?4" src`. Look in your dashboards and spreadsheets as well.
+2. Count one real file exactly, with the command below, on the model you use.
+3. Divide the file's characters by that count. That is your divisor. Repeat for each language and each kind of content you load.
+4. Put the divisor in the code, with the model and the date next to it. Count again when you change models.
+
+The exact count is one request to `count_tokens`, which Anthropic doesn't charge for:
+
+```bash
+jq -Rs '{model:"claude-opus-5-6",messages:[{role:"user",content:.}]}' CLAUDE.md |
+  curl -s https://api.anthropic.com/v1/messages/count_tokens \
+    -H "x-api-key: $ANTHROPIC_API_KEY" \
+    -H "anthropic-version: 2023-06-01" \
+    -H "content-type: application/json" -d @-
+```
+
+The file's text goes to Anthropic, so leave out anything you wouldn't send in a prompt. The answer includes the few tokens of the message around the text, which matters on a short file and not on a long one.
+
+If a call per estimate is too much, keep the shortcut and change the number:
+
+```js
+// Characters per token: EU AI Act, Claude 4.7+ tokenizer, December 2026.
+const CHARS_PER_TOKEN = { en: 3.37, es: 2.67, fr: 2.67, pt: 2.59, it: 2.51, de: 2.14 };
+
+// Any other language: the lowest ratio in the table (Greek), so the guess errs high.
+const estimateClaudeTokens = (text, lang) =>
+  Math.ceil(text.length / (CHARS_PER_TOKEN[lang] ?? 1.56));
+```
+
+For a hard limit, leave a margin or make the exact call. For OpenAI models, `tiktoken` counts on your machine.
+
+## Tool definitions and JSON are another case
+
+The table is prose. Code, tables and JSON split differently, and we have no Claude count of tool definitions to give you.
+
+On OpenAI's tokenizer we do have one. The nine tools of the reference memory server, `@modelcontextprotocol/server-memory` 2.2.2, are 8,047 characters of JSON. Dividing by 4 says 2,012 tokens and `o200k_base` counts 1,736, so the shortcut is 16% high there.
+
+For Claude, `count_tokens` accepts a `tools` list. Count a short message with your definitions and without them, and subtract.
+
+## Where ValorBrain fits
+
+We use the shortcut too. In ValorBrain, the shared memory we make for teams of agents, `memory_prepare` takes a `recall_budget` in tokens, 600 by default. As of December 23, 2026 the server fills it by counting 4 characters per token.
+
+So 600 is about 2,400 characters of memory. At the ratios above, that is about 710 Claude tokens in English and 930 in Portuguese. If your notes aren't in English and the budget is tight, ask for less: in Portuguese, `recall_budget: 390` lands near 600 real ones.
+
+The [context-cost guide](/en/docs/guides/memory-mcp-server-context-cost) also estimates with ÷ 4, and says so. Use it to compare servers with each other, not to predict a bill.
+
+To try the memory with your own agents:
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-characters-per-token-claude --agent-caller claude-code --json
+```
+
+Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source=docs&utm_medium=guide&utm_campaign=characters-per-token-claude).
+
+## What we measured and what we didn't
+
+- **Measured:** the full text of Regulation (EU) 2024/1689 in the EU's 24 official languages, 582,489 characters in English. The OpenAI count ran locally. For Claude we read the input tokens billed and subtracted an empty message. Counts and script are in [ValorBrain/llm-token-tax](https://github.com/ValorBrain/llm-token-tax?utm_source=docs&utm_medium=community&utm_campaign=llm-token-tax).
+- **Calculated:** the divisors, the multipliers and the 8,000-character examples, from those counts.
+- **Not measured:** your files. Legal prose has long words and few symbols, and a `CLAUDE.md` full of paths and commands will give another number. This guide has no Claude count of code, JSON or tool definitions, and none for languages outside the 24. We checked that the `count_tokens` command builds a valid body and reaches the endpoint, but had no API key at hand to show its output.
+- **Not a ranking:** more tokens for the same text says nothing about the quality of the answer, and the bill also depends on the price per token.
+
+## FAQ
+
+<details>
+<summary>How many characters is one Claude token?</summary>
+
+In our count of the EU AI Act, 3.37 characters per token in English, 2.67 in Spanish and French, 2.59 in Portuguese and 2.14 in German, on the tokenizer that Claude 4.7 and later models use. It is one legal text, so treat the numbers as a starting point and count your own files.
+
+</details>
+
+<details>
+<summary>Is characters divided by 4 a good token estimate?</summary>
+
+Not for Claude 4.7 and later. On the same law it came out 16% low in English and between 33% and 61% low in the other 23 languages. On OpenAI's o200k_base it erred the other way in English: 31% too high.
+
+</details>
+
+<details>
+<summary>How do I get the exact token count for Claude?</summary>
+
+Send the text to Anthropic's count_tokens endpoint with the model you will use. It is free, needs an API key and has its own rate limit. Anthropic calls the result an estimate that may differ from the real request by a small amount.
+
+</details>
+
+<details>
+<summary>Can I use tiktoken to count Claude tokens?</summary>
+
+No. tiktoken has OpenAI's tokenizers. On the same English text, o200k_base gave 110,769 tokens and Claude gave 172,844. In German, Claude's count was 2.15 times OpenAI's.
+
+</details>
+
+## Checklist
+
+- You know where your setup divides by 4.
+- Each divisor has a model, a language and a date next to it.
+- One real file per language was counted with `count_tokens`.
+- Hard limits use an exact count or a margin.
+- Nobody uses `tiktoken` to budget a Claude prompt.
+
+Sources, read on December 23, 2026: Anthropic, [Token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting); the data in [languages.csv](https://github.com/ValorBrain/llm-token-tax/blob/main/data/languages.csv); the law, [Regulation (EU) 2024/1689](https://eur-lex.europa.eu/eli/reg/2024/1689/oj).
+
+Next: [What a memory MCP server costs in context](/en/docs/guides/memory-mcp-server-context-cost), [A 40,000-character MCP tool result: what the model gets](/en/docs/guides/mcp-tool-result-too-large-what-the-model-sees), and [Sizing a memory layer for a team of agents](/en/docs/guides/size-memory-layer-for-agent-team).
