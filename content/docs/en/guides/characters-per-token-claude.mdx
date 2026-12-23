@@ -25,6 +25,10 @@ On Claude it comes out low. We had the token counts for one law in 24 languages,
 
 The same shortcut is 31% too high for English on OpenAI's `o200k_base`. One constant can't serve both.
 
+<a href="/guides/characters-per-token-claude-en.png">
+  <img src="/guides/characters-per-token-claude-en.png" alt="Card: Characters ÷ 4 undercounts Claude tokens. By 16% in English, by 47% in German. Bars for the same 8,000-character rules file: ÷ 4 says 2,000 tokens in every language; at the ratio measured on the EU AI Act, Claude counts 2,374 in English, 3,000 in Spanish, 3,086 in Portuguese and 3,746 in German. The fix: one divisor per language, 3.37 for English, or count_tokens for the exact number." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## The divisor for each language
 
 Characters per token on the EU AI Act, the same law in each language. The last column is what to multiply your current ÷ 4 figure by.
