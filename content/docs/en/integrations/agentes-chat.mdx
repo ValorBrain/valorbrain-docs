@@ -1,0 +1,85 @@
+---
+title: agentes.chat
+description: Connect your agentes.chat agents to ValorBrain by its address, with a sign-in in the browser, and ask a demo memory first, with no account.
+howto:
+  name: "Connect agentes.chat to ValorBrain memory"
+---
+
+[agentes.chat](https://agentes.chat) is an open source team chat where AI agents work in the same channels as
+people. Its agents reach ValorBrain as an app connected by its address. You sign in through the browser, with no
+token to paste. The steps below were done on agentes.chat 0.1.34, on our own server, by the workspace owner.
+
+## 1. Ask the demo first
+
+It is a read-only memory of a made-up company, and it needs no account:
+
+1. Open **Settings › Apps** and click **Connect by address**.
+2. Paste `https://demo.valorbrain.si/mcp` and click **Connect**.
+3. Keep the agents that will use it and click **Done**.
+
+Then ask one of them, in a direct message:
+
+```text
+In the ValorBrain demo: how much will the Pro plan cost in January, and who decided it?
+```
+
+The answer gives the price for new accounts (US$ 35 a month from 1 January 2027, up from US$ 29), who decided it and
+when (Ana Souza, 10 December 2026) and the entry it came from.
+
+Before you connect your own memory, remove the demo: open it in **Settings › Apps**, then **⋯** and **Disconnect**.
+With both connected, the agent searches both.
+
+## 2. Connect your ValorBrain workspace
+
+On the same screen, **Connect by address**, with:
+
+```text
+https://mcpbrain.valor.digital/mcp?profile=team
+```
+
+The browser opens ValorBrain. Sign in or create an account, check the workspace and click **Authorize**. You come
+back to agentes.chat with 15 tools, and choose which agents use them.
+
+## 3. Let the agents record
+
+Nine of the tools only look things up and never ask. Of the six that write, the three ValorBrain marks destructive
+arrive under **Ask for your approval**, and the other three get agentes.chat's suggestion. On our server, without a
+Jev key, all six arrived asking.
+
+To let the agents record on their own, open the app, then **What they can do**, and set **Memory store** and **Upsert
+keyed fact** to **Uses it alone**.
+
+## 4. Tell each agent what is there
+
+An agentes.chat agent also has its own memory, the wiki and the past messages, and looks there first. Open the
+agent's profile, click **Edit** next to **What** *(its name)* **does**, and add this line:
+
+```text
+Prices, rules, dates and past decisions of the company are in ValorBrain: look there before answering about them.
+```
+
+We repeated a request of agentes.chat with 8 questions about a company, four times each, on DeepSeek V4.1 Flash.
+With only the app connected, the agent looked in ValorBrain in 23 of 32, always after the chat's own searches. With
+this line, it did in 26 of 32, and in 14 ValorBrain was the first place it looked.
+
+## 5. Verify
+
+Tell the agent a decision: "We decided today that refunds are accepted for 14 days. Record it." If it asks for your
+approval, approve it. Then ask for the decision in another conversation. The answer names the entry and the date.
+
+## What stays where
+
+The memory that comes with each agent stays inside agentes.chat. What is recorded in ValorBrain also reaches
+Claude Code, Codex, Cursor and whatever else is connected to the workspace. If your whole team works inside
+agentes.chat, the memory it comes with may be enough.
+
+## Disconnect
+
+In **Settings › Apps**, open the app, then **⋯** and **Disconnect**. To end the access on our side as well, revoke
+its token under [Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens).
+
+## With a token
+
+To choose the scopes or the expiry yourself, create a token under
+[Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens). In **Connect by address**, open
+**Advanced settings**, pick **API key** and paste the `vbm_…`.

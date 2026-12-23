@@ -1,0 +1,86 @@
+---
+title: agentes.chat
+description: Conecte os agentes do agentes.chat ao ValorBrain pelo endereço, com login no navegador, e antes pergunte a uma memória de demonstração, sem conta.
+howto:
+  name: "Conectar o agentes.chat à memória do ValorBrain"
+---
+
+O [agentes.chat](https://agentes.chat/pt) é um chat de equipe de código aberto, em que agentes de IA trabalham nos
+mesmos canais que as pessoas. Os agentes dele usam o ValorBrain como um app conectado pelo endereço. O login é pelo
+navegador, sem token para colar. Os passos abaixo foram feitos no agentes.chat 0.1.34, em servidor nosso, por quem é
+dono do workspace.
+
+## 1. Pergunte à demonstração
+
+É a memória, só de leitura, de uma empresa inventada, e não pede conta:
+
+1. Abra **Configurações › Aplicativos** e clique em **Conectar pelo endereço**.
+2. Cole `https://demo.valorbrain.com.br/mcp` e clique em **Conectar**.
+3. Deixe marcados os agentes que vão usar e clique em **Pronto**.
+
+Depois pergunte a um deles, na conversa direta:
+
+```text
+Na demonstração do ValorBrain: quanto vai custar o plano Pro em janeiro, e quem decidiu?
+```
+
+A resposta traz o preço para conta nova (R$ 149 por mês a partir de 1º de janeiro de 2027, no lugar de R$ 129), quem
+decidiu e quando (Ana Souza, em 10 de dezembro de 2026) e o registro de onde saiu.
+
+Antes de conectar a sua memória, tire a demonstração: abra o app em **Configurações › Aplicativos**, depois **⋯** e
+**Desconectar**. Com os dois ligados, o agente procura nos dois.
+
+## 2. Conecte o seu workspace do ValorBrain
+
+Na mesma tela, **Conectar pelo endereço**, com:
+
+```text
+https://mcpbrain.valor.digital/mcp?profile=team
+```
+
+O navegador abre o ValorBrain. Entre ou crie a conta, confira o workspace e clique em **Autorizar**. Você volta para o
+agentes.chat com 15 ferramentas e escolhe quais agentes usam.
+
+## 3. Deixe os agentes registrarem
+
+Nove ferramentas só consultam e nunca pedem licença. Das seis que gravam, as três que o ValorBrain marca como
+destrutivas chegam em **Pedem sua aprovação**, e as outras três recebem a sugestão do agentes.chat. No nosso servidor,
+sem a chave do Jev, as seis chegaram pedindo.
+
+Para o agente registrar sozinho, abra o app, depois **O que podem fazer**, e ponha **Memory store** e **Upsert keyed
+fact** em **Usa sozinho**.
+
+## 4. Diga a cada agente o que tem lá
+
+O agente do agentes.chat também tem a memória dele, a wiki e as mensagens antigas, e procura ali primeiro. Abra o perfil
+do agente, clique em **Editar** ao lado de **O que o** *(nome dele)* **faz** e acrescente esta linha:
+
+```text
+Preços, regras, datas e decisões passadas da empresa estão no ValorBrain: consulte lá antes de responder sobre isso.
+```
+
+Repetimos um pedido do agentes.chat com 8 perguntas sobre uma empresa, quatro vezes cada, no DeepSeek V4.1 Flash. Só com
+o app conectado, o agente consultou o ValorBrain em 23 de 32, sempre depois das buscas do próprio chat. Com essa linha,
+consultou em 30 de 32, e em 18 o ValorBrain foi o primeiro lugar em que procurou.
+
+## 5. Verifique
+
+Conte uma decisão ao agente: "Decidimos hoje que a devolução é aceita por 14 dias. Registre." Se ele pedir a sua
+aprovação, aprove. Depois pergunte pela decisão em outra conversa. A resposta diz o registro e a data.
+
+## O que fica onde
+
+A memória que vem com cada agente fica dentro do agentes.chat. O que é registrado no ValorBrain também chega ao Claude
+Code, ao Codex, ao Cursor e ao que mais estiver ligado ao workspace. Se todo o seu time trabalha dentro do agentes.chat,
+a memória que vem com ele pode bastar.
+
+## Desconectar
+
+Em **Configurações › Aplicativos**, abra o app, depois **⋯** e **Desconectar**. Para encerrar o acesso também do nosso
+lado, revogue o token em [Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens).
+
+## Com um token
+
+Para escolher você mesmo o escopo ou a validade, crie um token em
+[Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens). Em **Conectar pelo endereço**, abra
+**Configurações avançadas**, escolha **Chave de API** e cole o `vbm_…`.
