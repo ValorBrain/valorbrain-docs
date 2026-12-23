@@ -1,45 +1,65 @@
 ---
 title: OpenClaw
-description: Use o plugin memory do OpenClaw para injetar contexto a cada turno e extrair memória no fim da sessão, sem depender de o modelo lembrar de buscar.
+description: Conecte o OpenClaw ao ValorBrain por MCP com login no navegador, e antes pergunte a uma memória de demonstração, sem conta.
+howto:
+  name: "Conectar o OpenClaw à memória do ValorBrain"
 ---
 
-Passos completos: [connect.md](https://valorbrain.com.br/connect.md) ·
-[Começo rápido](/docs/quickstart).
+O OpenClaw usa o ValorBrain como servidor MCP. O login é pelo navegador, sem token para colar. Os comandos
+abaixo rodaram no OpenClaw 2026.12.18.
 
-O OpenClaw integra como um plugin `kind: memory`: injeção de contexto por
-turno e extração no fim da sessão. Os hooks de ciclo de vida existem para o
-modelo não precisar lembrar de chamar o retrieve.
+## 1. Pergunte à demonstração
 
-## Token
+É a memória, só de leitura, de uma empresa inventada, e não pede conta:
 
 ```bash
-npx -y @valorbrain/cli@latest init --agent --agent-caller openclaw --json
+openclaw mcp add valorbrain-demo --url https://demo.valorbrain.com.br/mcp --transport streamable-http
+openclaw agent --local --agent main \
+  --message "Usando a valorbrain-demo: por que o checkout ficou lento na Black Friday, e o que resolveu?"
 ```
 
-Passe uma string de caller estável que você vá reutilizar (`openclaw` serve).
-Use o `mcp_token` (`vbm_…`) no MCP; com conta, crie o token em
-[Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens).
+A resposta traz a causa (cada pedido lia a tabela inteira de cupons, que tinha ido de 2.000 para 310.000
+linhas), o conserto (um índice por loja) e o registro de onde saiu.
 
-## Hospedado
-
-MCP como qualquer cliente: HTTP para `https://mcpbrain.valor.digital/mcp` com
-`Authorization: Bearer <vbm_…>`, ou stdio com:
+## 2. Conecte o seu workspace
 
 ```bash
-npx -y @valorbrain/cli@latest mcp
+openclaw mcp add valorbrain \
+  --url "https://mcpbrain.valor.digital/mcp?profile=team" \
+  --transport streamable-http --auth oauth
+openclaw mcp login valorbrain
 ```
 
-## Plugin
+O `login` mostra um endereço. Abra, entre ou crie a conta, e autorize. Num servidor sem navegador, abra o
+endereço no seu computador e cole no terminal o endereço em que o navegador parou.
 
-O plugin `kind: memory` vem do `src/openclaw` do engine. O repositório público
-de harness traz um bundle vendorizado: `./install.sh openclaw` copia o plugin
-para `~/.openclaw/extensions/valorbrain` sem precisar da árvore do engine.
+O `--transport streamable-http` é obrigatório. Sem ele o OpenClaw tenta o transporte SSE, mais antigo, e a
+conexão estoura o tempo.
 
-O README público do harness já disse `valorbrain setup openclaw`. Esse
-subcomando **não** existe na CLI publicada. Use MCP + o plugin na instalação
-on-premise (Enterprise); use o caminho MCP hospedado quando não tem uma.
+## 3. Verifique
 
-## Verifique
+```bash
+openclaw mcp probe
+```
 
-Chame `memory_prepare`. Para manter a conta além de 30 dias, o humano roda
-`npx -y @valorbrain/cli@latest init --email <email>`.
+Aparece `valorbrain: 15 tools`. Numa conversa, pergunte o que o time decidiu sobre algo que você registrou.
+
+Para tirar: `openclaw mcp logout valorbrain` e `openclaw mcp unset valorbrain`.
+
+## Com um token
+
+Para um agente que roda sem ninguém por perto, crie um token em
+[Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens) e mande no cabeçalho, no lugar do
+`--auth oauth`:
+
+```bash
+openclaw mcp add valorbrain --url "https://mcpbrain.valor.digital/mcp?profile=team" \
+  --transport streamable-http --header "Authorization=Bearer <vbm_…>"
+```
+
+## On-premise (Enterprise)
+
+O plugin `kind: memory`, que põe contexto em cada turno e extrai memória no fim da sessão, vem do
+`src/openclaw` do engine. O repositório público de harness tem uma cópia: `./install.sh openclaw` põe o plugin
+em `~/.openclaw/extensions/valorbrain` sem a árvore do engine. A CLI não tem o comando
+`valorbrain setup openclaw`.

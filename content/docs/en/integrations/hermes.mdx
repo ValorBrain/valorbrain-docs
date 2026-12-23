@@ -1,56 +1,80 @@
 ---
 title: Hermes
-description: Use ValorBrain as a native Hermes MemoryProvider, hosted or on-premise, instead of a fixed list of MCP tools pasted into a prompt.
+description: Use ValorBrain as the memory provider of Hermes Agent. Install the plugin, try a demo with no account, or use the installer that also runs session hooks.
+howto:
+  name: "Connect Hermes Agent to ValorBrain memory"
 ---
 
-Full steps: [connect.md](https://valorbrain.com.br/connect.md) ·
-[Quickstart](/en/docs/quickstart).
+ValorBrain is a memory provider for Hermes Agent. What the team already decided about a message arrives with
+it, and the agent has tools to search and to write.
 
-Hermes talks to ValorBrain as a **MemoryProvider**, not as a generic MCP
-client with a hard-coded list of tools.
+> What does our Pro plan cost from January, who decided it and what did we turn down?
+>
+> The Pro plan goes from US$ 49 to US$ 59 per month from 1 January 2027. Decided by Ana Souza (product), on
+> 10 December 2026. Turned down: a storage cap, because 3 of the 5 largest customers would hit it in the first
+> month.
 
-## Token
+That is a real answer from Hermes 1.0.8, over a test workspace with made-up data.
+
+## 1. Install the plugin
+
+For Hermes 0.22 or newer:
+
+```bash
+hermes plugins install ValorBrain/hermes-valorbrain
+hermes memory setup
+```
+
+In the setup, choose `valorbrain`.
+
+## 2. Choose the memory
+
+**demo** is a read-only memory of a made-up company. It needs no account and no token, so you can ask right
+away:
+
+```bash
+hermes chat -q "Why did the Pro plan of Example Stores get more expensive?"
+```
+
+**workspace** is the memory of your team. It asks for a token, from
+[Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens). Without an account, this
+command creates a workspace and prints its `mcp_token`:
 
 ```bash
 npx -y @valorbrain/cli@latest init --agent --agent-caller hermes --json
 ```
 
-Use the `mcp_token` (`vbm_…`). With an account, create the token under
-[Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens).
+To keep that workspace beyond 30 days, link it to an e-mail with
+`npx -y @valorbrain/cli@latest init --email <email>`.
 
-## Hosted Hermes
+## 3. Verify
 
-The installer writes the plugin config for you:
+`hermes memory status` shows `Provider: valorbrain` and `Status: available`. Then ask about something your team
+recorded. When memory was used, Hermes says so in a line above the answer.
+
+The six tools, the settings and what leaves your machine are in the
+[plugin's README](https://github.com/ValorBrain/hermes-valorbrain#readme).
+
+## With hooks at the start and end of each session
+
+The installer writes another version of the plugin, which also runs hooks when a session starts and ends:
 
 ```bash
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness hermes
 hermes memory setup        # pick valorbrain
 ```
 
-Memory providers are activated through `memory.provider`, not
-`plugins.enabled`. Without a local engine, the provider covers the tools and
-the lifecycle hooks (bootstrap, per-turn context, end-of-session extraction),
-which run on the hosted engine.
+The two versions use the same name, so keep only one. [What leaves your machine](/en/docs/concepts/what-leaves-your-machine)
+lists what the hooks send.
 
-MCP only, without the plugin: use the same path as any client —
-`https://mcpbrain.valor.digital/mcp` with `Authorization: Bearer <vbm_…>`, or
-`npx -y @valorbrain/cli@latest mcp` over stdio.
+## Only the tools, over MCP
+
+Hermes also takes ValorBrain as an MCP server: `https://mcpbrain.valor.digital/mcp` with
+`Authorization: Bearer <vbm_…>`, or `npx -y @valorbrain/cli@latest mcp` over stdio. The tools are the same as in
+any other client, and nothing arrives with the message.
 
 ## On-premise (Enterprise)
 
-On a machine that already has the engine, the plugin is shipped from the
-engine tree (`src/hermes/` → `~/.hermes/plugins/valorbrain`). The public
-harness repo carries a vendored copy: `./install.sh hermes` copies the plugin
-to `~/.hermes/plugins/valorbrain` without needing the engine tree.
-
-## Tools
-
-The old marketing `/docs` page that promises a fixed number of tools for the
-native plugin is stale. The live catalog is the
-[generated catalog](/en/docs/api/generated-mcp); a new token gets the
-**agent** toolset. Guide: [MCP tools](/en/docs/api/mcp-tools).
-
-## Verify
-
-Call `memory_prepare`. To keep the account beyond 30 days, the human runs
-`npx -y @valorbrain/cli@latest init --email <email>`.
+On a machine that already has the engine, the plugin comes from the engine tree
+(`src/hermes/` → `~/.hermes/plugins/valorbrain`). The public harness repository has a copy:
+`./install.sh hermes` puts the plugin in place without the engine tree.
