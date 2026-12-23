@@ -49,13 +49,15 @@ z.object({
 
 ## memory_draft
 
-Prepare the exact memory content for a user-authorized save. Does not persist it. Returns a signed draft and an operation key; edited content needs a new draft.
+Prepares an entry for the user to review and saves nothing. Use when the user asks to save something. Returns the exact title, content, visibility and destination, with the references that saving it requires. Changed content needs a new draft.
 
 ```
 memoryDraftSchema}
 ```
 
 ## memory_store
+
+Store typed doc (decision/lesson/note; use upsert_keyed_fact for values). Defaults to YOUR source collection (agent-<you>), tenant-visible. Skip logs/raw files.
 
 ```
 z.object({

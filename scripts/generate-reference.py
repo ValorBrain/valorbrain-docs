@@ -318,22 +318,52 @@ def emit_mcp(src: Path) -> str:
     return "\n".join(chunks)
 
 
-STRING_LIT = re.compile(r'"((?:\\.|[^"\\])*)"')
+# A JS string literal in any of the three quotes. Comments match first, so an apostrophe in one
+# does not open a string.
+STRING_LIT = re.compile(
+    r"""//[^\n]*|/\*.*?\*/|"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|`((?:\\.|[^`\\])*)`""", re.S
+)
+JS_ESCAPE = re.compile(r"\\(.)", re.S)
 
 
 def _concat_strings(blob: str) -> str:
-    parts = STRING_LIT.findall(blob)
-    if not parts:
-        return ""
-    out = []
-    for p in parts:
-        out.append(p.replace(r"\n", "\n").replace(r"\t", "\t").replace(r"\"", '"'))
-    return "".join(out)
+    parts = [m.group(m.lastindex) for m in STRING_LIT.finditer(blob) if m.lastindex]
+    return "".join(JS_ESCAPE.sub(lambda e: {"n": "\n", "t": "\t"}.get(e.group(1), e.group(1)), p) for p in parts)
+
+
+PLUGIN_TOOL_TEXT_MAP = re.compile(r"const PLUGIN_TOOL_TEXT\b[^=]*=\s*\{(.*?)^\};", re.S | re.M)
+PLUGIN_TOOL_ENTRY = re.compile(r'(\w+)\s*:\s*\{((?:"(?:\\.|[^"\\])*"|[^"}])*)\}')
+
+
+def plugin_tool_descriptions(src: Path) -> dict[str, str]:
+    """Descriptions in the engine's PLUGIN_TOOL_TEXT map (src/plugin-profile.ts, next to `src`).
+
+    The engine lays this map over the registerTool() metadata, in the plugin profile only. A tool
+    that exists only there (memory_draft) has no other description. For the other tools in the map
+    the registerTool() text is the one the default endpoint advertises, so the map never replaces it.
+    """
+    profile = src.with_name("plugin-profile.ts")
+    if not profile.is_file():
+        return {}
+    block = PLUGIN_TOOL_TEXT_MAP.search(profile.read_text())
+    if not block:
+        return {}
+    out: dict[str, str] = {}
+    for name, body in PLUGIN_TOOL_ENTRY.findall(block.group(1)):
+        parts = re.split(r"\bdescription\s*:", body, maxsplit=1)
+        if len(parts) == 2:
+            out[name] = _concat_strings(parts[1])
+    return out
 
 
 def extract_registered_tools(src: Path) -> list[dict]:
-    """Pull name + description + inputSchema text from registerTool() calls."""
+    """Pull name + description + inputSchema text from registerTool() calls.
+
+    A call without a description takes it from PLUGIN_TOOL_TEXT; with none there either, stop:
+    a page that silently loses a description still passes the drift check once it is regenerated.
+    """
     text = src.read_text()
+    plugin_text = plugin_tool_descriptions(src)
     tools: list[dict] = []
     for m in re.finditer(r'server\.registerTool\(\s*"([^"]+)"\s*,', text):
         name = m.group(1)
@@ -364,6 +394,12 @@ def extract_registered_tools(src: Path) -> list[dict]:
             cut = after.find("inputSchema")
             desc_blob = after if cut < 0 else after[:cut]
             desc = _concat_strings(desc_blob)
+        desc = desc or plugin_text.get(name, "")
+        if not desc:
+            sys.exit(
+                f"generate-reference: {name} has no description in registerTool() ({src.name}) "
+                "nor in PLUGIN_TOOL_TEXT (plugin-profile.ts)"
+            )
         sm = re.search(r"inputSchema\s*:", meta)
         schema = ""
         if sm:
