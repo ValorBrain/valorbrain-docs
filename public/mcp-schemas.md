@@ -791,7 +791,7 @@ z.object({
 
 ## upsert_keyed_fact
 
-Write dated fact (fact_key, fact_value, as_of YYYY-MM-DD; authority=human needs human_order). Action: check|retire|proposals|approve|decline (id+human_order).
+Write dated fact (fact_key, fact_value, as_of YYYY-MM-DD; authority=human needs human_order). Action: record|check|retire|proposals|approve|decline (id+human_order).
 
 ```
 z.object({
@@ -801,7 +801,9 @@ z.object({
               evidence: z.string().optional(),
               source_doc_ids: z.array(z.string()).optional(),
               authority: z.enum(["human", "designated", "agent", "import"]).optional(),
-              action: z.enum(["proposals", "approve", "decline", "check", "retire"]).optional(),
+              // The plain write has a name, and comes first: a model that fills the optional field anyway took
+              // "approve" from a list without it, and its first write was refused (all 24 in a replay of 23 Dec 2026).
+              action: z.enum(["record", "check", "retire", "proposals", "approve", "decline"]).optional(),
               id: z.string().optional(),
               human_order: z.string().optional(),
               note: z.string().optional(),
