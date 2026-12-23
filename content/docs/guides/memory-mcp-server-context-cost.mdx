@@ -68,7 +68,7 @@ largest five:
   memory_retrieve                  1240 chars ≈ 310 tokens
 ```
 
-Os tokens são caracteres divididos por quatro. É uma estimativa: a contagem real depende do tokenizador do modelo e de como o harness embrulha cada definição. Use a estimativa para comparar servidores e configurações. Para o número real numa sessão do Claude Code, rode `/context`.
+Os tokens são caracteres divididos por quatro. É uma estimativa: a contagem real depende do tokenizador do modelo e de como o harness embrulha cada definição. Para texto corrido no Claude 4.7 em diante, dividir por quatro dá a menos: 35% em português numa lei que medimos, e [outro valor em cada idioma](/docs/guides/characters-per-token-claude). Use a estimativa para comparar servidores e configurações. Para o número real numa sessão do Claude Code, rode `/context`.
 
 Com `SHOW_INSTRUCTIONS=1` ele também imprime o texto das instruções. Você vai precisar dele mais abaixo.
 
@@ -166,7 +166,7 @@ Numa conexão em uso o texto é maior. Depois das regras e do bloco da conexão,
 
 **Sem depender do modelo.** O `@valorbrain/connect` escreve o mesmo ciclo no arquivo de instruções do harness e instala hooks. No Claude Code, no Codex, no Gemini CLI e no Kiro, um hook roda no início da sessão e a cada prompt, e o harness espera a resposta, até 4 segundos, porque ela vira contexto. O harness `cursor` recebe hook de início de sessão e não recebe hook de prompt. O que esses hooks enviam e como desligá-los está em [O que sai da sua máquina](/docs/concepts/what-leaves-your-machine).
 
-**A parte variável.** `memory_prepare` aceita um `recall_budget` em tokens, 600 por padrão, e `fast_mode` pula parte da recuperação. `memory_retrieve` devolve trechos, com `snippet_chars` definindo o tamanho, e você busca o documento inteiro só quando o trecho não basta. Os dois estão no [Cookbook MCP](/docs/guides/mcp-cookbook).
+**A parte variável.** `memory_prepare` aceita um `recall_budget` em tokens, 600 por padrão, e `fast_mode` pula parte da recuperação. O limite vale para as memórias recuperadas; metas, fatos atuais e trechos de documentos vêm na mesma resposta, fora dele. `memory_retrieve` devolve trechos, com `snippet_chars` definindo o tamanho, e você busca o documento inteiro só quando o trecho não basta. Os dois estão no [Cookbook MCP](/docs/guides/mcp-cookbook).
 
 ## O que o ValorBrain não faz
 

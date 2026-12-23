@@ -68,7 +68,7 @@ largest five:
   memory_retrieve                  1240 chars ≈ 310 tokens
 ```
 
-The token figures are characters divided by four. That is an estimate, and the real count depends on the model's tokenizer and on how the harness wraps each definition. Use the estimate to compare servers and settings. For the real number in a Claude Code session, run `/context`.
+The token figures are characters divided by four. That is an estimate, and the real count depends on the model's tokenizer and on how the harness wraps each definition. For prose on Claude 4.7 and later, dividing by four comes out low: 16% in English on one legal text, more in [other languages](/en/docs/guides/characters-per-token-claude). Use the estimate to compare servers and settings. For the real number in a Claude Code session, run `/context`.
 
 `SHOW_INSTRUCTIONS=1` also prints the instructions text. You will want it further down.
 
@@ -166,7 +166,7 @@ On a working connection the text is longer. After the rules and the connection b
 
 **Not depending on the model.** `@valorbrain/connect` writes the same loop into the harness's instruction file and installs hooks. On Claude Code, Codex, Gemini CLI and Kiro, a hook runs at session start and on each prompt, and the harness waits for the answer, up to 4 seconds, because the answer becomes context. The `cursor` harness gets a session-start hook and no prompt hook. What those hooks send and how to turn them off is in [What leaves your machine](/en/docs/concepts/what-leaves-your-machine).
 
-**The variable part.** `memory_prepare` takes a `recall_budget` in tokens, 600 by default, and `fast_mode` skips part of the retrieval. `memory_retrieve` returns snippets, with `snippet_chars` setting their length, and you fetch a full document only when the snippet is not enough. Both are in the [MCP cookbook](/en/docs/guides/mcp-cookbook).
+**The variable part.** `memory_prepare` takes a `recall_budget` in tokens, 600 by default, and `fast_mode` skips part of the retrieval. The budget covers the recalled memories; goals, current facts and document excerpts come in the same answer, outside it. `memory_retrieve` returns snippets, with `snippet_chars` setting their length, and you fetch a full document only when the snippet is not enough. Both are in the [MCP cookbook](/en/docs/guides/mcp-cookbook).
 
 ## What ValorBrain does not do
 
