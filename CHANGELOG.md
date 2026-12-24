@@ -93,6 +93,12 @@ and the project adheres to
 
 ### Changed
 
+- Three guides (PT + EN) point to the study of 308 teams that share context
+  with AI agents: the checks that keep an instruction file true
+  (`claude-md-agents-md-cursor-rules-one-source`), how common it is for
+  knowledge to stay in one repository
+  (`decisions-across-repositories-what-agents-read`) and when files are enough
+  (`shared-memory-for-multi-agent-mcp-teams`).
 - Type-checking runs on TypeScript 7: `@typescript/native` (`typescript@7`)
   provides `tsc`, and `bun run build` runs `bun run types:check` before
   `next build`, which no longer type-checks on the TS 6 API
