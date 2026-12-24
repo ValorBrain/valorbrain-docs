@@ -1,6 +1,6 @@
 ---
 title: Codex
-description: Connect Codex to ValorBrain with codex mcp add, keep the vbm_ token in an environment variable, and validate the session with memory_prepare.
+description: Install the ValorBrain plugin in Codex and sign in, or connect only the server with codex mcp add, and check the session with memory_prepare.
 howto:
   name: "Connect Codex to ValorBrain memory"
 ---
@@ -8,14 +8,41 @@ howto:
 Full steps: [connect.md](https://valorbrain.com.br/connect.md) ·
 [Quickstart](/en/docs/quickstart).
 
-## One command, then sign in
+## Try it without an account
+
+```bash
+codex mcp add valorbrain-demo --url https://demo.valorbrain.si/mcp
+```
+
+Open a new session and ask: "Using valorbrain-demo, can I deploy the orders service on 26 December?" The answer is no, with
+who decided the freeze and when. The [demo](https://valorbrain.si/demo/?utm_source=docs&utm_medium=codex&utm_campaign=demo) is
+read-only, over the memory of a made-up company. To remove it, run `codex mcp remove valorbrain-demo`.
+
+## Plugin, then sign in
+
+```bash
+codex plugin marketplace add ValorBrain/valorbrain-plugin
+codex plugin add valorbrain@valorbrain
+codex mcp login valorbrain
+```
+
+The last command opens a ValorBrain page: sign in with Google or e-mail, or create the account there. There is no token to
+paste.
+
+The plugin brings the server and three skills, `recall`, `record` and `handoff`, so Codex looks in the memory when the question
+is about something the team decided, without being told to. It has no hooks and no scripts. Tested on Codex 0.178.0 and 0.180.0
+on 24 December 2026.
+
+If you added the server by hand before, that entry wins over the one in the plugin. Remove it with
+`codex mcp remove valorbrain`, then sign in.
+
+## Only the server
 
 ```bash
 codex mcp add valorbrain --url https://mcpbrain.valor.digital/mcp
 ```
 
-Codex finds the OAuth sign-in and opens a ValorBrain page: sign in with Google or e-mail, or create the account there.
-There is no token to paste. To sign in again later, run `codex mcp login valorbrain`.
+Codex finds the OAuth sign-in and opens the same page. To sign in again later, run `codex mcp login valorbrain`.
 
 The steps below are for an agent that connects on its own, or for a machine with no browser: they use a token.
 
