@@ -96,6 +96,24 @@ npx -y @valorbrain/cli search "deploy key"
 O body é armazenado verbatim — sem tradução. Flags de cada comando:
 [Referência da CLI](/docs/cli-reference).
 
+## Importar uma pasta de markdown
+
+O `import` envia uma pasta que já existe: o cérebro da empresa, um `docs/`, um cofre do Obsidian.
+
+```bash
+npx -y @valorbrain/cli import ./company-brain --dry-run   # lista o que seria enviado, sem enviar nada
+npx -y @valorbrain/cli import ./company-brain
+```
+
+Cada arquivo vira uma memória. Num registro de decisões, cada entrada vira uma, com a data dela. Rode de novo e
+só o que mudou é enviado. O que saiu da pasta continua na memória até você usar `--prune`. Os arquivos que o git
+ignora ficam de fora, e `--exclude <caminho>` tira outros.
+
+Se a equipe usa o Claude, [este modelo](https://github.com/ValorBrain/company-brain) começa a pasta com o seu site
+e seis perguntas, e
+[este guia](https://valorbrain.com.br/blog/cerebro-da-empresa-com-claude/) mostra o que acontece com ela quando uma
+regra muda.
+
 ## Variáveis de ambiente
 
 | Variável | Valor | Uso |
