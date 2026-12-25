@@ -51,8 +51,8 @@ In a new conversation, ask why the price is US$ 49. The answer comes with the da
 
 ## 4. Tell Claude when to look
 
-A connected memory is easy to forget. In [our tests with Claude Code](https://github.com/ValorBrain/valorbrain-harness/tree/main/measure), with the server connected and nothing else, the
-agent called it in 0 of 113 runs. With one line in the file that it always reads, it called it for every task.
+How much Claude needs this depends on the model. In [our tests with Claude Code](https://valorbrain.si/blog/claude-code-does-not-use-mcp-server/), with the server connected and nothing else, Opus 5.6 called the memory in 14 of 15 runs, and
+Opus 5.5 in 1 of 15. With one line in the file that it always reads, both called it in every run.
 
 Put the line where your Claude always reads it:
 
