@@ -1,6 +1,6 @@
 {
   "name": "@valorbrain/cli",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "config": "~/.valorbrain/config.json",
   "default_rest_base_url": "https://valorbrain-api.valor.digital",
   "default_mcp_url": "https://mcpbrain.valor.digital/mcp",
@@ -194,6 +194,35 @@
           "flag": "--dry-run",
           "type": "bool",
           "description": "validate arguments and preview the request payload without writing"
+        }
+      ]
+    },
+    {
+      "name": "import",
+      "usage": "import <folder|file> [--collection <c>] [--exclude <path>] [--prune] [--dry-run]",
+      "description": "store a folder of markdown, one memory per file and one per entry of a decision log; run it again to send what changed",
+      "positionals": "one",
+      "flags": [
+        {
+          "flag": "--collection",
+          "type": "string",
+          "description": "collection (default: the name of the folder)"
+        },
+        {
+          "flag": "--exclude",
+          "type": "string",
+          "multiple": true,
+          "description": "leave out a file or folder, relative to the folder (repeatable)"
+        },
+        {
+          "flag": "--prune",
+          "type": "bool",
+          "description": "forget what an earlier import stored and is no longer in the folder"
+        },
+        {
+          "flag": "--dry-run",
+          "type": "bool",
+          "description": "list what would be sent, without a credential and without sending anything"
         }
       ]
     },

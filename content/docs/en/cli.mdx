@@ -98,6 +98,23 @@ npx -y @valorbrain/cli search "deploy key"
 The body is stored verbatim — no translation. Flags for each command:
 [CLI reference](/en/docs/cli-reference).
 
+## Import a folder of markdown
+
+`import` sends a folder that already exists: a company brain, a `docs/`, an Obsidian vault.
+
+```bash
+npx -y @valorbrain/cli import ./company-brain --dry-run   # lists what would be sent, and sends nothing
+npx -y @valorbrain/cli import ./company-brain
+```
+
+Each file becomes one memory. In a decision log, each entry becomes one, with its own date. Run it again and
+only what changed is sent. What left the folder stays in memory until you add `--prune`. Files that git ignores
+are left out, and `--exclude <path>` leaves out more.
+
+If your team uses Claude, [this template](https://github.com/ValorBrain/company-brain) starts the folder from your
+website and six questions, and
+[this guide](https://valorbrain.si/blog/company-brain-with-claude/) shows what happens to it when a rule changes.
+
 ## Environment variables
 
 | Variable | Value | Use |
