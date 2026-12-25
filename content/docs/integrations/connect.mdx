@@ -85,8 +85,8 @@ npx -y @valorbrain/connect@latest --token <vbm_…> --harness <id> --mcp-only
 **Outros clientes, ou o MCP à mão: só o servidor MCP.** Servidor MCP por Streamable HTTP em `https://mcpbrain.valor.digital/mcp`, com
 `Authorization: Bearer <vbm_…>`.
 
-Assim nada faz o agente olhar. Nos [nossos testes](https://github.com/ValorBrain/valorbrain-harness/tree/main/measure) ele chamou a memória em 0 de 113 execuções, e em todas as tarefas depois
-que o arquivo de instruções do projeto ganhou esta linha. Ponha em `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` ou nas regras do editor:
+Assim fica por conta do modelo olhar. Nos [nossos testes com o Claude Code](https://valorbrain.com.br/blog/claude-code-nao-usa-o-servidor-mcp/), o Opus 5.6 chamou a memória sozinho em 14 de 15 execuções, o Opus 5.5 em 1 de 15 e o Haiku 4.5 em nenhuma de 30. Com uma
+linha no arquivo de instruções do projeto, todos os modelos menos o Haiku 4.5 chamaram em 15 de 15. Esta diz o nome da ferramenta, o que levou o Haiku 4.5 a 11 de 15. Ponha em `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` ou nas regras do editor:
 
 ```text
 The team's rules are in ValorBrain. Before changing code, call memory_prepare with the task.
