@@ -49,6 +49,22 @@ Decidimos manter o preço mensal em R$ 249 até março, porque dois clientes ren
 
 Em outra conversa, pergunte por que o preço é R$ 249. A resposta vem com a data e o registro de onde saiu.
 
+## 4. Diga ao Claude quando olhar
+
+Memória ligada é fácil de esquecer. Nos [nossos testes com o Claude Code](https://github.com/ValorBrain/valorbrain-harness/tree/main/measure), com o servidor conectado e mais nada, o agente
+chamou a memória em 0 de 113 execuções. Com uma linha no arquivo que ele sempre lê, chamou em todas as tarefas.
+
+Ponha a linha onde o seu Claude sempre lê:
+
+```text
+As regras e as decisões do nosso time estão no ValorBrain. Antes de mudar alguma coisa, ou de dizer como a gente faz algo, olhe lá primeiro.
+```
+
+- **Para todas as conversas:** suas iniciais, **Configurações**, **Seu Claude**, em **Instruções**.
+- **Para um projeto:** nas instruções do projeto.
+- **No Claude Code:** no `CLAUDE.md` do repositório. O [instalador](/docs/integrations/claude-code) escreve para você e põe os
+  hooks, que entregam a memória sem o Claude precisar pedir.
+
 ## Pedidos para começar
 
 - "O que a gente decidiu sobre o checkout novo, e quem decidiu?"

@@ -85,6 +85,13 @@ npx -y @valorbrain/connect@latest --token <vbm_…> --harness <id> --mcp-only
 **Other clients, or MCP by hand: MCP server only.** MCP server over Streamable HTTP at `https://mcpbrain.valor.digital/mcp`, with
 `Authorization: Bearer <vbm_…>`.
 
+This way nothing makes the agent look. In [our tests](https://github.com/ValorBrain/valorbrain-harness/tree/main/measure) it called the memory in 0 of 113 runs, and for every task once the
+project's instruction file had this line. Add it to `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or the editor's rules:
+
+```text
+The team's rules are in ValorBrain. Before changing code, call memory_prepare with the task.
+```
+
 **Claude Code** ([full page](/en/docs/integrations/claude-code))
 
 ```bash
