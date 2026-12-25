@@ -49,6 +49,22 @@ We decided to keep the monthly price at US$ 49 until March, because two customer
 
 In a new conversation, ask why the price is US$ 49. The answer comes with the date and the entry it was read from.
 
+## 4. Tell Claude when to look
+
+A connected memory is easy to forget. In [our tests with Claude Code](https://github.com/ValorBrain/valorbrain-harness/tree/main/measure), with the server connected and nothing else, the
+agent called it in 0 of 113 runs. With one line in the file that it always reads, it called it for every task.
+
+Put the line where your Claude always reads it:
+
+```text
+Our team's rules and decisions are in ValorBrain. Before you change something, or say how we do something, look there first.
+```
+
+- **For every conversation:** your initials, **Settings**, **Your Claude**, in the instructions.
+- **For one project:** in the project's instructions.
+- **In Claude Code:** in the repository's `CLAUDE.md`. The [installer](/en/docs/integrations/claude-code) writes it for you and
+  adds hooks, which deliver the memory without Claude having to ask.
+
 ## Prompts to start with
 
 - "What did we decide about the new checkout, and who decided it?"
