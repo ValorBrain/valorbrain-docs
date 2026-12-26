@@ -40,6 +40,21 @@ O Claude agora tem dois tipos de projeto, e só um deles pode ser compartilhado.
 
 Se o seu projeto tem um **Project coordinator**, threads e o painel **Overview**, ele é do tipo novo, e ninguém mais da organização vai enxergá-lo, não importa a aba em que foi criado. A [página de Projects](https://code.claude.com/docs/en/claude-projects#prerequisites) ainda avisa de uma pegadinha: no Team e no Enterprise, o botão **New project** do chat ou do Cowork também cria projetos clássicos, então o botão sozinho não diz que tipo você vai ganhar. De fora, não dá para saber se o lugar em que o projeto da [#113565](https://github.com/anthropics/claude-code/issues/113565) apareceu é bug; a regra documentada é que o tipo novo tem um dono só.
 
+## Os seus projetos podem se falar, em três planos
+
+Se o problema é que os seus próprios projetos não sabem o que o outro fez, o Claude tem duas configurações para isso.
+Relemos a página da Anthropic em 25/12/2026:
+
+* **Leitura.** Abra o projeto que os outros devem ler e ligue **Let Claude access this project from elsewhere**, em
+  **Project settings > General**. O Claude nos seus outros projetos passa a
+  [ler a conversa, os threads, os arquivos e as instruções dele](https://code.claude.com/docs/en/claude-projects#let-claude-read-another-project).
+* **Mensagens.** Peça a um projeto que avise outro, pelo nome. O Claude
+  [mostra a mensagem antes de enviar](https://code.claude.com/docs/en/claude-projects#message-another-project), na primeira vez ou em todas.
+
+A página dá os dois recursos para Pro, Max e Ultra. Não dá para Team nem Enterprise: ali, dois projetos da mesma pessoa
+dividem o que a tabela abaixo põe em um lugar comum, o repositório ou um conector. Em nenhum plano essas configurações
+alcançam outra pessoa.
+
 ## O que fica com o dono, e onde o time consegue pegar
 
 Um projeto novo não é uma coisa só. Cada parte tem um lugar que o time já alcança, e a maioria desses lugares não custa nada.
