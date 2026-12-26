@@ -1,6 +1,6 @@
 {
   "name": "@valorbrain/cli",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "config": "~/.valorbrain/config.json",
   "default_rest_base_url": "https://valorbrain-api.valor.digital",
   "default_mcp_url": "https://mcpbrain.valor.digital/mcp",
@@ -385,6 +385,35 @@
           "flag": "--keep",
           "type": "bool",
           "description": "leave the temporary copies on disk"
+        }
+      ]
+    },
+    {
+      "name": "crosstalk",
+      "usage": "crosstalk [folder] [--fix [--only memory|connectors|files] [--dry-run]]",
+      "description": "what reaches one project from another in Claude Code on this computer (shared memories, connectors, servers, instructions, files), and the settings that stop it; no account needed",
+      "positionals": "one",
+      "flags": [
+        {
+          "flag": "--fix",
+          "type": "bool",
+          "description": "add the settings that keep the projects apart to each one's .claude/settings.local.json"
+        },
+        {
+          "flag": "--only",
+          "type": "enum",
+          "values": [
+            "memory",
+            "connectors",
+            "files"
+          ],
+          "multiple": true,
+          "description": "with --fix: change only this (repeatable)"
+        },
+        {
+          "flag": "--dry-run",
+          "type": "bool",
+          "description": "with --fix: show the changes, make none"
         }
       ]
     },
