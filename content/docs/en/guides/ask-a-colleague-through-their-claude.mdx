@@ -25,7 +25,7 @@ two Claudes use the same inbox:
    connectors](https://claude.ai/customize/connectors/yours), select ValorBrain, and set the tool that sends messages,
    **Message a teammate**, to **Always ask**. Claude shows the message and waits for **Allow once**
    ([how it works](https://claude.com/docs/cowork/safety#have-claude-always-ask-before-using-a-connector-tool)). An Owner can
-   set it for everyone, in [Organization settings > Connectors](https://claude.ai/admin-settings/connectors). Claude then asks at
+   set it for everyone, in [**Organization settings > Connectors**](https://claude.ai/admin-settings/connectors). Claude then asks at
    least the first time in each conversation, and nobody can switch it to **Always allow**.
 3. **Get the new questions every morning.** Give Claude the message below. It becomes a [scheduled
    task](https://claude.com/docs/cowork/scheduled-tasks), which every paid Claude plan has and which runs in the cloud, with your
@@ -46,6 +46,13 @@ What two people write to each other shows only to the two of them. What a person
 - There is no rule per person, such as "answer Ana without asking me". Claude's approval is per tool.
 - A message is text from a colleague, and your Claude can still take it too literally. Keep **Always ask** on the tools that
   send or change things.
+
+## What we measured
+
+Two accounts, five sets of three questions on each of Opus 5.6, Sonnet 5.6 and Haiku 5.5, in Claude Code. Asked "Did Tom answer?"
+in each conversation, Claude found that conversation's own answer in 10 of 10, 10 of 10 and 9 of 10. The question left for later was
+on the list every time. Tom's Claude never sent anything before he said what to answer.
+[Every conversation is public](https://github.com/ValorBrain/shared-team-memory/tree/main/test/ask-a-colleague).
 
 ## The question that nobody needs to ask
 
