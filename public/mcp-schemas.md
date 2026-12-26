@@ -16,7 +16,7 @@ z.object({
               max_results: z.number().optional(),
               compact: z.boolean().optional().default(true),
               vault: z.string().optional(),
-              expand: z.boolean().optional().describe("Server-side expansion + fusion; default auto"),
+              expand: z.boolean().optional().describe("Default auto"),
               snippet_chars: z.number().optional().default(200),
               budget: z.number().optional(),
               recall_format: z.enum(["json", "markdown"]).optional(),
@@ -24,7 +24,7 @@ z.object({
               collection: z.string().optional().describe("Collection filter (comma-separated)"),
               diverse: z.boolean().optional().describe("Default true: newest near-duplicate wins"),
               include_superseded: z.boolean().optional().describe("true: also return superseded versions"),
-              include_content: z.boolean().optional().describe("Include full `content` per result"),
+              include_content: z.boolean().optional().describe("Full `content`"),
             }),
     }
 ```
@@ -153,7 +153,7 @@ z.object({
               fromLine: z.number().optional(),
               maxLines: z.number().optional(),
               lineNumbers: z.boolean().optional().default(false),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }).refine((v) => Boolean((v.file ?? v.path ?? "").trim()), {
               message: "get requires `file` (or the `path` alias)",
             }).meta({ anyOf: [{ required: ["file"] }, { required: ["path"] }] }),
@@ -175,7 +175,7 @@ z.object({
               maxLines: z.number().optional(),
               maxBytes: z.number().optional().default(10240),
               lineNumbers: z.boolean().optional().default(false),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }).refine((v) => Boolean((v.pattern ?? v.paths ?? v.query ?? "").trim()), {
               message: "multi_get requires `pattern` (or the `paths`/`query` alias)",
             }).meta({ anyOf: [{ required: ["pattern"] }, { required: ["paths"] }, { required: ["query"] }] }),
@@ -190,7 +190,7 @@ USE THIS for 'what else relates to X', 'show me similar docs'. Finds k-NN vector
 z.object({
               file: z.string().describe("Path of reference document"),
               limit: z.number().optional().default(5),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -201,7 +201,7 @@ Refresh all collections from the database. Detects stale embeddings and re-embed
 
 ```
 z.object({
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -391,7 +391,7 @@ Detailed index statistics with content type distribution, staleness info, and me
 
 ```
 z.object({
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -404,7 +404,7 @@ Build temporal and semantic graphs for MAGMA multi-graph memory. Run after index
 z.object({
               graph_types: z.array(z.enum(['temporal', 'semantic', 'all'])).optional().default(['all']),
               semantic_threshold: z.number().optional().default(0.7).describe("Similarity threshold for semantic edges (0.0-1.0)"),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -418,7 +418,7 @@ z.object({
               docid: z.string().describe("Docid (#bae0dd) or row id (id:850559)"),
               direction: z.enum(['causes', 'caused_by', 'both']).optional().default('both').describe("Direction: 'causes' (outbound), 'caused_by' (inbound), or 'both'"),
               depth: z.number().optional().default(5).describe("Maximum traversal depth (1-10)"),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -434,7 +434,7 @@ z.object({
               direction: z.enum(["outgoing", "incoming", "both"]).optional().default("both").describe("Relationship direction"),
               max_hops: z.number().int().min(1).max(4).optional().describe("Graph traversal depth (1=star only, 2-3=multihop). Default from VALORBRAIN_KG_MAX_HOPS (2)."),
               limit: z.number().int().min(1).max(KG_QUERY_MAX_LIMIT).optional().describe(`Max facts returned, closest hops first (default ${KG_QUERY_DEFAULT_LIMIT}, max ${KG_QUERY_MAX_LIMIT}). A hub entity has tens of thousands of 2-hop facts; when the answer says it was truncated, raise this or narrow with direction / max_hops=1.`),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -449,7 +449,7 @@ z.object({
               predicate: z.string().describe("Predicate (e.g. depends_on, runs_on)"),
               object: z.string().optional().describe("Object entity name or canonical ID"),
               object_literal: z.string().optional().describe("Object literal value (mutually exclusive with object)"),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -462,7 +462,7 @@ Get the evolution timeline for a memory document, showing how its keywords and c
 z.object({
               docid: z.string().describe("Docid (#bae0dd) or row id (id:850559)"),
               limit: z.number().optional().default(10).describe("Maximum number of evolution entries to return (1-100)"),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -477,7 +477,7 @@ z.object({
               before: z.number().optional().default(5).describe("Number of documents to show before the focus (1-20)"),
               after: z.number().optional().default(5).describe("Number of documents to show after the focus (1-20)"),
               same_collection: z.boolean().optional().default(false).describe("Constrain to same collection (like session scoping)"),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -503,7 +503,7 @@ Show document lifecycle statistics: active, archived, forgotten, pinned, snoozed
 
 ```
 z.object({
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
               candidates_limit: z.number().optional().default(10).describe("how many pin/snooze candidates to list (0 = counts only, max 100)"),
             }),
     }
@@ -642,7 +642,7 @@ z.object({
               // FB-0162: memory_retrieve uses `query`. An agent that reaches
               // for memory_prepare with the same vocabulary should not have to
               // rediscover `message`. Accept `query` as an alias; require one.
-              message: z.string().optional().describe("User message to prepare context for"),
+              message: z.string().optional().describe("User message"),
               query: z.string().optional(),
               surface_id: z.string().optional(),
               collection: z.string().optional(),
@@ -694,13 +694,13 @@ Record/verify procedural lesson (dedupes surface_id+content; verify=true bumps f
 
 ```
 z.object({
-              surface_id: z.string().describe("Target surface"),
-              content: z.string().describe("What to do / avoid"),
+              surface_id: z.string(),
+              content: z.string(),
               evidence: z.string().optional(),
               episode_id: z.string().optional(),
               verify: z.boolean().optional().default(false),
               approve_lesson_id: z.string().optional().describe("Approve pending candidate; content refines text"),
-              retire_lesson_id: z.string().optional().describe("Retire a lesson by id instead of recording (sets status invalidated/superseded/archived)"),
+              retire_lesson_id: z.string().optional().describe("Retire this lesson instead of recording"),
               retire_status: z.enum(["invalidated", "superseded", "archived"]).optional(),
               retire_reason: z.string().optional(),
               vault: z.string().optional(),
@@ -715,11 +715,11 @@ List procedural lessons for the tenant, filtered by surface or min follow-throug
 ```
 z.object({
               surface_id: z.string().optional(),
-              min_score: z.number().optional().describe("Minimum follow_through_score (0–1)"),
+              min_score: z.number().optional().describe("0–1"),
               status: z.enum(["pending", "active", "superseded", "invalidated", "archived"]).optional(),
               since: z.string().optional(),
               until: z.string().optional(),
-              content_chars: z.number().optional().default(0).describe("Truncate content/evidence to N chars (0 = full)"),
+              content_chars: z.number().optional().default(0).describe("Max chars (0 = full)"),
               limit: z.number().optional().default(20),
               vault: z.string().optional(),
             }),
@@ -776,7 +776,7 @@ z.object({
 
 ## keyed_facts_as_of
 
-Latest value per fact_key where as_of <= YYYY-MM-DD (filter: keys, prefix, pattern *).
+Latest value per fact_key where as_of <= YYYY-MM-DD (filter: keys, prefix, pattern *). format=compact: a line per fact. value_offset/value_chars page a long value.
 
 ```
 z.object({
@@ -785,6 +785,9 @@ z.object({
               prefix: z.string().optional(),
               pattern: z.string().optional(),
               limit: z.number().int().min(1).max(AS_OF_MAX_LIMIT).optional(),
+              format: z.enum(["json", "compact"]).optional(),
+              value_offset: z.number().int().min(0).max(10_000_000).optional(),
+              value_chars: z.number().int().min(1).max(FACT_VALUE_PART_MAX_CHARS).optional(),
               vault: z.string().optional(),
             }).strict(),
     }
@@ -792,13 +795,14 @@ z.object({
 
 ## upsert_keyed_fact
 
-Write dated fact (fact_key, fact_value, as_of YYYY-MM-DD; authority=human needs human_order). Action: record|check|retire|proposals|approve|decline (id+human_order).
+Write dated fact (fact_key, fact_value, as_of YYYY-MM-DD; valid_until = last day; authority=human needs human_order). Action: record|check|retire|proposals|approve|decline (id+human_order).
 
 ```
 z.object({
               fact_key: z.string().optional(),
               fact_value: z.string().optional(),
               as_of: z.string().optional(),
+              valid_until: z.string().optional(),
               evidence: z.string().optional(),
               source_doc_ids: z.array(z.string()).optional(),
               authority: z.enum(["human", "designated", "agent", "import"]).optional(),
@@ -888,7 +892,7 @@ DEPRECATED — use memory_arcs with action list. List narrative arcs (goal-orien
 ```
 z.object({
               status: z.enum(["active", "completed", "paused"]).optional().describe("Filter by status: active | completed | paused"),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -902,7 +906,7 @@ z.object({
               query: z.string().optional().describe("Search archived docs by keyword to find what to restore"),
               collection: z.string().optional().describe("Restore all archived docs from a specific collection"),
               all: z.boolean().optional().default(false).describe("Restore ALL archived documents"),
-              vault: z.string().optional().describe("Named vault (omit for default vault)"),
+              vault: z.string().optional().describe("Omit for default vault"),
             }),
     }
 ```
@@ -1230,7 +1234,7 @@ Pull a human teammate into the conversation NOW via their messaging channel. For
 ```
 z.object({
               to: z.string().describe("Name, role, or 'manager'/'lead'/'human'"),
-              title: z.string().min(3).max(200).describe("What you need"),
+              title: z.string().min(3).max(200),
               body: z.string().optional(),
               priority: z.enum(["normal", "high", "critical"]).default("normal"),
               vault: z.string().optional(),

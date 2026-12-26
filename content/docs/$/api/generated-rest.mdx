@@ -8,7 +8,7 @@ description: "REST reference generated from the engine's public OpenAPI and rebu
 Source: `https://valorbrain-api.valor.digital/openapi.json (public client routes, generated from routes[])`. Public base: `https://valorbrain-api.valor.digital`.
 The engine publishes its client routes; admin and operations routes are not part of the public contract.
 
-**37 operations** across 9 tags.
+**38 operations** across 10 tags.
 
 ## Agents
 
@@ -288,6 +288,171 @@ post:
                 type: string
     '400':
       $ref: '#/components/responses/BadRequest'
+    '401':
+      $ref: '#/components/responses/Unauthorized'
+```
+
+## Ask
+
+### `POST /ask`
+
+RAG chat with LLM answer and source citations — Retrieve relevant context, run through LLM reasoning, and return a grounded answer with source citations. Supports streaming (SSE).
+
+<dl>
+<dt>Auth</dt>
+<dd>bearer</dd>
+<dt>Params</dt>
+<dd>`None`</dd>
+<dt>Body</dt>
+<dd>object( `query`* (string), `collection` (string), `format` (enum(json, stream)), `include_thinking` (boolean), `language` (enum(auto, en, pt, es)), `limit` (integer), `session_id` (string), `history` (array[object( `role`* (enum(user, assistant)), `content`* (string) )]) )</dd>
+<dt>operationId</dt>
+<dd>`ask`</dd>
+</dl>
+
+```yaml
+post:
+  operationId: ask
+  summary: RAG chat with LLM answer and source citations
+  description: 'Retrieve relevant context, run through LLM reasoning, and return a
+    grounded answer with source citations. Supports streaming (SSE).
+
+    '
+  tags:
+  - Ask
+  parameters:
+  - $ref: '#/components/parameters/TenantIdHeader'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required:
+          - query
+          properties:
+            query:
+              type: string
+              description: User question (non-empty)
+            collection:
+              type: string
+              description: Filter to collection (comma-separated list is split)
+            format:
+              type: string
+              enum:
+              - json
+              - stream
+              default: json
+              description: '`stream` answers `text/event-stream` (see the 200 response)
+
+                '
+            include_thinking:
+              type: boolean
+              description: Include reader reasoning details
+            language:
+              type: string
+              enum:
+              - auto
+              - en
+              - pt
+              - es
+              default: auto
+              description: Answer language; `auto` detects it from the question
+            limit:
+              type: integer
+              default: 10
+              maximum: 20
+              description: Max source documents to retrieve
+            session_id:
+              type: string
+              description: Or X-Session-ID header
+            history:
+              type: array
+              description: Prior turns; current question goes in query
+              items:
+                type: object
+                required:
+                - role
+                - content
+                properties:
+                  role:
+                    type: string
+                    enum:
+                    - user
+                    - assistant
+                  content:
+                    type: string
+  responses:
+    '200':
+      description: 'RAG answer. When format=json, returns JSON with answer and sources.
+        When format=stream, returns text/event-stream.
+
+        '
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              answer:
+                type: string
+              sources:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AskSource'
+              query:
+                type: string
+              language:
+                type: string
+                enum:
+                - en
+                - pt
+                - es
+              model:
+                type: string
+              thinking:
+                type: object
+                description: Reader reasoning; only with `include_thinking`
+              latency_ms:
+                type: integer
+              session_id:
+                type: string
+              effective_query:
+                type: string
+                description: Query used for retrieval (differs on follow-ups)
+              is_follow_up:
+                type: boolean
+              disposition:
+                type: string
+                enum:
+                - answered
+                - abstained
+                - clarification_required
+                description: 'What the answer is (FB-0221 phase 3): `clarification_required`
+                  when an open conflict about the question''s subject was delivered
+                  (the reader states both values and asks which one holds), `abstained`
+                  when nothing was retrieved, else `answered`.
+
+                  '
+              conflicts:
+                type: array
+                description: 'The open conflicts about the question''s subject the
+                  caller may read, at most 3; omitted when there are none (`VALORBRAIN_CONFLICT_ANNOTATE=false`
+                  turns them off).
+
+                  '
+                items:
+                  $ref: '#/components/schemas/OpenConflict'
+        text/event-stream:
+          schema:
+            type: string
+            description: 'Server-sent events, each a `data: <json>` line followed
+              by a blank line. The first is `{"type":"sources","sources":[AskSource],
+              "disposition":…}`, with `conflicts` when there are any; then `{"type":"token","content":"…"}`
+              for each piece of the answer (reasoning blocks are left out); the stream
+              ends with `{"type":"done","latency_ms":…}`, or with `{"type":"error","error":"…"}`
+              when the model fails. A question that finds nothing answers JSON (`disposition:
+              abstained`) even with `format: stream`.
+
+              '
     '401':
       $ref: '#/components/responses/Unauthorized'
 ```
@@ -2220,7 +2385,7 @@ Hybrid search (BM25 + vector + rerank) — Full hybrid search: BM25 and dense ve
 <dt>Params</dt>
 <dd>`None`</dd>
 <dt>Body</dt>
-<dd>object( `query`* (string), `collection` (string), `limit` (integer), `order` (enum(relevance, event_time)), `intent` (string), `expand` (boolean), `self_correct` (boolean), `mode` (enum(auto, keyword, semantic, hybrid)), `compact` (boolean), `profile` (enum(speed, balanced, deep)), `explain` (boolean) )</dd>
+<dd>object( `query`* (string), `collection` (string), `limit` (integer), `order` (enum(relevance, event_time)), `intent` (string), `expand` (boolean), `self_correct` (boolean), `mode` (enum(auto, keyword, semantic, hybrid, complex, discovery, timeline, causal)), `compact` (boolean), `profile` (enum(speed, balanced, deep)), `explain` (boolean), `diverse` (boolean), `include_superseded` (boolean), `include_content` (boolean), `timing` (boolean), `rerank_top_k` (integer) )</dd>
 <dt>operationId</dt>
 <dd>`search`</dd>
 </dl>
@@ -2264,9 +2429,13 @@ post:
               enum:
               - relevance
               - event_time
-              description: Delivery order of the final set
+              description: 'Delivery order of the final set. `event_time` keeps the
+                same documents and sorts them oldest to newest by event time.
+
+                '
             intent:
               type: string
+              description: Hint passed to query expansion
             expand:
               type: boolean
               description: Force HyDE expansion on/off
@@ -2280,18 +2449,76 @@ post:
               - keyword
               - semantic
               - hybrid
+              - complex
+              - discovery
+              - timeline
+              - causal
+              default: auto
+              description: '`keyword` runs the lexical leg only (as does `auto` for
+                a query of up to 3 words, falling through to hybrid when it finds
+                nothing); `semantic` the vector leg only; the others run the hybrid
+                route. `complex`, `discovery`, `timeline` and `causal` are accepted
+                for parity with /retrieve, where they route differently. Any other
+                value runs as `auto`.
+
+                '
             compact:
               type: boolean
               default: true
+              description: '`false` returns the full result shape (`body`, `confidence`,
+                `revision`, `temporalCategory`, `validUntil`)
+
+                '
             profile:
               type: string
               enum:
               - speed
               - balanced
               - deep
+              description: 'Speed profile for this call. `speed` skips the cross-encoder
+                rerank unless `rerank_top_k` is above 0.
+
+                '
             explain:
               type: boolean
-              description: Attach retrieval channels per hit
+              description: Attach retrieval channels per hit and an `explain` block
+            diverse:
+              type: boolean
+              default: true
+              description: 'Near-duplicate filter (MMR). Among near-identical versions
+                the newest stays on top and the others move down. `false` returns
+                plain relevance order.
+
+                '
+            include_superseded:
+              type: boolean
+              default: false
+              description: 'A document replaced by a current, visible successor is
+                left out by default. `true` brings the history back, each item with
+                `superseded_by` / `supersedes`.
+
+                '
+            include_content:
+              type: boolean
+              default: false
+              description: Add `content` (the whole document) to each result; the
+                snippet stays
+            timing:
+              type: boolean
+              default: false
+              description: 'Add a `timing` object with per-stage milliseconds and
+                candidate counts (also on with the `X-Search-Timing: 1` header)
+
+                '
+            rerank_top_k:
+              type: integer
+              minimum: 0
+              maximum: 100
+              description: 'Cross-encoder rerank window for this call, overriding
+                the engine default; clamped to 0..100 and to the candidate pool. 0
+                turns the rerank off.
+
+                '
   responses:
     '200':
       description: Search results
@@ -2308,6 +2535,21 @@ post:
                 type: string
               mode:
                 type: string
+              count:
+                type: integer
+              retrieval:
+                type: object
+                description: '`requested_limit`, `effective_limit`, `candidates_found`,
+                  `returned` and `truncated`, so a short list can be told apart from
+                  "this is everything"
+
+                  '
+              timing:
+                type: object
+                description: Per-stage milliseconds and counts; only with `timing`
+              explain:
+                type: object
+                description: Retrieval engine and channels; only with `explain`
     '400':
       $ref: '#/components/responses/BadRequest'
     '401':
