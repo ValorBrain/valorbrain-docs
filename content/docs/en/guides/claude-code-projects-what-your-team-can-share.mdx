@@ -40,6 +40,21 @@ Claude now has two kinds of project, and only one of them can be shared.
 
 If your project has a **Project coordinator**, threads and an **Overview** pane, it is the new kind, and nobody else in your organization will see it, whatever tab it was created from. The [Projects page](https://code.claude.com/docs/en/claude-projects#prerequisites) adds a trap: on Team and Enterprise, a **New project** button in chat or Cowork creates classic projects too, so the button alone does not tell you which kind you are about to get. We can't tell from outside whether the tab placement in [#113565](https://github.com/anthropics/claude-code/issues/113565) is a bug; the documented rule is that the new kind has one owner.
 
+## Your own projects can reach each other, on three plans
+
+If the problem is that your own projects don't know about each other's work, Claude has two settings for it. We read
+Anthropic's page again on December 25, 2026:
+
+* **Reading.** Open the project you want the others to read and turn on **Let Claude access this project from elsewhere**,
+  in **Project settings > General**. Claude in your other projects can then
+  [read its conversation, threads, files and instructions](https://code.claude.com/docs/en/claude-projects#let-claude-read-another-project).
+* **Messages.** Ask one project to tell another something, by name. Claude
+  [shows you the message before it goes](https://code.claude.com/docs/en/claude-projects#message-another-project), the first time or every time.
+
+The page gives both for Pro, Max and Ultra. It doesn't give them for Team or Enterprise, so there two projects of the
+same person share what the table below puts in a common place: the repository, or a connector. On any plan, neither
+setting reaches another person.
+
 ## What stays with the owner, and where the team can get it
 
 A new project is not one thing. Each part has a place the team can already reach, and most of those places cost nothing.
