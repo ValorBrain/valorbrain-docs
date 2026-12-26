@@ -130,6 +130,24 @@ plays again with one line in `AGENTS.md`, so that you see the difference. To tes
 put the second agent in another repository: `--to ../billing --memory valorbrain`.
 [How it works, and what it touches](https://github.com/ValorBrain/agent-telephone).
 
+## Do your projects mix?
+
+`crosstalk` shows what reaches one project from another in Claude Code, on your computer. It needs no account, and
+sends nothing.
+
+```bash
+npx -y @valorbrain/cli crosstalk ~/clients                   # only reads
+npx -y @valorbrain/cli crosstalk ~/clients --fix --dry-run   # shows what it would change
+npx -y @valorbrain/cli crosstalk ~/clients --fix             # changes it
+```
+
+It lists the folders that share one memory because their names collide (`acme/api` and `acme-api` do), your claude.ai
+connectors, the servers and instructions that load in every project, and the projects from which Claude can read
+outside. `--fix` writes to each project's `.claude/settings.local.json`, keeps what is in it, and has Git ignore the
+file. It leaves servers and `CLAUDE.md` files alone. `--only memory`, `connectors` or `files` changes just that one.
+Tested on Claude Code 2.1.358.
+[What crosses from one client to another, and why](https://valorbrain.si/blog/claude-code-for-agencies-keep-clients-apart/).
+
 ## Environment variables
 
 | Variable | Value | Use |
