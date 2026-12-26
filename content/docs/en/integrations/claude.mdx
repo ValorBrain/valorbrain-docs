@@ -49,18 +49,24 @@ We decided to keep the monthly price at US$ 49 until March, because two customer
 
 In a new conversation, ask why the price is US$ 49. The answer comes with the date and the entry it was read from.
 
-## 4. Tell Claude when to look
+## 4. Tell Claude to look, and to save
 
 How much Claude needs this depends on the model. In [our tests with Claude Code](https://valorbrain.si/blog/claude-code-does-not-use-mcp-server/), with the server connected and nothing else, Opus 5.6 called the memory in 14 of 15 runs, and
-Opus 5.5 in 1 of 15. With one line in the file that it always reads, both called it in every run.
+Opus 5.5 in 1 of 15. Saving is the same. When a person mentioned a decision in the middle of another request, Opus 5.6 and
+Sonnet 5.6 saved it in 15 of 15 runs, and Haiku 5.5 in 8. With the text below, Haiku saved it in all 15, and the Claude of a
+colleague used the new decision in 14 runs instead of 6
+([the test](https://github.com/ValorBrain/shared-team-memory/tree/main/test/company-brain)).
 
-Put the line where your Claude always reads it:
+Put it where your Claude always reads it:
 
 ```text
-Our team's rules and decisions are in ValorBrain. Before you change something, or say how we do something, look there first.
+Our team shares its memory in ValorBrain. Before you start on something, look up there what was decided about it. When a person tells you a decision, save it there in the same turn, with who decided: your own memory does not reach the rest of the team.
 ```
 
-- **For every conversation:** your initials, **Settings**, **Your Claude**, in the instructions.
+- **For everyone at once, on Team and Enterprise:** an Owner pastes it in [Organization settings > Organization and
+  access](https://claude.ai/admin-settings/organization), under **Organization instructions**. It reaches chat, Cowork and Claude
+  Code, and [may take up to an hour](https://support.claude.com/en/articles/14546867-set-organization-instructions).
+- **For all of your own conversations:** your initials, **Settings**, **Your Claude**, in the instructions.
 - **For one project:** in the project's instructions.
 - **In Claude Code:** in the repository's `CLAUDE.md`. The [installer](/en/docs/integrations/claude-code) writes it for you and
   adds hooks, which deliver the memory without Claude having to ask.
