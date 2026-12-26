@@ -9,9 +9,28 @@ one source, [connect.md](https://valorbrain.com.br/connect.md); the
 [Quickstart](/en/docs/quickstart) repeats them.
 
 - **Transport:** Streamable HTTP
-- **Endpoint:** `https://mcpbrain.valor.digital/mcp`
+- **Endpoint:** `https://mcpbrain.valor.digital/mcp?profile=team` (see [the two addresses](#two-addresses))
 - **Auth:** `Authorization: Bearer <vbm_…>` **or** OAuth 2.1 (dynamic client registration)
 - **Protocol:** `2025-11-25` (see the [server card](https://valorbrain.valor.digital/.well-known/mcp/server-card.json))
+
+## Two addresses [#two-addresses]
+
+| Address | Tools | For |
+|---|---|---|
+| `https://mcpbrain.valor.digital/mcp?profile=team` | 15: task context, search, dated facts, saving, tasks and the team | The default for every new install. The set for day-to-day work. |
+| `https://mcpbrain.valor.digital/mcp` | Every tool in the token's toolset (36 in `agent`, the default for a new token), with the full contract | Anyone who wants every tool. |
+
+- An existing install does not change. Whoever wired `/mcp` stays on it, and
+  `@valorbrain/connect` keeps the address already in the config when it runs
+  again or upgrades.
+- For the full set, put `https://mcpbrain.valor.digital/mcp` in the client
+  config, or run `npx -y @valorbrain/connect@latest --profile full`
+  (`--profile team` switches back).
+- The Hermes and Z Code memory plugins use tools the team address does not
+  have; they stay on `/mcp`.
+- The token's scopes apply on both addresses: a read-only token does not see
+  the tools that write.
+- In a shell command, quote the address: in zsh, `?` is a wildcard.
 
 ## The token: `vbm_` only
 
@@ -41,36 +60,36 @@ and where to create a `vbm_` token.
 **Claude Code**
 
 ```bash
-claude mcp add --transport http --scope user valorbrain https://mcpbrain.valor.digital/mcp --header "Authorization: Bearer <vbm_…>"
+claude mcp add --transport http --scope user valorbrain "https://mcpbrain.valor.digital/mcp?profile=team" --header "Authorization: Bearer <vbm_…>"
 ```
 
 **Codex**
 
 ```bash
 export VALORBRAIN_MCP_TOKEN=<vbm_…>
-codex mcp add valorbrain --url https://mcpbrain.valor.digital/mcp --bearer-token-env-var VALORBRAIN_MCP_TOKEN
+codex mcp add valorbrain --url "https://mcpbrain.valor.digital/mcp?profile=team" --bearer-token-env-var VALORBRAIN_MCP_TOKEN
 ```
 
 **Gemini CLI** — `~/.gemini/settings.json`
 
 ```json
-{"mcpServers":{"valorbrain":{"httpUrl":"https://mcpbrain.valor.digital/mcp","headers":{"Authorization":"Bearer <vbm_…>"}}}}
+{"mcpServers":{"valorbrain":{"httpUrl":"https://mcpbrain.valor.digital/mcp?profile=team","headers":{"Authorization":"Bearer <vbm_…>"}}}}
 ```
 
 **Cursor** — `~/.cursor/mcp.json`
 
 ```json
-{"mcpServers":{"valorbrain":{"url":"https://mcpbrain.valor.digital/mcp","headers":{"Authorization":"Bearer <vbm_…>"}}}}
+{"mcpServers":{"valorbrain":{"url":"https://mcpbrain.valor.digital/mcp?profile=team","headers":{"Authorization":"Bearer <vbm_…>"}}}}
 ```
 
 **VS Code** — `.vscode/mcp.json`
 
 ```json
-{"servers":{"valorbrain":{"type":"http","url":"https://mcpbrain.valor.digital/mcp","headers":{"Authorization":"Bearer <vbm_…>"}}}}
+{"servers":{"valorbrain":{"type":"http","url":"https://mcpbrain.valor.digital/mcp?profile=team","headers":{"Authorization":"Bearer <vbm_…>"}}}}
 ```
 
 **claude.ai / Claude Desktop** — Settings → Connectors → Add custom connector →
-URL `https://mcpbrain.valor.digital/mcp`. Sign-in is OAuth; there is no token
+URL `https://mcpbrain.valor.digital/mcp?profile=team`. Sign-in is OAuth; there is no token
 to paste.
 
 ## OAuth 2.1

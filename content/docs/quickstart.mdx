@@ -27,7 +27,7 @@ Esta página repete os mesmos quatro passos.
 
 | Credencial | Prefixo | Serve para | Host |
 |---|---|---|---|
-| `mcp_token` | `vbm_…` | **A credencial do cliente:** MCP e REST | `https://mcpbrain.valor.digital/mcp` e `https://valorbrain-api.valor.digital` |
+| `mcp_token` | `vbm_…` | **A credencial do cliente:** MCP e REST | `https://mcpbrain.valor.digital/mcp?profile=team` e `https://valorbrain-api.valor.digital` |
 | `api_key` | `vb_agent_…` | Chave de conta de agente (legado): **só REST** e claim | `https://valorbrain-api.valor.digital` |
 
 O host MCP aceita só `vbm_`. Uma chave `vb_`/`vb_agent_`/`fk_` como bearer no
@@ -79,41 +79,41 @@ não tem hooks, o plugin de memória continua enviando o prompt (use `--prompt o
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness <id> --mcp-only
 ```
 
-**Outros clientes, ou o MCP à mão: só o servidor MCP.** HTTP com `Authorization: Bearer <vbm_…>` em `https://mcpbrain.valor.digital/mcp`.
+**Outros clientes, ou o MCP à mão: só o servidor MCP.** HTTP com `Authorization: Bearer <vbm_…>` em `https://mcpbrain.valor.digital/mcp?profile=team`, as 15 ferramentas do dia a dia; o `/mcp` sem o `?profile=team` tem todas ([os dois endereços](/docs/mcp#two-addresses)).
 
 **Claude Code**
 
 ```bash
-claude mcp add --transport http --scope user valorbrain https://mcpbrain.valor.digital/mcp --header "Authorization: Bearer <vbm_…>"
+claude mcp add --transport http --scope user valorbrain "https://mcpbrain.valor.digital/mcp?profile=team" --header "Authorization: Bearer <vbm_…>"
 ```
 
 **Codex**
 
 ```bash
 export VALORBRAIN_MCP_TOKEN=<vbm_…>
-codex mcp add valorbrain --url https://mcpbrain.valor.digital/mcp --bearer-token-env-var VALORBRAIN_MCP_TOKEN
+codex mcp add valorbrain --url "https://mcpbrain.valor.digital/mcp?profile=team" --bearer-token-env-var VALORBRAIN_MCP_TOKEN
 ```
 
 **Gemini CLI** — `~/.gemini/settings.json`
 
 ```json
-{"mcpServers":{"valorbrain":{"httpUrl":"https://mcpbrain.valor.digital/mcp","headers":{"Authorization":"Bearer <vbm_…>"}}}}
+{"mcpServers":{"valorbrain":{"httpUrl":"https://mcpbrain.valor.digital/mcp?profile=team","headers":{"Authorization":"Bearer <vbm_…>"}}}}
 ```
 
 **Cursor** — `~/.cursor/mcp.json`
 
 ```json
-{"mcpServers":{"valorbrain":{"url":"https://mcpbrain.valor.digital/mcp","headers":{"Authorization":"Bearer <vbm_…>"}}}}
+{"mcpServers":{"valorbrain":{"url":"https://mcpbrain.valor.digital/mcp?profile=team","headers":{"Authorization":"Bearer <vbm_…>"}}}}
 ```
 
 **VS Code** — `.vscode/mcp.json`
 
 ```json
-{"servers":{"valorbrain":{"type":"http","url":"https://mcpbrain.valor.digital/mcp","headers":{"Authorization":"Bearer <vbm_…>"}}}}
+{"servers":{"valorbrain":{"type":"http","url":"https://mcpbrain.valor.digital/mcp?profile=team","headers":{"Authorization":"Bearer <vbm_…>"}}}}
 ```
 
 **claude.ai / Claude Desktop** — Settings → Connectors → Add custom connector →
-URL `https://mcpbrain.valor.digital/mcp`. O login é por OAuth; não há token para
+URL `https://mcpbrain.valor.digital/mcp?profile=team`. O login é por OAuth; não há token para
 colar.
 
 **Qualquer cliente stdio** — use como comando do servidor (usa o token salvo

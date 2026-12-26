@@ -109,7 +109,7 @@ ValorBrain is a memory server for teams of agents, reached over MCP from Claude 
 
 Two things it does touch here.
 
-Its own connection has the same choice. The HTTP setup, `https://mcpbrain.valor.digital/mcp`, has no copy on the machine. The stdio alternative on our [Claude Code page](/en/docs/integrations/claude-code) is `npx -y @valorbrain/cli@latest mcp`, which suits a one-person install. If your team commits the stdio line, pin the exact version: `npx -y @valorbrain/cli@0.3.1 mcp` (0.3.1 is `latest` on npm as of December 17, 2026).
+Its own connection has the same choice. The HTTP setup, `https://mcpbrain.valor.digital/mcp?profile=team`, has no copy on the machine. The stdio alternative on our [Claude Code page](/en/docs/integrations/claude-code) is `npx -y @valorbrain/cli@latest mcp`, which suits a one-person install. If your team commits the stdio line, pin the exact version: `npx -y @valorbrain/cli@0.3.1 mcp` (0.3.1 is `latest` on npm as of December 17, 2026).
 
 And the team's decision about a server is a fact with a date. When the pin moves, one call records it where every agent on every machine reads it, instead of a line in one repository's `CLAUDE.md`:
 

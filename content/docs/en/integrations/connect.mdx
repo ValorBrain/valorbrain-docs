@@ -29,7 +29,7 @@ The JSON output carries:
 | Field | What it is |
 |---|---|
 | `mcp_token` | The `vbm_…` token. Shown only in this response; the CLI saves it in `~/.valorbrain/config.json`. |
-| `mcp_url` | `https://mcpbrain.valor.digital/mcp` |
+| `mcp_url` | `https://mcpbrain.valor.digital/mcp?profile=team` |
 | `api_key` | Agent account key `vb_agent_…` (legacy): REST and the claim only. On the MCP it gets `401 wrong_credential_type`. |
 
 Unclaimed, both credentials expire after 30 days; see
@@ -43,7 +43,7 @@ themselves through the contract headers (`X-Source-Agent`, `X-Run-Kind`,
 and integration kinds exist for systems without a person.
 
 **No token to paste (OAuth):** claude.ai, ChatGPT and Cursor take the MCP URL
-as a custom connector, `https://mcpbrain.valor.digital/mcp`. The client
+as a custom connector, `https://mcpbrain.valor.digital/mcp?profile=team`. The client
 discovers the authorization server, you consent in the app, and the client
 receives its own `vbm_`. Skip to step 3.
 
@@ -82,8 +82,9 @@ which has no hooks, the memory plugin keeps sending the prompt (use `--prompt of
 npx -y @valorbrain/connect@latest --token <vbm_…> --harness <id> --mcp-only
 ```
 
-**Other clients, or MCP by hand: MCP server only.** MCP server over Streamable HTTP at `https://mcpbrain.valor.digital/mcp`, with
-`Authorization: Bearer <vbm_…>`.
+**Other clients, or MCP by hand: MCP server only.** MCP server over Streamable HTTP at `https://mcpbrain.valor.digital/mcp?profile=team`, with
+`Authorization: Bearer <vbm_…>`: the 15 day-to-day tools. `/mcp` without `?profile=team` has every tool
+([the two addresses](/en/docs/mcp#two-addresses)).
 
 This way it is up to the model to look. In [our tests with Claude Code](https://valorbrain.si/blog/claude-code-does-not-use-mcp-server/), Opus 5.6 called the memory on its own in 14 of 15 runs, Opus 5.5 in 1 of 15 and Haiku 4.5 in none of 30. With a line in the
 project's instruction file, every model but Haiku 4.5 did in 15 of 15. This one names the tool to call, which took Haiku 4.5 to 11 of 15. Add it to `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or the editor's rules:
@@ -95,36 +96,36 @@ The team's rules are in ValorBrain. Before changing code, call memory_prepare wi
 **Claude Code** ([full page](/en/docs/integrations/claude-code))
 
 ```bash
-claude mcp add --transport http --scope user valorbrain https://mcpbrain.valor.digital/mcp --header "Authorization: Bearer <vbm_…>"
+claude mcp add --transport http --scope user valorbrain "https://mcpbrain.valor.digital/mcp?profile=team" --header "Authorization: Bearer <vbm_…>"
 ```
 
 **Codex** ([full page](/en/docs/integrations/codex))
 
 ```bash
 export VALORBRAIN_MCP_TOKEN=<vbm_…>
-codex mcp add valorbrain --url https://mcpbrain.valor.digital/mcp --bearer-token-env-var VALORBRAIN_MCP_TOKEN
+codex mcp add valorbrain --url "https://mcpbrain.valor.digital/mcp?profile=team" --bearer-token-env-var VALORBRAIN_MCP_TOKEN
 ```
 
 **Gemini CLI** ([full page](/en/docs/integrations/gemini)): `~/.gemini/settings.json`
 
 ```json
-{"mcpServers":{"valorbrain":{"httpUrl":"https://mcpbrain.valor.digital/mcp","headers":{"Authorization":"Bearer <vbm_…>"}}}}
+{"mcpServers":{"valorbrain":{"httpUrl":"https://mcpbrain.valor.digital/mcp?profile=team","headers":{"Authorization":"Bearer <vbm_…>"}}}}
 ```
 
 **Cursor** ([full page](/en/docs/integrations/cursor)): `~/.cursor/mcp.json`
 
 ```json
-{"mcpServers":{"valorbrain":{"url":"https://mcpbrain.valor.digital/mcp","headers":{"Authorization":"Bearer <vbm_…>"}}}}
+{"mcpServers":{"valorbrain":{"url":"https://mcpbrain.valor.digital/mcp?profile=team","headers":{"Authorization":"Bearer <vbm_…>"}}}}
 ```
 
 **VS Code** ([full page](/en/docs/integrations/vscode)): `.vscode/mcp.json`
 
 ```json
-{"servers":{"valorbrain":{"type":"http","url":"https://mcpbrain.valor.digital/mcp","headers":{"Authorization":"Bearer <vbm_…>"}}}}
+{"servers":{"valorbrain":{"type":"http","url":"https://mcpbrain.valor.digital/mcp?profile=team","headers":{"Authorization":"Bearer <vbm_…>"}}}}
 ```
 
 **claude.ai / Claude Desktop:** Settings → Connectors → Add custom connector →
-URL `https://mcpbrain.valor.digital/mcp`. Sign-in is by OAuth; there is no
+URL `https://mcpbrain.valor.digital/mcp?profile=team`. Sign-in is by OAuth; there is no
 token to paste. Details in [Connectors](/en/docs/integrations/connectors).
 
 **Any stdio-only client:** use this as the server command (it uses the token

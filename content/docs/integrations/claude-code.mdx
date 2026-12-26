@@ -23,7 +23,7 @@ MCP ela volta `401 wrong_credential_type`. Com conta, crie o token em
 ## 2. Conecte
 
 ```bash
-claude mcp add --transport http --scope user valorbrain https://mcpbrain.valor.digital/mcp --header "Authorization: Bearer <vbm_…>"
+claude mcp add --transport http --scope user valorbrain "https://mcpbrain.valor.digital/mcp?profile=team" --header "Authorization: Bearer <vbm_…>"
 ```
 
 Alternativa stdio (usa o token salvo pelo `init`):

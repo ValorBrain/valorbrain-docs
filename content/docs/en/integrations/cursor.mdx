@@ -10,7 +10,7 @@ Full steps: [connect.md](https://valorbrain.com.br/connect.md) ·
 
 ## One click, then sign in
 
-**[Add to Cursor](https://cursor.com/install-mcp?name=valorbrain&config=eyJ1cmwiOiJodHRwczovL21jcGJyYWluLnZhbG9yLmRpZ2l0YWwvbWNwIn0%3D)**
+**[Add to Cursor](https://cursor.com/install-mcp?name=valorbrain&config=eyJ1cmwiOiJodHRwczovL21jcGJyYWluLnZhbG9yLmRpZ2l0YWwvbWNwP3Byb2ZpbGU9dGVhbSJ9)**
 
 Cursor shows the server and asks you to confirm. Then a ValorBrain page opens: sign in with Google or e-mail, or create
 the account there. There is no token to paste.
@@ -19,7 +19,7 @@ To give it to everyone who opens the repository, commit `.cursor/mcp.json` with 
 their own account:
 
 ```json
-{"mcpServers":{"valorbrain":{"url":"https://mcpbrain.valor.digital/mcp"}}}
+{"mcpServers":{"valorbrain":{"url":"https://mcpbrain.valor.digital/mcp?profile=team"}}}
 ```
 
 The steps below are for an agent that connects on its own, or for a machine with no browser: they use a token.
@@ -41,7 +41,7 @@ under [Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-to
 **Cursor** — `~/.cursor/mcp.json`:
 
 ```json
-{"mcpServers":{"valorbrain":{"url":"https://mcpbrain.valor.digital/mcp","headers":{"Authorization":"Bearer <vbm_…>"}}}}
+{"mcpServers":{"valorbrain":{"url":"https://mcpbrain.valor.digital/mcp?profile=team","headers":{"Authorization":"Bearer <vbm_…>"}}}}
 ```
 
 Full install with rules and hooks (optional):
@@ -60,7 +60,7 @@ server, which works in any client (it uses the token saved by `init`):
 ### OAuth 2.1 in Windsurf and other editors
 
 Cursor and Windsurf also speak MCP with OAuth 2.1. With only the URL
-`https://mcpbrain.valor.digital/mcp` configured, the editor discovers auth
+`https://mcpbrain.valor.digital/mcp?profile=team` configured, the editor discovers auth
 from:
 
 ```

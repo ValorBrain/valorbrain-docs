@@ -258,7 +258,7 @@ ValorBrain is a memory server for teams of agents, reached over MCP at one URL. 
   "mcpServers": {
     "valorbrain": {
       "type": "http",
-      "url": "https://mcpbrain.valor.digital/mcp",
+      "url": "https://mcpbrain.valor.digital/mcp?profile=team",
       "headers": { "Authorization": "Bearer ${VALORBRAIN_MCP_TOKEN}" },
       "timeout": 30000
     }
@@ -268,7 +268,7 @@ ValorBrain is a memory server for teams of agents, reached over MCP at one URL. 
 
 ```toml
 [mcp_servers.valorbrain]
-url = "https://mcpbrain.valor.digital/mcp"
+url = "https://mcpbrain.valor.digital/mcp?profile=team"
 bearer_token_env_var = "VALORBRAIN_MCP_TOKEN"
 required = true
 startup_timeout_sec = 20
