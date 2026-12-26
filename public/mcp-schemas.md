@@ -302,8 +302,9 @@ z.object({
               // rejection would drop the docids/outcome signal (323 of 1,308
               // non-receipt calls in 30 days carried 300+ chars), and the cut
               // also spares the receipt path its TOOL_ERROR "Too big" (e2e 14/10).
+              // savedText: a secret is redacted before the cut, here, where the text is whole.
               note: z
-                .preprocess((v) => (typeof v === "string" ? v.slice(0, 300) : v), z.string().max(300))
+                .preprocess((v) => (typeof v === "string" ? savedText(v, 300) : v), z.string().max(300))
                 .optional(),
               receipt: ContributionReceiptRequestSchema.optional(),
               saved_tokens: z.number().int().min(1).max(100_000_000).optional(),
