@@ -9,6 +9,9 @@ and the project adheres to
 
 ### Added
 
+- Guide `ask-a-colleague-through-their-claude` (pt + en): a question to a colleague goes from one person's Claude to the
+  other's, and the answer comes back to the conversation that asked. The setup, the approval before a message goes out, the
+  scheduled task of the morning, who sees a message and what it doesn't do. The Claude pages link to it.
 - `HowTo` JSON-LD on the 48 pages (24 pt + 24 en) that walk through a real
   procedure: 16 guides whose solution is an ordered list or numbered steps,
   the seven integration pages and the quickstart.
