@@ -25,6 +25,10 @@ As ferramentas somem e parece resolvido. Só que o servidor sobe do mesmo jeito,
 
 A [issue #118311](https://github.com/anthropics/claude-code/issues/118311) relatou isso com o servidor `computer-use`, que deixava cerca de 6.400 caracteres. Em 26 de dezembro, outra pessoa contou nove servidores negados e cerca de 14.900 caracteres. Os dois casos eram no aplicativo de desktop. Nós testamos na linha de comando, com todas as formas que achamos de desligar um servidor.
 
+<a href="/guides/claude-code-denied-mcp-server-still-sends-instructions-pt.png">
+  <img src="/guides/claude-code-denied-mcp-server-still-sends-instructions-pt.png" alt="Card: Você negou o servidor MCP. As instructions dele vão mesmo assim. No Claude Code, uma regra de deny para mcp__alpha só tira as ferramentas: o servidor sobe igual, e o modelo recebe 0 ferramentas e 1.600 caracteres de instructions. Com o alpha em deniedMcpServers, o servidor não sobe: 0 ferramentas e 0 caracteres. Com nove servidores negados por regra, 9 processos subiram e foram 14.400 caracteres para 0 ferramentas. O nome exato sai no claude mcp list. 78 execuções em 26 de dezembro de 2026, no Claude Code 2.1.329, em Linux, com uma API falsa local; a regra de deny deu o mesmo em 24 de 24." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## O que cada forma de desligar faz
 
 Rodamos o `claude -p` no Claude Code 2.1.329 contra uma API de modelo falsa e local, que grava a requisição inteira. Havia dois servidores stdio configurados, `alpha` e `beta`, cada um com uma ferramenta e 1.600 caracteres de instructions. Desligamos o `alpha` e olhamos a primeira requisição.

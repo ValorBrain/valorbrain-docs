@@ -25,6 +25,10 @@ The tools are gone and it looks done. But the server still starts, with whatever
 
 [Issue #118311](https://github.com/anthropics/claude-code/issues/118311) reported this for the `computer-use` server, with about 6,400 characters left behind. On December 26 a second person added nine denied servers and about 14,900 characters. Both were on the desktop app. We tried it on the command line, with every way we found to switch a server off.
 
+<a href="/guides/claude-code-denied-mcp-server-still-sends-instructions-en.png">
+  <img src="/guides/claude-code-denied-mcp-server-still-sends-instructions-en.png" alt="Card: You denied the MCP server. Its instructions still load. In Claude Code, a deny rule for mcp__alpha only takes the tools away: the server starts anyway, and the model gets 0 tools and 1,600 characters of instructions. With alpha in deniedMcpServers, the server doesn’t start: 0 tools and 0 characters. With nine servers denied by rule, 9 processes ran and 14,400 characters went out for 0 tools. The exact name comes from claude mcp list. 78 runs on December 26, 2026, with Claude Code 2.1.329 on Linux and a local fake API; the deny rule did the same in 24 of 24." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## What each switch does
 
 We ran `claude -p` on Claude Code 2.1.329 against a local fake model API that saves the full request. Two stdio servers were configured, `alpha` and `beta`, each with one tool and 1,600 characters of instructions. We switched `alpha` off and looked at the first request.
