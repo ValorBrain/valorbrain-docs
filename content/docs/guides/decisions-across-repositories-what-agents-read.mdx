@@ -97,7 +97,7 @@ Para a coluna da direita há três opções honestas.
 
 **Arquivos da máquina.** Um `CLAUDE.md` gerenciado, um `~/.codex/AGENTS.md`, as regras globais da Terminal UI do Grok Build em `~/.grok/` e as Team Rules do Grok Build alcançam todos os repositórios. São quatro lugares para editar uma decisão, nenhum tem data, e os três primeiros existem por máquina: cada notebook e cada runner de CI precisa da mesma cópia.
 
-**Um repositório de decisões, lido atualizado.** Um repositório pequeno `decisions` com uma linha por chave e uma data, e uma linha no `AGENTS.md` de cada repositório mandando o agente ler com `git show origin/main:decisions.md` de um clone que o job atualiza antes. Não precisa de produto. Depende do agente seguir a linha, e nada impede uma segunda linha para a mesma chave.
+**Um repositório de decisões, lido atualizado.** Um repositório pequeno, `team-decisions`, com uma linha por chave e uma data, e uma linha no `AGENTS.md` de cada repositório mandando o agente ler com `git show origin/main:decisions.md` de um clone que o job atualiza antes. Não precisa de produto. Depende do agente seguir a linha, e nada impede uma segunda linha para a mesma chave.
 
 **Uma memória compartilhada via MCP.** A decisão é gravada uma vez, por chave, e todo agente em todo repositório lê o mesmo valor vigente pelo mesmo servidor. É o que construímos, e a próxima seção mostra.
 

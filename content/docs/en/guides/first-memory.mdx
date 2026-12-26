@@ -1,6 +1,6 @@
 ---
 title: First memory in 15 seconds
-description: "First memory in 15 seconds on a clean machine, with the published package and no credentials of ours: init, add, search, status and memory_used."
+description: "First memory in 15 seconds on a clean machine, with the published package and no credentials of ours: init, add, search and status."
 ---
 
 ```bash
@@ -20,4 +20,4 @@ Expect:
 If `search` is empty, wait a few seconds and retry — a very short body may
 not have a dense vector yet; lexical search should still hit.
 
-Then, in an MCP client, `memory_used` with that docid so ranking learns.
+Then, in an MCP client on the full address, `/mcp`, call `memory_used` with that docid so ranking learns ([the two addresses](/en/docs/mcp#two-addresses)).

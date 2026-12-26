@@ -50,7 +50,7 @@ MCP_URL=https://mcpbrain.valor.digital/mcp MCP_TOKEN=$VALORBRAIN_MCP_TOKEN node 
 node mcp-tools-cost.mjs -- npx -y @modelcontextprotocol/server-memory
 ```
 
-No ValorBrain, o comando por HTTP conta como um agente se conectando, então os avisos que ele mostra ficam marcados como lidos, até 5 por vez. Um token reserva não evita isso por completo, porque um aviso enviado a todos é marcado uma vez por pessoa, não uma vez por agente. Acrescente `SHOW_INSTRUCTIONS=1` para imprimir os avisos, ou liste depois com a ferramenta `notifications`, `action: "check"` e `filter: "all"`.
+No ValorBrain, o comando por HTTP conta como um agente se conectando, então os avisos que ele mostra ficam marcados como lidos, até 5 por vez. Um token reserva não evita isso por completo, porque um aviso enviado a todos é marcado uma vez por pessoa, não uma vez por agente. Acrescente `SHOW_INSTRUCTIONS=1` para imprimir os avisos, ou liste depois com a ferramenta `notifications`, `action: "check"` e `filter: "all"`, do endereço completo ([os dois endereços](/docs/mcp#two-addresses)).
 
 Para cada ferramenta ele mede o JSON que um cliente repassa (`name`, `description`, `input_schema`) e soma. Esta é a saída para o ValorBrain, com um token criado sem conta:
 
@@ -67,6 +67,8 @@ largest five:
   assert_authority_correction      1257 chars ≈ 314 tokens
   memory_retrieve                  1240 chars ≈ 310 tokens
 ```
+
+Esta é a medida do endereço completo, `/mcp` ([os dois endereços](/docs/mcp#two-addresses)).
 
 Os tokens são caracteres divididos por quatro. É uma estimativa: a contagem real depende do tokenizador do modelo e de como o harness embrulha cada definição. Para texto corrido no Claude 4.7 em diante, dividir por quatro dá a menos: 35% em português numa lei que medimos, e [outro valor em cada idioma](/docs/guides/characters-per-token-claude). Use a estimativa para comparar servidores e configurações. Para o número real numa sessão do Claude Code, rode `/context`.
 
@@ -133,6 +135,8 @@ enabled_tools = [
 ]
 ```
 
+Esta lista é para o endereço completo, `/mcp`; o endereço team já não tem `multi_get`, `assert_authority_correction` nem `memory_used` ([os dois endereços](/docs/mcp#two-addresses)).
+
 Essas nove definições medem 9.135 caracteres, uns 2.284 tokens estimados, um terço do conjunto inteiro. A troca é simples: o agente não consegue chamar o que você deixou de fora, e as instruções do servidor que citam uma ferramenta removida passam a apontar para algo que ele não alcança.
 
 **Grok Build**: nas duas páginas de MCP da Agents Window e na página de servidores MCP da Terminal UI, não encontramos configuração de adiamento nem de limite de ferramentas. O corte é à mão. A página de ajuda diz "Toggle tools on or off by clicking the tool name in the tools list at the top of the chat panel", e a de documentação diz que um servidor desativado "won't load or appear in chat", o que ela sugere para "reducing tool clutter". No plano Enterprise, o admin pode definir uma política de MCP para o time.
@@ -171,11 +175,11 @@ Numa conexão em uso o texto é maior. Depois das regras e do bloco da conexão,
 ## O que o ValorBrain não faz
 
 - **Não é a opção pequena.** O conjunto padrão custa umas 3,4 vezes o do servidor de referência em definições. Se o seu harness carrega tudo de início e você quer as anotações de um usuário entre conversas, o servidor menor sai mais barato.
-- **Não tem versão enxuta do `agent`.** Os conjuntos são `agent`, `graph` e `ops`, e eles se somam: `graph` e `ops` trazem outras ferramentas, não um pedaço do `agent`. Para carregar nove ferramentas em vez de 36, corte no cliente, como no exemplo do Codex, e aceite que as instruções vão citar ferramentas que o agente não consegue chamar.
+- **A versão enxuta é outro endereço, não outro conjunto.** Os conjuntos são `agent`, `graph` e `ops`, e eles se somam: `graph` e `ops` trazem outras ferramentas, não um pedaço do `agent`. Desde 26/12/2026, uma instalação nova usa o endereço team (`?profile=team`), com 15 ferramentas e instruções que citam só elas ([os dois endereços](/docs/mcp#two-addresses)). Para outro corte, faça no cliente, como no exemplo do Codex, e aceite que as instruções vão citar ferramentas que o agente não consegue chamar.
 - **Não marca nenhuma ferramenta para carregar de início.** Nenhuma entrada do `tools/list` trazia `_meta` quando medimos, então no Claude Code até o `memory_prepare` fica adiado, a não ser que você ponha `alwaysLoad` no servidor.
 - **As instruções não cabem no limite antigo de 2.048 caracteres.** Só as regras têm 2.109 caracteres. No Claude Code anterior à v2.1.296 o fim da última regra é cortado, como descrito acima.
 - **Não medimos tokens reais dentro de um harness.** Todo número de token nesta página é caractere dividido por quatro. O número em que confiar é o do seu `/context`.
-- **Não medimos quantas vezes um agente chama a memória com e sem adiamento.** O teste de cinco e cinco acima é para você rodar na sua configuração. Se a chamada não acontecer aí, reporte com a ferramenta `feedback`.
+- **Não medimos quantas vezes um agente chama a memória com e sem adiamento.** O teste de cinco e cinco acima é para você rodar na sua configuração. Se a chamada não acontecer aí, reporte com a ferramenta `feedback`, do endereço completo ([os dois endereços](/docs/mcp#two-addresses)).
 
 ## Perguntas frequentes
 

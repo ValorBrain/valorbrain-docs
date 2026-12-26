@@ -175,7 +175,7 @@ The script does not cover stdio servers; for those, log the length of the result
 
 ## The same search with ValorBrain
 
-ValorBrain is a memory server for teams of agents, reached over MCP at one URL from every repository, tool and machine. Its search tool, `memory_retrieve`, returns 12 results by default in compact form, each with a snippet of up to 200 characters and without the full content unless the agent asks for it with `include_content`. Above the results it puts up to five keyed facts that match the query, with their full values. That keeps a default search short, but it is not a cap: long fact values, a `limit` up to 40 or `include_content` can take a result past Codex's 12 KB. To read one document in full, the agent calls `get` or `multi_get` with the id it got back.
+ValorBrain is a memory server for teams of agents, reached over MCP at one URL from every repository, tool and machine. Its search tool, `memory_retrieve`, returns 12 results by default in compact form, each with a snippet of up to 200 characters and without the full content unless the agent asks for it with `include_content`. Above the results it puts up to five keyed facts that match the query, with their full values. That keeps a default search short, but it is not a cap: long fact values, a `limit` up to 40 or `include_content` can take a result past Codex's 12 KB. To read one document in full, the agent calls `get` with the id it got back (on the full address, `multi_get` too; [the two addresses](/en/docs/mcp#two-addresses)).
 
 The freeze in the opening example would not be match 17 in a pile of notes. It is one keyed fact:
 

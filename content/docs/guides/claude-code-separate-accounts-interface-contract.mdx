@@ -104,10 +104,10 @@ O fato diz o que vale. Ele é pequeno de propósito. A memória de decisão carr
 }
 ```
 
-O receptor não precisa que alguém cole isso num chat. No começo da próxima sessão, o briefing devolve o item:
+O receptor não precisa que alguém cole isso num chat. No começo da próxima sessão, o `memory_prepare` traz os handoffs abertos, e a lista deles devolve o item:
 
 ```json
-{ "tool": "team_briefing", "arguments": {} }
+{ "tool": "team_handoff", "arguments": { "action": "list" } }
 ```
 
 Para trabalho de interface, faça uma leitura mais estreita antes de editar:
