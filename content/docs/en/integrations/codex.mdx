@@ -39,7 +39,7 @@ If you added the server by hand before, that entry wins over the one in the plug
 ## Only the server
 
 ```bash
-codex mcp add valorbrain --url https://mcpbrain.valor.digital/mcp
+codex mcp add valorbrain --url "https://mcpbrain.valor.digital/mcp?profile=team"
 ```
 
 Codex finds the OAuth sign-in and opens the same page. To sign in again later, run `codex mcp login valorbrain`.
@@ -62,7 +62,7 @@ under [Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-to
 
 ```bash
 export VALORBRAIN_MCP_TOKEN=<vbm_…>
-codex mcp add valorbrain --url https://mcpbrain.valor.digital/mcp --bearer-token-env-var VALORBRAIN_MCP_TOKEN
+codex mcp add valorbrain --url "https://mcpbrain.valor.digital/mcp?profile=team" --bearer-token-env-var VALORBRAIN_MCP_TOKEN
 ```
 
 Codex reads the bearer from the variable on each session; the token is not

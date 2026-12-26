@@ -38,7 +38,7 @@ entre de novo.
 ## Só o servidor
 
 ```bash
-codex mcp add valorbrain --url https://mcpbrain.valor.digital/mcp
+codex mcp add valorbrain --url "https://mcpbrain.valor.digital/mcp?profile=team"
 ```
 
 O Codex encontra o login por OAuth e abre a mesma página. Para entrar de novo depois, rode `codex mcp login valorbrain`.
@@ -61,7 +61,7 @@ MCP ela volta `401 wrong_credential_type`. Com conta, crie o token em
 
 ```bash
 export VALORBRAIN_MCP_TOKEN=<vbm_…>
-codex mcp add valorbrain --url https://mcpbrain.valor.digital/mcp --bearer-token-env-var VALORBRAIN_MCP_TOKEN
+codex mcp add valorbrain --url "https://mcpbrain.valor.digital/mcp?profile=team" --bearer-token-env-var VALORBRAIN_MCP_TOKEN
 ```
 
 O Codex lê o bearer da variável a cada sessão; o token não fica escrito na

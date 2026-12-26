@@ -23,7 +23,7 @@ MCP ela volta `401 wrong_credential_type`. Com conta, crie o token em
 ## 2. Conecte
 
 ```bash
-claude mcp add --transport http --scope user valorbrain https://mcpbrain.valor.digital/mcp --header "Authorization: Bearer <vbm_…>"
+claude mcp add --transport http --scope user valorbrain "https://mcpbrain.valor.digital/mcp?profile=team" --header "Authorization: Bearer <vbm_…>"
 ```
 
 Alternativa stdio (usa o token salvo pelo `init`):
@@ -71,11 +71,13 @@ as ferramentas dentro do editor.
 ## O contrato que instalamos
 
 A instalação completa (`@valorbrain/connect`) escreve no arquivo de
-instruções do Claude Code um bloco gerenciado com o loop de qualidade:
-consulte o ValorBrain antes de responder perguntas operacionais; chame
-`memory_used` depois.
+instruções do Claude Code um bloco gerenciado que cita só as ferramentas do
+endereço ligado: consulte o ValorBrain antes de responder perguntas
+operacionais e grave o que for durável. No endereço completo, `/mcp`, o bloco
+também pede `memory_used` depois de usar uma memória
+([os dois endereços](/docs/mcp#two-addresses)).
 
 ## Primeiras ferramentas
 
-`memory_prepare` → trabalho → `memory_store` para qualquer coisa durável →
-`memory_used`.
+`memory_prepare` → trabalho → `memory_store` (ou `upsert_keyed_fact` para um
+valor com data) para qualquer coisa durável.

@@ -175,7 +175,7 @@ O script não cobre servidores stdio; para eles, registre o tamanho do resultado
 
 ## A mesma busca com o ValorBrain
 
-O ValorBrain é um servidor de memória para times de agentes, acessado por MCP numa URL só, de qualquer repositório, ferramenta e máquina. A ferramenta de busca dele, `memory_retrieve`, devolve por padrão 12 resultados em forma compacta, cada um com um trecho de até 200 caracteres e sem o conteúdo inteiro, a menos que o agente peça com `include_content`. Acima dos resultados vêm até cinco fatos com chave que batem com a busca, com o valor inteiro. Isso mantém curta uma busca padrão, mas não é um teto: valores longos de fato, um `limit` de até 40 ou o `include_content` podem levar o resultado além dos 12 KB do Codex. Para ler um documento inteiro, o agente chama `get` ou `multi_get` com o id que recebeu.
+O ValorBrain é um servidor de memória para times de agentes, acessado por MCP numa URL só, de qualquer repositório, ferramenta e máquina. A ferramenta de busca dele, `memory_retrieve`, devolve por padrão 12 resultados em forma compacta, cada um com um trecho de até 200 caracteres e sem o conteúdo inteiro, a menos que o agente peça com `include_content`. Acima dos resultados vêm até cinco fatos com chave que batem com a busca, com o valor inteiro. Isso mantém curta uma busca padrão, mas não é um teto: valores longos de fato, um `limit` de até 40 ou o `include_content` podem levar o resultado além dos 12 KB do Codex. Para ler um documento inteiro, o agente chama `get` com o id que recebeu (no endereço completo, também `multi_get`; [os dois endereços](/docs/mcp#two-addresses)).
 
 O congelamento do exemplo do começo não seria o resultado 17 numa pilha de notas. É um fato com chave:
 

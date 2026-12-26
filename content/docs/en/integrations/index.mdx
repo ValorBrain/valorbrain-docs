@@ -30,7 +30,7 @@ in the [Quickstart](/en/docs/quickstart).
 ## Hosted vs on-premise
 
 **Hosted (start here):** no engine on your laptop. The harness talks to MCP at
-`https://mcpbrain.valor.digital/mcp` with a `vbm_` token (the signup's
+`https://mcpbrain.valor.digital/mcp?profile=team` with a `vbm_` token (the signup's
 `mcp_token`, or one created under
 [Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens)),
 or to REST at `https://valorbrain-api.valor.digital`, with the same `vbm_` or
@@ -58,8 +58,12 @@ Enterprise plan — there is no community or self-service edition and no public
 
 1. **Consult before answering** — memory is authoritative about the
    operation; training data is not.
-2. **Declare what you used** — `memory_used` with the docids you relied on.
-   When the human confirms or corrects, pass `verdict`.
+2. **Save what lasts** — `memory_store` for a decision or a lesson,
+   `upsert_keyed_fact` for a dated value.
+3. **On the full address, declare what you used** — `memory_used` with the
+   docids you relied on; when the human confirms or corrects, pass `verdict`.
+   The team address does not have that tool
+   ([the two addresses](/en/docs/mcp#two-addresses)).
 
 If a README tells you to run `valorbrain setup harness <name>`, that
 subcommand is **not** on the published CLI. Use the page for that harness

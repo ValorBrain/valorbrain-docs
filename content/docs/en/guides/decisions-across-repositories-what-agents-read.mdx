@@ -97,7 +97,7 @@ For the right column there are three honest options.
 
 **Machine-level files.** A managed `CLAUDE.md`, a `~/.codex/AGENTS.md`, the global rules of Grok Build's Terminal UI in `~/.grok/` and Grok Build Team Rules all reach every repository. They are four places to edit for one decision, none of them carries a date, and the first three exist per machine: every laptop and every CI runner needs the same copy.
 
-**One decisions repository, read fresh.** A small `decisions` repository with one line per key and a date, and a line in every repository's `AGENTS.md` that tells the agent to read it with `git show origin/main:decisions.md` from a clone the job updates first. This needs no product. It depends on the agent following the line, and nothing in it stops a second line for the same key.
+**One decisions repository, read fresh.** A small `team-decisions` repository with one line per key and a date, and a line in every repository's `AGENTS.md` that tells the agent to read it with `git show origin/main:decisions.md` from a clone the job updates first. This needs no product. It depends on the agent following the line, and nothing in it stops a second line for the same key.
 
 **A shared memory over MCP.** The decision is written once, by key, and every agent in every repository reads the same current value through the same server. This is what we build, and the next section shows it.
 

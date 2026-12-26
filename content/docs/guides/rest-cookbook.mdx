@@ -3,7 +3,7 @@ title: Cookbook REST
 description: "Receitas REST funcionais contra o engine hospedado ou on-premise: autenticação, tenancy, busca, documentos e campos conferidos na spec viva."
 howto:
   name: "Declarar quais documentos do ValorBrain uma resposta usou, por REST"
-  section: "Como fechar o loop com memory_used"
+  section: "Como fechar o loop: declarar o que a resposta usou"
 ---
 
 Todo exemplo aqui roda contra o engine hospedado em `https://valorbrain-api.valor.digital`.
@@ -134,7 +134,7 @@ curl -sS -X POST https://valorbrain-api.valor.digital/retrieve \
   -d '{"query": "why did we switch the embedding model", "mode": "auto", "limit": 12}'
 ```
 
-`mode` adiciona `timeline` e `discovery` ao conjunto de busca. O `auto` manda pergunta sobre a última sessão para timeline, pergunta de vizinhança para similar-docs, nome de arquivo ou de configuração sozinho para keyword e todo o resto, inclusive o porquê, para a busca híbrida; `causal` só roda quando você pede. É o mesmo cérebro que `memory_prepare` usa no lado MCP: uma consulta bem-formulada vale mais que cinco quase-duplicadas.
+`mode` adiciona os modos timeline e discovery ao conjunto de busca. O `auto` manda pergunta sobre a última sessão para timeline, pergunta de vizinhança para similar-docs, nome de arquivo ou de configuração sozinho para keyword e todo o resto, inclusive o porquê, para a busca híbrida; `causal` só roda quando você pede. É o mesmo cérebro que `memory_prepare` usa no lado MCP: uma consulta bem-formulada vale mais que cinco quase-duplicadas.
 
 ### Resposta RAG
 
@@ -147,7 +147,7 @@ curl -sS -X POST https://valorbrain-api.valor.digital/ask \
 
 Campos: `query` (obrigatório), `collection` (separadas por vírgula), `limit` (padrão 10, máximo 20), `language` (`en`, `pt` ou `auto`, o padrão), `format` (`json`, o padrão, ou `stream` para SSE). O `/ask` ainda não está no `/openapi.json`: esses nomes vêm do handler do engine. A resposta cita os documentos que usou; trate a lista de citações como o contrato, não a prosa.
 
-## Como fechar o loop com memory_used
+## Como fechar o loop: declarar o que a resposta usou
 
 Depois de responder com memória recuperada, declare o que você realmente usou:
 
@@ -232,7 +232,7 @@ O ledger de uso registra cada operação por canal (mcp / rest / hook / cli) com
 
 ## REST vs MCP
 
-Tudo acima é REST. As ferramentas MCP ([catálogo gerado](/docs/api/generated-mcp): `memory_retrieve`, `memory_store`, `decisions`, `conflicts`, `kg_query`, …) são uma superfície diferente sobre o mesmo engine, com ergonomia mais rica (expansão de consulta server-side, budgets de snippet, identidade do agente pelos cabeçalhos do contrato (`X-Source-Agent`)). Se o seu cliente fala MCP, prefira — veja [Ferramentas MCP](/docs/mcp/tools) e os [schemas completos](/mcp-schemas.md). Se fala só HTTP, esta página é o jogo inteiro.
+Tudo acima é REST. As ferramentas MCP ([catálogo gerado](/docs/api/generated-mcp): `memory_retrieve`, `memory_store` e, no endereço completo, `decisions`, `conflicts`, `kg_query`, …; [os dois endereços](/docs/mcp#two-addresses)) são uma superfície diferente sobre o mesmo engine, com ergonomia mais rica (expansão de consulta server-side, budgets de snippet, identidade do agente pelos cabeçalhos do contrato (`X-Source-Agent`)). Se o seu cliente fala MCP, prefira — veja [Ferramentas MCP](/docs/mcp/tools) e os [schemas completos](/mcp-schemas.md). Se fala só HTTP, esta página é o jogo inteiro.
 
 ## Falhas comuns
 

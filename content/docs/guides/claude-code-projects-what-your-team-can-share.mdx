@@ -16,7 +16,7 @@ faq:
   - question: "Dá para fazer upgrade de um projeto clássico compartilhado para o tipo novo?"
     answer: "Não. O upgrade de um projeto clássico cria um projeto novo com cópias das instruções, arquivos e memória e arquiva o original, e a documentação diz que projeto compartilhado não pode passar por upgrade. Se o time conversa em cima daquela base, mantenha como projeto clássico compartilhado."
   - question: "Como o projeto de cada colega lê as mesmas decisões do time?"
-    answer: "As threads na nuvem pegam as ferramentas MCP dos conectores da conta claude.ai de cada pessoa, não do .mcp.json do repositório. Cada colega conecta o mesmo servidor de memória como conector personalizado, faz login e põe algumas linhas nas instruções do próprio projeto dizendo quando ler e gravar. No Team e no Enterprise, um Owner adiciona o conector uma vez em Organization settings > Connectors, e os membros se conectam a ele. Com o ValorBrain a URL do conector é https://mcpbrain.valor.digital/mcp, e cada colega entra por OAuth com o login do ValorBrain que veio no convite, sem token para colar. Ele não torna o projeto compartilhável e não importa a memória do projeto."
+    answer: "As threads na nuvem pegam as ferramentas MCP dos conectores da conta claude.ai de cada pessoa, não do .mcp.json do repositório. Cada colega conecta o mesmo servidor de memória como conector personalizado, faz login e põe algumas linhas nas instruções do próprio projeto dizendo quando ler e gravar. No Team e no Enterprise, um Owner adiciona o conector uma vez em Organization settings > Connectors, e os membros se conectam a ele. Com o ValorBrain a URL do conector é https://mcpbrain.valor.digital/mcp?profile=team, e cada colega entra por OAuth com o login do ValorBrain que veio no convite, sem token para colar. Ele não torna o projeto compartilhável e não importa a memória do projeto."
 ---
 
 Entre a tarde de 2 e a manhã de 3 de dezembro de 2026, seis pessoas abriram a mesma pergunta no rastreador de issues do Claude Code, todas pelo **Report a problem**: [Where is the share button for projects?](https://github.com/anthropics/claude-code/issues/113628), [I cannot see how to share this project with other people in my company](https://github.com/anthropics/claude-code/issues/113685), [created org level project and there's no way to share it and teammates can't find it](https://github.com/anthropics/claude-code/issues/113622), [I am not able to share this project with my teammates. There is no share option](https://github.com/anthropics/claude-code/issues/113573), [How can I share a organizational project with org member?](https://github.com/anthropics/claude-code/issues/113589), e uma que parece a mesma coisa vista do outro lado: um projeto [criado em Projects > Organization](https://github.com/anthropics/claude-code/issues/113565) que apareceu primeiro na visão da organização e depois só em "Your projects".
@@ -110,7 +110,7 @@ Convide cada colega pela [página Usuários](https://valorbrain.valor.digital/se
 
 Depois, cada colega, uma vez:
 
-1. Abre [claude.ai/customize/connectors](https://claude.ai/customize/connectors), adiciona um conector personalizado com a URL `https://mcpbrain.valor.digital/mcp` (no Team ou Enterprise, conecta o que o Owner adicionou) e entra com o login do ValorBrain que veio no convite. Não tem token para colar.
+1. Abre [claude.ai/customize/connectors](https://claude.ai/customize/connectors), adiciona um conector personalizado com a URL `https://mcpbrain.valor.digital/mcp?profile=team` (no Team ou Enterprise, conecta o que o Owner adicionou) e entra com o login do ValorBrain que veio no convite. Não tem token para colar.
 2. Põe algumas linhas nas instruções do próprio projeto, para as threads usarem. No Team e no Enterprise, um Owner pode pôr uma vez nas [instruções da organização](https://support.claude.com/en/articles/14546867-set-organization-instructions), para todo mundo:
 
 ```text
@@ -143,7 +143,7 @@ Então, para um time nos Projects novos:
 
 1. Se ainda não tiver um workspace de time, crie com `init --agent` e reivindique com `init --email`, o que faz de você o admin do workspace.
 2. Convide cada colega pela página Usuários do app; no Team ou Enterprise do Claude, um Owner adiciona o conector uma vez em **Organization settings > Connectors**.
-3. Cada colega conecta `https://mcpbrain.valor.digital/mcp` em claude.ai/customize/connectors (no Team ou Enterprise, o que o Owner adicionou), entra com o login do ValorBrain que veio no convite e põe as quatro linhas nas instruções do próprio projeto.
+3. Cada colega conecta `https://mcpbrain.valor.digital/mcp?profile=team` em claude.ai/customize/connectors (no Team ou Enterprise, o que o Owner adicionou), entra com o login do ValorBrain que veio no convite e põe as quatro linhas nas instruções do próprio projeto.
 
 ## O que o ValorBrain não faz aqui
 
@@ -198,7 +198,7 @@ Não. O upgrade de um projeto clássico cria um projeto novo com cópias das ins
 <details>
 <summary>Como o projeto de cada colega lê as mesmas decisões do time?</summary>
 
-As threads na nuvem pegam as ferramentas MCP dos conectores da conta claude.ai de cada pessoa, não do .mcp.json do repositório. Cada colega conecta o mesmo servidor de memória como conector personalizado, faz login e põe algumas linhas nas instruções do próprio projeto dizendo quando ler e gravar. No Team e no Enterprise, um Owner adiciona o conector uma vez em Organization settings > Connectors, e os membros se conectam a ele. Com o ValorBrain a URL do conector é https://mcpbrain.valor.digital/mcp, e cada colega entra por OAuth com o login do ValorBrain que veio no convite, sem token para colar. Ele não torna o projeto compartilhável e não importa a memória do projeto.
+As threads na nuvem pegam as ferramentas MCP dos conectores da conta claude.ai de cada pessoa, não do .mcp.json do repositório. Cada colega conecta o mesmo servidor de memória como conector personalizado, faz login e põe algumas linhas nas instruções do próprio projeto dizendo quando ler e gravar. No Team e no Enterprise, um Owner adiciona o conector uma vez em Organization settings > Connectors, e os membros se conectam a ele. Com o ValorBrain a URL do conector é https://mcpbrain.valor.digital/mcp?profile=team, e cada colega entra por OAuth com o login do ValorBrain que veio no convite, sem token para colar. Ele não torna o projeto compartilhável e não importa a memória do projeto.
 
 </details>
 

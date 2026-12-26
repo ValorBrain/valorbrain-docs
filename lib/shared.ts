@@ -12,7 +12,9 @@ export const SITE_URL = 'https://docs.valorbrain.com.br';
 export const SITE_URL_LEGACY = 'https://docs.valor.digital';
 export const SAAS_URL = 'https://valorbrain.valor.digital';
 export const REST_URL = 'https://valorbrain-api.valor.digital';
-export const MCP_URL = 'https://mcpbrain.valor.digital/mcp';
+// The address a new install gets: the 15-tool team profile. The bare /mcp (every tool) stays for existing installs
+// and Hermes; OAuth metadata keeps MCP_ORIGIN.
+export const MCP_URL = 'https://mcpbrain.valor.digital/mcp?profile=team';
 export const MCP_ORIGIN = 'https://mcpbrain.valor.digital';
 
 export const gitConfig = {

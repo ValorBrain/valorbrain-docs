@@ -35,10 +35,9 @@ Replace \`<your-name>\` with who you are (\`claude-code\`, \`cursor\`, \`grok\`,
 ### Routing
 
 - REST (search, documents, agent signup): ${REST_URL}, Authorization: Bearer vb_agent_…
-- MCP: ${MCP_URL}, Authorization: Bearer vbm_… or OAuth 2.1 DCR
+- MCP: ${MCP_URL} (15 tools), Authorization: Bearer vbm_… or OAuth 2.1 DCR. The bare /mcp has every tool, memory_used and feedback among them: ${SITE_URL}${prefix}/docs/mcp#two-addresses
 - App / ingest with fk_ keys: ${SAAS_URL}
 - Do **not** send /search or /documents to mcpbrain.valor.digital: non-OAuth paths there are MCP transport (401).
-- After retrieve, call memory_used with the docids you relied on.
 - Canonical write tool is memory_store, not store (deprecated).
 - Text is stored verbatim. Do not translate.
 
@@ -54,7 +53,7 @@ ${
 ## Identify the user's setup
 
 - CLI config at ~/.valorbrain/config.json → they already have a REST key. Use add/search.
-- MCP client with vbm_ token → tools/list, whoami, memory_retrieve, memory_store, memory_used.
+- MCP client with vbm_ token → tools/list, whoami, memory_prepare, memory_retrieve, memory_store.
 - Human in a browser → ${SAAS_URL}
 
 `;

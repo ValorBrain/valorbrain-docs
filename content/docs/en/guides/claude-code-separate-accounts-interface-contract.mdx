@@ -104,10 +104,10 @@ This is the part a fresh session needs when the situation changes. If the migrat
 }
 ```
 
-The recipient does not need someone to paste that into a chat. At the start of the next session, the briefing returns it:
+The recipient does not need someone to paste that into a chat. At the start of the next session, `memory_prepare` brings the open handoffs, and their list returns it:
 
 ```json
-{ "tool": "team_briefing", "arguments": {} }
+{ "tool": "team_handoff", "arguments": { "action": "list" } }
 ```
 
 For interface work, add a narrower read before editing:

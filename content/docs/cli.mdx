@@ -32,7 +32,7 @@ Cria uma conta de agente (shadow tenant) sem email. Com `--json`, imprime um
 | Campo | O que é |
 |---|---|
 | `mcp_token` | `vbm_…` — a credencial do cliente: MCP em `mcp_url` e REST do engine. Aparece só nesta resposta. |
-| `mcp_url` | `https://mcpbrain.valor.digital/mcp` |
+| `mcp_url` | `https://mcpbrain.valor.digital/mcp?profile=team` |
 | `api_key` | `vb_agent_…` — chave de conta de agente (legado): **só REST** e claim, em `https://valorbrain-api.valor.digital` |
 | `notice` | Instrução do servidor para o agente (o `message` do signup), com o aviso de claim para mostrar ao humano |
 | `next_steps` | Os passos seguintes do contrato: comando por cliente, stdio, verificação, claim |
@@ -60,8 +60,12 @@ depois. Veja [Assumir uma conta de agente](/docs/guides/claim).
 npx -y @valorbrain/cli@latest mcp
 ```
 
-Proxy stdio ↔ Streamable HTTP para `https://mcpbrain.valor.digital/mcp`. Use
-como comando do servidor em qualquer cliente MCP que só fala stdio:
+Proxy stdio ↔ Streamable HTTP para o `mcp_url` salvo pelo `init` (numa conta
+nova, `https://mcpbrain.valor.digital/mcp?profile=team`; sem endereço salvo,
+`https://mcpbrain.valor.digital/mcp`). `--profile team` ou `--profile full`
+escolhe um dos dois para esse cliente
+([os dois endereços](/docs/mcp#two-addresses)). Use como comando do servidor
+em qualquer cliente MCP que só fala stdio:
 
 ```json
 {

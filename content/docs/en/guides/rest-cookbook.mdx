@@ -3,7 +3,7 @@ title: REST cookbook
 description: "Working REST recipes against the hosted or on-premise engine: authentication, tenancy, search, documents and fields checked against the live spec."
 howto:
   name: "Declare which ValorBrain documents an answer used, over REST"
-  section: "How to close the loop with memory_used"
+  section: "How to close the loop: declare what the answer used"
 ---
 
 Every example here runs against the hosted engine at `https://valorbrain-api.valor.digital`.
@@ -135,7 +135,7 @@ curl -sS -X POST https://valorbrain-api.valor.digital/retrieve \
   -d '{"query": "why did we switch the embedding model", "mode": "auto", "limit": 12}'
 ```
 
-`mode` adds `timeline` and `discovery` to the search set. `auto` sends last-session questions to timeline, neighborhood questions to similar-docs, a file name or setting on its own to keyword and everything else, why-questions included, to the hybrid search; `causal` runs only when you ask for it. This is the same brain `memory_prepare` uses on the MCP side: one well-formed query beats five near-duplicates.
+`mode` adds the timeline and discovery modes to the search set. `auto` sends last-session questions to timeline, neighborhood questions to similar-docs, a file name or setting on its own to keyword and everything else, why-questions included, to the hybrid search; `causal` runs only when you ask for it. This is the same brain `memory_prepare` uses on the MCP side: one well-formed query beats five near-duplicates.
 
 ### RAG answer
 
@@ -148,7 +148,7 @@ curl -sS -X POST https://valorbrain-api.valor.digital/ask \
 
 Fields: `query` (required), `collection` (comma-separated), `limit` (default 10, max 20), `language` (`en`, `pt` or `auto`, the default), `format` (`json`, the default, or `stream` for SSE). `/ask` is not in `/openapi.json` yet: these names come from the engine handler. The answer cites the documents it used; treat the citation list as the contract, not the prose.
 
-## How to close the loop with memory_used
+## How to close the loop: declare what the answer used
 
 After answering with retrieved memory, declare what you actually used:
 
@@ -233,7 +233,7 @@ The usage ledger records every operation by channel (mcp / rest / hook / cli) wi
 
 ## REST vs MCP
 
-Everything above is REST. The MCP tools ([generated catalog](/en/docs/api/generated-mcp): `memory_retrieve`, `memory_store`, `decisions`, `conflicts`, `kg_query`, …) are a different surface over the same engine, with richer ergonomics (server-side query expansion, snippet budgets, agent identity through the contract headers (`X-Source-Agent`)). If your client speaks MCP, prefer it — see [MCP tools](/en/docs/mcp/tools) and the [full schemas](/mcp-schemas.md). If it speaks HTTP only, this page is the whole game.
+Everything above is REST. The MCP tools ([generated catalog](/en/docs/api/generated-mcp): `memory_retrieve`, `memory_store` and, on the full address, `decisions`, `conflicts`, `kg_query`, …; [the two addresses](/en/docs/mcp#two-addresses)) are a different surface over the same engine, with richer ergonomics (server-side query expansion, snippet budgets, agent identity through the contract headers (`X-Source-Agent`)). If your client speaks MCP, prefer it — see [MCP tools](/en/docs/mcp/tools) and the [full schemas](/mcp-schemas.md). If it speaks HTTP only, this page is the whole game.
 
 ## Common failures
 

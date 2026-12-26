@@ -530,6 +530,7 @@ CLI_REF_TEXT = {
         "config": "Config local",
         "rest": "REST padrão",
         "mcp": "MCP padrão",
+        "mcp_new": "MCP de conta nova",
         "global": "Flags globais",
         "aliases": "Apelidos",
         "commands": "Comandos",
@@ -549,6 +550,7 @@ CLI_REF_TEXT = {
         "config": "Local config",
         "rest": "Default REST",
         "mcp": "Default MCP",
+        "mcp_new": "New-account MCP",
         "global": "Global flags",
         "aliases": "Aliases",
         "commands": "Commands",
@@ -595,6 +597,7 @@ def emit_cli_reference(help_data: dict, locale: str) -> str:
                 ("config", t["config"]),
                 ("default_rest_base_url", t["rest"]),
                 ("default_mcp_url", t["mcp"]),
+                ("new_account_mcp_url", t["mcp_new"]),
             )
         ]
     )

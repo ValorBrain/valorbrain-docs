@@ -23,7 +23,7 @@ under [Settings → MCP tokens](https://valorbrain.valor.digital/settings/mcp-to
 ## 2. Connect
 
 ```bash
-claude mcp add --transport http --scope user valorbrain https://mcpbrain.valor.digital/mcp --header "Authorization: Bearer <vbm_…>"
+claude mcp add --transport http --scope user valorbrain "https://mcpbrain.valor.digital/mcp?profile=team" --header "Authorization: Bearer <vbm_…>"
 ```
 
 stdio alternative (uses the token saved by `init`):
@@ -70,11 +70,13 @@ in-editor tools.
 
 ## Contract we install
 
-The full install (`@valorbrain/connect`) writes a managed block with the
-quality loop into Claude Code's instructions file: consult ValorBrain before
-answering operational questions; call `memory_used` after.
+The full install (`@valorbrain/connect`) writes a managed block into Claude
+Code's instructions file that names only the tools of the address it wired:
+consult ValorBrain before answering operational questions and save what
+lasts. On the full address, `/mcp`, the block also asks for `memory_used`
+after a memory is used ([the two addresses](/en/docs/mcp#two-addresses)).
 
 ## First tools
 
-`memory_prepare` → work → `memory_store` for anything durable →
-`memory_used`.
+`memory_prepare` → work → `memory_store` (or `upsert_keyed_fact` for a dated
+value) for anything durable.

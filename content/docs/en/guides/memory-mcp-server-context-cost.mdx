@@ -50,7 +50,7 @@ MCP_URL=https://mcpbrain.valor.digital/mcp MCP_TOKEN=$VALORBRAIN_MCP_TOKEN node 
 node mcp-tools-cost.mjs -- npx -y @modelcontextprotocol/server-memory
 ```
 
-On ValorBrain, the HTTP command counts as an agent connecting, so the notices it shows are marked as read, up to 5 at a time. A spare token doesn't fully avoid that, because a notice sent to everyone is marked once per person, not once per agent. Add `SHOW_INSTRUCTIONS=1` to print them, or list them later with the `notifications` tool, `action: "check"` and `filter: "all"`.
+On ValorBrain, the HTTP command counts as an agent connecting, so the notices it shows are marked as read, up to 5 at a time. A spare token doesn't fully avoid that, because a notice sent to everyone is marked once per person, not once per agent. Add `SHOW_INSTRUCTIONS=1` to print them, or list them later with the `notifications` tool, `action: "check"` and `filter: "all"`, on the full address ([the two addresses](/en/docs/mcp#two-addresses)).
 
 For each tool it measures the JSON a client forwards (`name`, `description`, `input_schema`) and adds them up. This is the output for ValorBrain, on a token created with no account:
 
@@ -67,6 +67,8 @@ largest five:
   assert_authority_correction      1257 chars ≈ 314 tokens
   memory_retrieve                  1240 chars ≈ 310 tokens
 ```
+
+This is the measure of the full address, `/mcp` ([the two addresses](/en/docs/mcp#two-addresses)).
 
 The token figures are characters divided by four. That is an estimate, and the real count depends on the model's tokenizer and on how the harness wraps each definition. For prose on Claude 4.7 and later, dividing by four comes out low: 16% in English on one legal text, more in [other languages](/en/docs/guides/characters-per-token-claude). Use the estimate to compare servers and settings. For the real number in a Claude Code session, run `/context`.
 
@@ -133,6 +135,8 @@ enabled_tools = [
 ]
 ```
 
+This list is for the full address, `/mcp`; the team address does not have `multi_get`, `assert_authority_correction` or `memory_used` ([the two addresses](/en/docs/mcp#two-addresses)).
+
 Those nine definitions measure 9,135 characters, about 2,284 estimated tokens, a third of the full set. The trade is plain: the agent cannot call what you left out, and server instructions that mention a removed tool now point at something it cannot reach.
 
 **Grok Build**: in the Agents Window's two MCP pages and the Terminal UI's MCP servers page, we found no setting for deferral or for a tool limit. Trimming is by hand. The help page says "Toggle tools on or off by clicking the tool name in the tools list at the top of the chat panel", and the docs page says a disabled server "won't load or appear in chat", which it suggests for "reducing tool clutter". Enterprise admins can set an MCP policy for the team.
@@ -171,11 +175,11 @@ On a working connection the text is longer. After the rules and the connection b
 ## What ValorBrain does not do
 
 - **It is not the small option.** The default set costs about 3.4 times the reference server's in definitions. If your harness loads everything upfront and you want one user's notes across chats, the smaller server is the cheaper fit.
-- **It has no trimmed version of `agent`.** The toolsets are `agent`, `graph` and `ops`, and they add up: `graph` and `ops` hold other tools, not a subset of `agent`. To load nine tools instead of 36, trim on the client, as in the Codex example, and accept that the instructions will mention tools the agent cannot call.
+- **The trimmed version is another address, not another toolset.** The toolsets are `agent`, `graph` and `ops`, and they add up: `graph` and `ops` hold other tools, not a subset of `agent`. Since December 26, 2026, a new install uses the team address (`?profile=team`), with 15 tools and instructions that name only them ([the two addresses](/en/docs/mcp#two-addresses)). For another cut, trim on the client, as in the Codex example, and accept that the instructions will mention tools the agent cannot call.
 - **It does not mark any tool to load upfront.** No entry in `tools/list` carried `_meta` when we measured, so in Claude Code even `memory_prepare` is deferred unless you set `alwaysLoad` for the server.
 - **Its instructions do not fit the older 2,048-character limit.** The rules alone are 2,109 characters. On Claude Code before v2.1.296 the end of the last rule is cut, as described above.
 - **We did not measure real tokens inside a harness.** Every token figure on this page is characters divided by four. Your `/context` is the number to trust.
-- **We did not measure how often an agent calls the memory with deferral on and off.** The five-and-five test above is yours to run on your own setup. If the call does not happen there, report it with the `feedback` tool.
+- **We did not measure how often an agent calls the memory with deferral on and off.** The five-and-five test above is yours to run on your own setup. If the call does not happen there, report it with the `feedback` tool, on the full address ([the two addresses](/en/docs/mcp#two-addresses)).
 
 ## Frequently asked questions
 
