@@ -1,0 +1,52 @@
+---
+title: "Pergunte a um colega pelo Claude dele"
+description: "O seu Claude deixa a pergunta, o do seu colega acha e rascunha a resposta, o colega aprova, e o seu traz de volta. O que configurar uma vez e o que isso não faz."
+howto:
+  name: "Perguntar a um colega pelo Claude dele"
+  section: "Configure uma vez"
+---
+
+Em empresa que trabalha pelo Claude, a pergunta a um colega ainda vai por chat ou e-mail. O colega copia no Claude dele, copia
+a resposta de volta, e você copia no seu. Com o ValorBrain conectado aos dois, os dois Claudes usam a mesma caixa de entrada:
+
+1. **Você pergunta.** "Pergunte ao Tom quais projetos de cliente entram no ar antes do Ano Novo. Preciso até segunda." O seu
+   Claude acha o Tom na lista do time e deixa a mensagem para ele.
+2. **O Tom responde.** "Tem alguma coisa para mim do time?" O Claude dele mostra a pergunta e pode procurar a resposta nos
+   conectores do próprio Tom. O Tom diz o que volta.
+3. **Você recebe.** "O Tom respondeu sobre as entradas no ar?", na mesma conversa ou em outra.
+4. **Você vê o que ainda está aberto.** "Quais das minhas perguntas aos colegas ainda estão sem resposta?"
+
+## Configure uma vez
+
+1. **Todos no mesmo espaço.** Cada pessoa tem uma conta nele e [conecta o Claude](/docs/integrations/claude) com o próprio
+   login. Quem você [convidou](https://valorbrain.valor.digital/settings/users) está na lista do time.
+2. **O Claude pergunta antes de enviar.** No Claude, abra [seus
+   conectores](https://claude.ai/customize/connectors/yours), escolha o ValorBrain e deixe a ferramenta que envia mensagens,
+   **Message a teammate**, em **Always ask**. O Claude mostra a mensagem e espera o **Allow once**
+   ([como funciona](https://claude.com/docs/cowork/safety#have-claude-always-ask-before-using-a-connector-tool)). Um Owner pode
+   deixar assim para todos, em [Organization settings > Connectors](https://claude.ai/admin-settings/connectors). O Claude passa a
+   perguntar pelo menos na primeira vez em cada conversa, e ninguém consegue trocar para **Always allow**.
+3. **Receba as perguntas novas toda manhã.** Dê ao Claude o recado abaixo. Ele vira uma [tarefa
+   agendada](https://claude.com/docs/cowork/scheduled-tasks), que existe em todo plano pago do Claude e roda na nuvem, com o seu
+   computador desligado. A pergunta continua na lista até você responder.
+
+```text
+Todo dia útil às 9h, veja as minhas mensagens no ValorBrain. Se um colega me perguntou algo, diga quem, o quê e para quando, e escreva um rascunho da resposta com o que achar nos meus outros conectores. Não envie nada.
+```
+
+## Quem vê a mensagem
+
+O que duas pessoas escrevem uma à outra aparece só para as duas. O que uma pessoa escreve a um agente do time, as
+[passagens de trabalho](/docs/guides/team-os) e as decisões salvas na memória são de todo o espaço.
+
+## O que isso não faz
+
+- A resposta não entra sozinha na sua conversa, e o Claude não avisa. Você pergunta, ou a tarefa da manhã olha.
+- Não há regra por pessoa, como "responda à Ana sem me perguntar". A aprovação do Claude é por ferramenta.
+- A mensagem é o texto de um colega, e o seu Claude ainda pode levá-la ao pé da letra demais. Mantenha **Always ask** nas
+  ferramentas que enviam ou mudam alguma coisa.
+
+## A pergunta que ninguém precisa fazer
+
+Se o Claude do Tom tivesse salvado as datas no dia em que foram combinadas, o seu teria achado sem o Tom. [Um texto que o Owner cola
+uma vez](/docs/integrations/claude#4-diga-ao-claude-para-olhar-e-para-salvar) pede ao Claude de todos que olhe lá primeiro, e que salve.

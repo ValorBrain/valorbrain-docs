@@ -1141,15 +1141,16 @@ z.object({
 
 ## team_message
 
-Send an async message to a teammate (human or agent); they see it on their next briefing/inbox check.
+Message a teammate (human or agent), read on their next inbox check.
 
 ```
 z.object({
-              to: z.string().describe("Recipient: teammate name or member id"),
+              to: z.string().describe("name or member id"),
               title: z.string().min(3).max(200),
               body: z.string().optional(),
-              category: z.enum(["message", "request", "decision", "alert"]).default("message").describe("message = chat; request = asks action; decision = records a choice; alert = needs attention"),
+              category: z.enum(["message", "request", "decision", "alert"]).default("message").describe("request = asks action; alert = needs attention"),
               priority: z.enum(["low", "normal", "high", "critical"]).default("normal"),
+              reply_to: z.coerce.string().optional().describe("#id this answers"),
               vault: z.string().optional(),
             }),
     }
@@ -1185,11 +1186,12 @@ z.object({
 
 ## team_inbox
 
-Read teammate messages (unread count/items). Reply with team_message.
+Messages from teammates (answer with team_message); sent=true: yours, with the answers.
 
 ```
 z.object({
               unread_only: z.boolean().default(true).describe("false = include read"),
+              sent: z.boolean().optional(),
               limit: z.number().optional(),
               offset: z.number().optional(),
               since: z.string().optional(),
