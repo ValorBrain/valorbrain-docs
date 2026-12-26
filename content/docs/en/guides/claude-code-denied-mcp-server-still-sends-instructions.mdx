@@ -1,0 +1,186 @@
+---
+title: "You denied an MCP server in Claude Code. Its instructions still load"
+description: "permissions.deny takes away the tools, but the server still starts and its instructions still go to the model. What each way of switching a server off does, in 78 runs, and the setting that stops all three."
+howto:
+  name: "Stop a denied MCP server from loading in Claude Code"
+  section: "How to switch it off for real"
+faq:
+  - question: "Does permissions.deny stop an MCP server from loading in Claude Code?"
+    answer: "No. In our lab on December 26, 2026, with Claude Code 2.1.329, a deny rule such as mcp__alpha or mcp__alpha__* removed the tools in 24 of 24 runs, and in the same 24 runs the server process started and its instructions were in the first request to the model. To stop the server itself, use deniedMcpServers, disabledMcpjsonServers or the toggle in /mcp."
+  - question: "What is the difference between disabledMcpServers and disabledMcpjsonServers?"
+    answer: "disabledMcpjsonServers is a setting that rejects servers defined in a project's .mcp.json, and you can commit it. disabledMcpServers is the list the /mcp toggle writes for each project in ~/.claude.json, and it covers the servers you added yourself, plugin servers and claude.ai connectors. Putting a server from your own config in disabledMcpjsonServers did nothing in 4 of 4 runs, with no warning."
+  - question: "How do I turn off one MCP server for a single project?"
+    answer: "Add deniedMcpServers with the server's name to that project's .claude/settings.local.json if it is only for you, or to .claude/settings.json if it is for the team. Both kept the server from starting in our runs when Claude Code was started in the folder that has the file. Started in a subfolder of the repository, only the local file did. For a claude.ai connector, use the /mcp toggle in that project: the documentation says only managed and user settings can block a connector through deniedMcpServers."
+  - question: "How can I see that a denied MCP server is still running?"
+    answer: "Run claude mcp list in the project. With only a deny rule, the server showed as Connected, the same as with no rule. Disabled through /mcp it shows as Disabled for this project, and blocked by deniedMcpServers it is not listed. The MCP Tools table in /context can mislead you, because the denied server is missing from it while its instructions are still counted."
+---
+
+You have an MCP server you don't want in this project, so you add a deny rule:
+
+```json
+{ "permissions": { "deny": ["mcp__alpha"] } }
+```
+
+The tools are gone and it looks done. But the server still starts, with whatever credentials it has, and Claude Code still sends its `instructions` to the model. The agent reads how to use tools it doesn't have, and you pay for that text in every session.
+
+[Issue #118311](https://github.com/anthropics/claude-code/issues/118311) reported this for the `computer-use` server, with about 6,400 characters left behind. On December 26 a second person added nine denied servers and about 14,900 characters. Both were on the desktop app. We tried it on the command line, with every way we found to switch a server off.
+
+## What each switch does
+
+We ran `claude -p` on Claude Code 2.1.329 against a local fake model API that saves the full request. Two stdio servers were configured, `alpha` and `beta`, each with one tool and 1,600 characters of instructions. We switched `alpha` off and looked at the first request.
+
+| How `alpha` was switched off | Process started | Tool offered | Instructions sent |
+| --- | --- | --- | --- |
+| nothing (baseline) | yes | yes | 1,600 |
+| `permissions.deny`: `mcp__alpha` or `mcp__alpha__*` | **yes** | no | **1,600** |
+| `permissions.deny`: `mcp__*` | **yes** | no | **1,600** |
+| `--disallowedTools mcp__alpha` | **yes** | no | **1,600** |
+| `deniedMcpServers` in user, project or local settings | no | no | 0 |
+| `disabledMcpjsonServers`, server in `.mcp.json` | no | no | 0 |
+| `disabledMcpjsonServers`, server in your own config | **yes** | **yes** | **1,600** |
+| `disabledMcpServers` in `~/.claude.json` (the `/mcp` toggle) | no | no | 0 |
+| `--strict-mcp-config` with a file that has only `beta` | no | no | 0 |
+| `claude mcp remove alpha` | no | no | 0 |
+
+Every run agreed with its row. With a deny rule, the instructions were there in 24 of 24 runs. It made no difference where the rule was, whether the server came from a plugin, or whether the folder was trusted.
+
+On 2.1.358, the newest version that day, the deny rule and `deniedMcpServers` gave the same results. So did an HTTP server, on both versions: with the deny rule, Claude Code still connected to it and sent it the token from the config.
+
+This is what the model got about the denied server, with no `mcp__alpha` tool anywhere in the request:
+
+```text
+# MCP Server Instructions
+
+The following MCP servers have provided instructions for how to use their tools and resources:
+
+## alpha
+[the server's text]
+```
+
+With nine servers denied one by one, all nine processes started and 14,400 characters of instructions went out for zero tools. With the same nine in `deniedMcpServers`, nothing started and nothing was sent.
+
+Claude Code cuts instructions at 4,096 characters by default, so that's the most a server you added can leave behind. Anthropic's own can leave more: the `computer-use` text in the issue has about 6,400, and the [changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) says its servers at `api.anthropic.com` are sent whole.
+
+## Why it's easy to miss
+
+**The names are alike.** `disabledMcpServers`, `disabledMcpjsonServers` and `deniedMcpServers` are three different lists. The middle one only knows servers from `.mcp.json`. We put a server from the user config in it, and it kept running with its tool, in 4 of 4 runs.
+
+**A wrong entry says nothing.** In `deniedMcpServers`, we tried `Alpha` with a capital A, `mcp__alpha` as in a permission rule, and a plain string instead of an object. In all three the server loaded as if the setting weren't there, the exit code was 0 and stderr was empty.
+
+**`/context` hides half of it.** Its MCP Tools table no longer lists the denied server. The "MCP server instructions" row still counts its text, as one total with no server names.
+
+## How to switch it off for real
+
+1. In the project folder, run `claude mcp list`. It starts the servers to check them, and calls no model. A server that says `✔ Connected` is one whose instructions, if it has any, go to the model, whatever your deny rules say. If a newer version answers `Not checked (folder not trusted…)`, run `claude` in that folder once, accept it, and list again.
+2. Copy the server's name exactly as the list shows it. A server from a plugin has a longer name, like `plugin:toolbox:alpha`, and `alpha` alone doesn't match it.
+3. Add it to `deniedMcpServers`. Use `.claude/settings.local.json` if this is only for you, or `.claude/settings.json` if it's for everyone in the repository:
+
+   ```json
+   {
+     "deniedMcpServers": [{ "serverName": "alpha" }]
+   }
+   ```
+
+4. Run `claude mcp list` again. The server should be gone from the list. If it still says `✔ Connected`, the name doesn't match, or you started in a subfolder.
+
+The subfolder matters because Claude Code reads the shared `.claude/settings.json` [only from the folder you start it in](https://code.claude.com/docs/en/settings#where-claude-code-keeps-the-local-file-in-a-git-repository). With the entry in that file at the root of the repository, we started Claude Code one folder down, and the server loaded with its tool. The same entry in the root's `.claude/settings.local.json` worked from the subfolder, and so did one in `~/.claude/settings.json`. The local file is found from a subfolder only in a git repository, and not on Windows.
+
+You can delete the old `mcp__alpha` deny rule or leave it. With both in place, the server didn't start.
+
+Three cases need something else:
+
+- **A claude.ai connector.** [The settings reference](https://code.claude.com/docs/en/settings-reference#deniedmcpservers) says a connector is blocked by an entry in managed or user settings, which covers all your projects. To turn it off in one project, use the toggle in `/mcp`. We didn't test connectors.
+- **A CI job.** Pass the servers you want and drop the rest: `claude -p "$TASK" --strict-mcp-config --mcp-config ci-mcp.json`.
+- **A server people must not run.** A name isn't a security control, because anyone can rename a server. Claude Code's [managed MCP page](https://code.claude.com/docs/en/managed-mcp) recommends an allowlist by command or URL, in managed settings.
+
+## When a deny rule is the right tool
+
+Keep `permissions.deny` for part of a server: you want `memory_search` and not `memory_forget`. The server has to run, and its instructions still describe something the agent can use. If those instructions tell the agent to call the tool you denied, though, it will read that too.
+
+If you write a server, this is one more reason to keep `instructions` short. Some of the sessions that read them can't call you. Our guide on [what an agent reads of a server's instructions](/en/docs/guides/mcp-server-instructions-what-the-agent-reads) has the limits and a script that checks yours.
+
+## Where ValorBrain fits
+
+ValorBrain is a memory server for teams of agents, and it has this problem like any other. Its instructions open with a rule: call `memory_prepare` first at session start. Deny `mcp__valorbrain` in a project, and the agent still reads the rule, with no tool to follow it. The text is up to 3,900 characters.
+
+So for a repository that shouldn't touch the team's memory, block the server and not only its tools. If you added it with `claude mcp add`, this is enough:
+
+```json
+{
+  "deniedMcpServers": [{ "serverName": "valorbrain" }]
+}
+```
+
+The full install (`npx -y @valorbrain/connect@latest`) also adds hooks to `~/.claude/settings.json`, and `deniedMcpServers` doesn't stop hooks. They bring in context from the memory when a session starts, and send each prompt to your workspace, up to 8,000 characters, to look for more. To stop them in one repository too, put this in its `.claude/settings.local.json`:
+
+```json
+{
+  "deniedMcpServers": [{ "serverName": "valorbrain" }],
+  "disableAllHooks": true
+}
+```
+
+`disableAllHooks` turns off every hook in that project, yours included, and a custom status line. The rules the installer wrote in `~/.claude/CLAUDE.md` still load, so the agent reads about a memory it can't reach there. If you don't want our hooks in any project, run the install again with `--mcp-only`. [What leaves your machine](/en/docs/concepts/what-leaves-your-machine) lists what each hook sends.
+
+If the agent should read the memory and not write to it, leave the server on and give it a token with narrower access. The server enforces that, on every client. [One token that reads one collection and writes another](/en/docs/guides/scoped-token-one-collection-read-another-write) shows how.
+
+Create a workspace from the terminal (this also works from inside an agent session):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-claude-code-denied-mcp-server-still-sends-instructions --agent-caller claude-code --json
+```
+
+Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source=docs&utm_medium=guide&utm_campaign=claude-code-denied-mcp-server-still-sends-instructions).
+
+ValorBrain doesn't change what Claude Code loads. The settings above do, and they work the same for any server.
+
+## What we ran and what we didn't
+
+- **Ran:** on December 26, 2026, on one Linux machine, 78 runs of `claude -p` on Claude Code 2.1.329, each with its own config folder, stdio servers we wrote, and a local fake API, so no model was billed. The main rows ran 4 times each. The variants ran once: `mcp__*`, a single denied tool, the rule in local settings, untrusted folders, plugin servers, nine servers, and the entries written wrong. We also ran `claude mcp list` and `/context` with and without the rule. For the `/mcp` toggle, we wrote its list in `~/.claude.json` by hand.
+- **Ran in review, the same day:** 16 more cases, once each on 2.1.329 and once each on 2.1.358, with the same result on both. They cover the deny rule and `deniedMcpServers` with a stdio and an HTTP server, `deniedMcpServers` from a subfolder (stdio only), and hooks in the user settings with and without `disableAllHooks`. Those hooks were stand-ins that log what they get. We ran the real ValorBrain hook separately, against a local server, to see what it sends.
+- **Didn't run:** a real model, so we can't say how often one tries a tool it doesn't have; the other rows of the table on versions after 2.1.329 or with an HTTP server (the two reports in the issue are from 2.1.337 and 2.1.354); the desktop app; claude.ai connectors; built-in servers such as `computer-use`; Codex and other clients; Windows and macOS.
+
+The issue was open on December 26. If Claude Code starts leaving out the instructions of a server with no tools left, the table changes, and step 1 won't tell you that: a denied server would still say `✔ Connected`.
+
+## FAQ
+
+<details>
+<summary>Does permissions.deny stop an MCP server from loading in Claude Code?</summary>
+
+No. In our lab on December 26, 2026, with Claude Code 2.1.329, a deny rule such as `mcp__alpha` or `mcp__alpha__*` removed the tools in 24 of 24 runs, and in the same 24 runs the server process started and its instructions were in the first request to the model. To stop the server itself, use `deniedMcpServers`, `disabledMcpjsonServers` or the toggle in `/mcp`.
+
+</details>
+
+<details>
+<summary>What is the difference between disabledMcpServers and disabledMcpjsonServers?</summary>
+
+`disabledMcpjsonServers` is a setting that rejects servers defined in a project's `.mcp.json`, and you can commit it. `disabledMcpServers` is the list the `/mcp` toggle writes for each project in `~/.claude.json`, and it covers the servers you added yourself, plugin servers and claude.ai connectors. Putting a server from your own config in `disabledMcpjsonServers` did nothing in 4 of 4 runs, with no warning.
+
+</details>
+
+<details>
+<summary>How do I turn off one MCP server for a single project?</summary>
+
+Add `deniedMcpServers` with the server's name to that project's `.claude/settings.local.json` if it is only for you, or to `.claude/settings.json` if it is for the team. Both kept the server from starting in our runs when Claude Code was started in the folder that has the file. Started in a subfolder of the repository, only the local file did. For a claude.ai connector, use the `/mcp` toggle in that project: the documentation says only managed and user settings can block a connector through `deniedMcpServers`.
+
+</details>
+
+<details>
+<summary>How can I see that a denied MCP server is still running?</summary>
+
+Run `claude mcp list` in the project. With only a deny rule, the server showed as Connected, the same as with no rule. Disabled through `/mcp` it shows as Disabled for this project, and blocked by `deniedMcpServers` it is not listed. The MCP Tools table in `/context` can mislead you, because the denied server is missing from it while its instructions are still counted.
+
+</details>
+
+## Checklist
+
+- `claude mcp list` in the project shows only the servers you want there.
+- Servers you don't want are in `deniedMcpServers`, by the exact name from that list.
+- If that entry is in the shared `.claude/settings.json`, people start Claude Code in the folder that has it.
+- `disabledMcpjsonServers` has only servers that come from `.mcp.json`.
+- `permissions.deny` is for some tools of a server you do want running.
+- CI passes its own server list with `--strict-mcp-config`.
+
+Sources, read on December 26, 2026: Claude Code [MCP](https://code.claude.com/docs/en/mcp#disable-a-server-without-removing-it), [managed MCP](https://code.claude.com/docs/en/managed-mcp), [permissions](https://code.claude.com/docs/en/permissions#mcp), [settings](https://code.claude.com/docs/en/settings#where-claude-code-keeps-the-local-file-in-a-git-repository) and [settings reference](https://code.claude.com/docs/en/settings-reference#deniedmcpservers); issue [#118311](https://github.com/anthropics/claude-code/issues/118311) on anthropics/claude-code.
+
+Next: [What an agent reads of your MCP server's instructions](/en/docs/guides/mcp-server-instructions-what-the-agent-reads), [What a memory MCP server costs in context](/en/docs/guides/memory-mcp-server-context-cost), and [The MCP tool runs on your machine and is denied in CI](/en/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci).
