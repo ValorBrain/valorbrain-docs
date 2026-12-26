@@ -1,0 +1,169 @@
+---
+title: "Você negou um servidor MCP no Claude Code e ele continua carregando"
+description: "O permissions.deny tira as ferramentas, mas o servidor sobe do mesmo jeito e as instructions dele vão para o modelo. O que cada forma de desligar faz, em 78 execuções, e a configuração que para tudo."
+howto:
+  name: "Impedir que um servidor MCP negado carregue no Claude Code"
+  section: "Como desligar de verdade"
+faq:
+  - question: "O permissions.deny impede um servidor MCP de carregar no Claude Code?"
+    answer: "Não. No nosso laboratório, em 26 de dezembro de 2026, com o Claude Code 2.1.329, uma regra como mcp__alpha ou mcp__alpha__* tirou as ferramentas em 24 de 24 execuções, e nas mesmas 24 o processo do servidor subiu e as instructions dele estavam na primeira requisição ao modelo. Para parar o servidor, use deniedMcpServers, disabledMcpjsonServers ou o botão do /mcp."
+  - question: "Qual a diferença entre disabledMcpServers e disabledMcpjsonServers?"
+    answer: "disabledMcpjsonServers é uma configuração que recusa servidores definidos no .mcp.json do projeto, e dá para commitar. disabledMcpServers é a lista que o botão do /mcp grava por projeto no ~/.claude.json, e vale para os servidores que você adicionou, os de plugin e os conectores do claude.ai. Pôr um servidor da sua própria configuração em disabledMcpjsonServers não fez nada em 4 de 4 execuções, sem aviso."
+  - question: "Como desligo um servidor MCP em um projeto só?"
+    answer: "Ponha deniedMcpServers com o nome do servidor no .claude/settings.local.json do projeto, se for só para você, ou no .claude/settings.json, se for para o time. Os dois impediram o servidor de subir nas nossas execuções. Para um conector do claude.ai, use o botão do /mcp naquele projeto: a documentação diz que só as configurações gerenciadas e as do usuário bloqueiam conector pelo deniedMcpServers."
+  - question: "Como vejo que um servidor MCP negado continua rodando?"
+    answer: "Rode claude mcp list no projeto. Só com a regra de deny, o servidor apareceu como Connected, igual a sem regra nenhuma. Desligado pelo /mcp, aparece como Disabled for this project, e bloqueado por deniedMcpServers ele some da lista. A tabela MCP Tools do /context engana, porque o servidor negado não está nela, mas as instructions dele continuam na conta."
+---
+
+Tem um servidor MCP que você não quer neste projeto, então você cria uma regra de deny:
+
+```json
+{ "permissions": { "deny": ["mcp__alpha"] } }
+```
+
+As ferramentas somem e parece resolvido. Só que o servidor sobe do mesmo jeito, com as credenciais que tiver, e o Claude Code continua mandando as `instructions` dele para o modelo. O agente lê como usar ferramentas que não tem, e você paga por esse texto em toda sessão.
+
+A [issue #118311](https://github.com/anthropics/claude-code/issues/118311) relatou isso com o servidor `computer-use`, que deixava cerca de 6.400 caracteres. Em 26 de dezembro, outra pessoa contou nove servidores negados e cerca de 14.900 caracteres. Os dois casos eram no aplicativo de desktop. Nós testamos na linha de comando, com todas as formas que achamos de desligar um servidor.
+
+## O que cada forma de desligar faz
+
+Rodamos o `claude -p` no Claude Code 2.1.329 contra uma API de modelo falsa e local, que grava a requisição inteira. Havia dois servidores stdio configurados, `alpha` e `beta`, cada um com uma ferramenta e 1.600 caracteres de instructions. Desligamos o `alpha` e olhamos a primeira requisição.
+
+| Como o `alpha` foi desligado | O processo subiu | Ferramenta oferecida | Instructions enviadas |
+| --- | --- | --- | --- |
+| nada (referência) | sim | sim | 1.600 |
+| `permissions.deny`: `mcp__alpha` ou `mcp__alpha__*` | **sim** | não | **1.600** |
+| `permissions.deny`: `mcp__*` | **sim** | não | **1.600** |
+| `--disallowedTools mcp__alpha` | **sim** | não | **1.600** |
+| `deniedMcpServers` nas configurações do usuário, do projeto ou locais | não | não | 0 |
+| `disabledMcpjsonServers`, servidor no `.mcp.json` | não | não | 0 |
+| `disabledMcpjsonServers`, servidor na sua configuração | **sim** | **sim** | **1.600** |
+| `disabledMcpServers` no `~/.claude.json` (o botão do `/mcp`) | não | não | 0 |
+| `--strict-mcp-config` com um arquivo que só tem o `beta` | não | não | 0 |
+| `claude mcp remove alpha` | não | não | 0 |
+
+Toda execução deu o mesmo que a linha dela. Com regra de deny, as instructions estavam lá em 24 de 24 execuções. Não mudou nada trocar o arquivo da regra, usar um servidor de plugin ou rodar em pasta sem confiança.
+
+Isto é o que o modelo recebeu sobre o servidor negado, sem nenhuma ferramenta `mcp__alpha` na requisição:
+
+```text
+# MCP Server Instructions
+
+The following MCP servers have provided instructions for how to use their tools and resources:
+
+## alpha
+[o texto do servidor]
+```
+
+Com nove servidores negados um a um, os nove processos subiram e foram 14.400 caracteres de instructions para zero ferramentas. Com os mesmos nove em `deniedMcpServers`, nada subiu e nada foi enviado.
+
+O Claude Code corta as instructions em 4.096 caracteres por padrão, então isso é o máximo que um servidor adicionado por você deixa para trás. Os da própria Anthropic podem deixar mais: o texto do `computer-use` na issue tem cerca de 6.400, e o [changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) diz que os servidores dela em `api.anthropic.com` vão inteiros.
+
+## Por que é fácil não perceber
+
+**Os nomes se parecem.** `disabledMcpServers`, `disabledMcpjsonServers` e `deniedMcpServers` são três listas diferentes. A do meio só conhece servidores do `.mcp.json`. Pusemos nela um servidor da configuração do usuário, e ele continuou rodando, com a ferramenta, em 4 de 4 execuções.
+
+**Entrada errada não avisa.** No `deniedMcpServers`, tentamos `Alpha` com maiúscula, `mcp__alpha` como numa regra de permissão e um texto solto no lugar do objeto. Nos três casos o servidor carregou como se a configuração não existisse, o código de saída foi 0 e o stderr ficou vazio.
+
+**O `/context` esconde metade.** A tabela MCP Tools dele deixa de listar o servidor negado. A linha "MCP server instructions" continua contando o texto, num total só, sem nome de servidor.
+
+## Como desligar de verdade
+
+1. Na pasta do projeto, rode `claude mcp list`. Ele sobe os servidores para conferir e não chama modelo nenhum. Servidor com `✔ Connected` é servidor cujas instructions, se existirem, vão para o modelo, digam o que disserem as suas regras de deny.
+2. Copie o nome exatamente como a lista mostra. Servidor de plugin tem nome maior, como `plugin:toolbox:alpha`, e só `alpha` não casa com ele.
+3. Ponha o nome em `deniedMcpServers`. Use o `.claude/settings.local.json` se for só para você, ou o `.claude/settings.json` se for para todos no repositório:
+
+   ```json
+   {
+     "deniedMcpServers": [{ "serverName": "alpha" }]
+   }
+   ```
+
+4. Rode `claude mcp list` de novo. O servidor precisa ter sumido da lista. Se ainda aparece `✔ Connected`, o nome não casou.
+
+A regra de deny antiga, `mcp__alpha`, pode sair ou ficar. Com as duas juntas, o servidor não subiu.
+
+Três casos pedem outra coisa:
+
+- **Conector do claude.ai.** [A referência de configurações](https://code.claude.com/docs/en/settings-reference#deniedmcpservers) diz que conector é bloqueado por uma entrada nas configurações gerenciadas ou nas do usuário, o que vale para todos os seus projetos. Para desligar em um projeto só, use o botão do `/mcp`. Não testamos conectores.
+- **Job de CI.** Passe os servidores que você quer e deixe o resto de fora: `claude -p "$TASK" --strict-mcp-config --mcp-config ci-mcp.json`.
+- **Servidor que ninguém pode rodar.** Nome não é controle de segurança, porque qualquer pessoa renomeia um servidor. A [página de MCP gerenciado](https://code.claude.com/docs/en/managed-mcp) do Claude Code recomenda uma lista de permitidos por comando ou URL, nas configurações gerenciadas.
+
+## Quando a regra de deny é a certa
+
+Deixe o `permissions.deny` para uma parte do servidor: você quer o `memory_search` e não quer o `memory_forget`. O servidor precisa rodar, e as instructions ainda descrevem algo que o agente pode usar. Mas, se elas mandam chamar a ferramenta que você negou, o agente vai ler isso também.
+
+Se você escreve um servidor, é mais um motivo para `instructions` curtas. Parte das sessões que leem esse texto não consegue chamar você. O nosso guia sobre [o que o agente lê das instructions de um servidor](/docs/guides/mcp-server-instructions-what-the-agent-reads) traz os limites e um script que confere o seu.
+
+## Onde o ValorBrain entra
+
+O ValorBrain é um servidor de memória para times de agentes, e tem esse problema como qualquer outro. As instructions dele abrem com uma regra: chamar `memory_prepare` primeiro, no início da sessão. Negue `mcp__valorbrain` em um projeto e o agente continua lendo a regra, sem ferramenta para cumprir. O texto tem até 3.900 caracteres.
+
+Então, em um repositório que não deve tocar na memória do time, bloqueie o servidor, e não só as ferramentas:
+
+```json
+{
+  "deniedMcpServers": [{ "serverName": "valorbrain" }]
+}
+```
+
+Se o agente deve ler a memória e não gravar, deixe o servidor ligado e dê a ele um token com acesso menor. Quem aplica isso é o servidor, em qualquer cliente. [Um token que lê uma coleção e grava em outra](/docs/guides/scoped-token-one-collection-read-another-write) mostra como.
+
+Crie um workspace pelo terminal (também funciona de dentro de uma sessão de agente):
+
+```bash
+npx -y @valorbrain/cli@latest init --agent --ref docs-claude-code-denied-mcp-server-still-sends-instructions --agent-caller claude-code --json
+```
+
+Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_source=docs&utm_medium=guide&utm_campaign=claude-code-denied-mcp-server-still-sends-instructions).
+
+O ValorBrain não muda o que o Claude Code carrega. Quem muda são as configurações acima, e elas valem para qualquer servidor.
+
+## O que rodamos e o que não rodamos
+
+- **Rodamos:** em 26 de dezembro de 2026, em uma máquina Linux, 78 execuções do `claude -p` no Claude Code 2.1.329, cada uma com a própria pasta de configuração, servidores stdio escritos por nós e uma API falsa e local, então nenhum modelo foi cobrado. As linhas principais rodaram 4 vezes cada. As variações rodaram uma vez: `mcp__*`, uma ferramenta negada sozinha, a regra nas configurações locais, pastas sem confiança, servidores de plugin, nove servidores e as entradas escritas errado. Rodamos também o `claude mcp list` e o `/context` com e sem a regra. No caso do botão do `/mcp`, escrevemos a lista dele no `~/.claude.json` à mão.
+- **Não rodamos:** um modelo real, então não sabemos dizer com que frequência ele tenta uma ferramenta que não tem; versões depois da 2.1.329, sendo que os dois relatos da issue são da 2.1.337 e da 2.1.354; o aplicativo de desktop; conectores do claude.ai; servidores embutidos, como o `computer-use`; servidores HTTP; Codex e outros clientes; Windows e macOS.
+
+A issue estava aberta em 26 de dezembro. Se o Claude Code passar a deixar de fora as instructions de um servidor sem ferramentas, a tabela muda, e o passo 1 não vai mostrar isso: o servidor negado continuaria como `✔ Connected`.
+
+## Perguntas frequentes
+
+<details>
+<summary>O permissions.deny impede um servidor MCP de carregar no Claude Code?</summary>
+
+Não. No nosso laboratório, em 26 de dezembro de 2026, com o Claude Code 2.1.329, uma regra como `mcp__alpha` ou `mcp__alpha__*` tirou as ferramentas em 24 de 24 execuções, e nas mesmas 24 o processo do servidor subiu e as instructions dele estavam na primeira requisição ao modelo. Para parar o servidor, use `deniedMcpServers`, `disabledMcpjsonServers` ou o botão do `/mcp`.
+
+</details>
+
+<details>
+<summary>Qual a diferença entre disabledMcpServers e disabledMcpjsonServers?</summary>
+
+`disabledMcpjsonServers` é uma configuração que recusa servidores definidos no `.mcp.json` do projeto, e dá para commitar. `disabledMcpServers` é a lista que o botão do `/mcp` grava por projeto no `~/.claude.json`, e vale para os servidores que você adicionou, os de plugin e os conectores do claude.ai. Pôr um servidor da sua própria configuração em `disabledMcpjsonServers` não fez nada em 4 de 4 execuções, sem aviso.
+
+</details>
+
+<details>
+<summary>Como desligo um servidor MCP em um projeto só?</summary>
+
+Ponha `deniedMcpServers` com o nome do servidor no `.claude/settings.local.json` do projeto, se for só para você, ou no `.claude/settings.json`, se for para o time. Os dois impediram o servidor de subir nas nossas execuções. Para um conector do claude.ai, use o botão do `/mcp` naquele projeto: a documentação diz que só as configurações gerenciadas e as do usuário bloqueiam conector pelo `deniedMcpServers`.
+
+</details>
+
+<details>
+<summary>Como vejo que um servidor MCP negado continua rodando?</summary>
+
+Rode `claude mcp list` no projeto. Só com a regra de deny, o servidor apareceu como Connected, igual a sem regra nenhuma. Desligado pelo `/mcp`, aparece como Disabled for this project, e bloqueado por `deniedMcpServers` ele some da lista. A tabela MCP Tools do `/context` engana, porque o servidor negado não está nela, mas as instructions dele continuam na conta.
+
+</details>
+
+## Checklist
+
+- O `claude mcp list` no projeto mostra só os servidores que você quer ali.
+- Os que você não quer estão em `deniedMcpServers`, com o nome exato dessa lista.
+- O `disabledMcpjsonServers` só tem servidores que vêm do `.mcp.json`.
+- O `permissions.deny` fica para algumas ferramentas de um servidor que você quer rodando.
+- O CI passa a própria lista de servidores com `--strict-mcp-config`.
+
+Fontes, lidas em 26 de dezembro de 2026: Claude Code [MCP](https://code.claude.com/docs/en/mcp#disable-a-server-without-removing-it), [MCP gerenciado](https://code.claude.com/docs/en/managed-mcp), [permissões](https://code.claude.com/docs/en/permissions#mcp) e [referência de configurações](https://code.claude.com/docs/en/settings-reference#deniedmcpservers); issue [#118311](https://github.com/anthropics/claude-code/issues/118311) em anthropics/claude-code.
+
+A seguir: [O que o agente lê das instructions do seu servidor MCP](/docs/guides/mcp-server-instructions-what-the-agent-reads), [Quanto um servidor MCP de memória custa em contexto](/docs/guides/memory-mcp-server-context-cost) e [A ferramenta MCP roda na sua máquina e é negada no CI](/docs/guides/mcp-tool-allowed-on-your-machine-denied-in-ci).
