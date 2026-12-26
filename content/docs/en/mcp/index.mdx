@@ -128,7 +128,9 @@ hooks. It is not an MCP server; do not use it as a stdio client's `command`.
 1. `memory_prepare` — step 3 verification: who you are in this workspace and
    the memory relevant to the task.
 2. `whoami` — confirm tenant and user. Stop if either is wrong.
-3. `memory_retrieve` while you work — then `memory_used`.
+3. `memory_retrieve` while you work; anything durable goes to `memory_store`.
+   The full address also has `memory_used`, to declare the memory you used
+   ([the two addresses](#two-addresses)).
 
 `tools/list` is the live schema; trust it, not a screenshot. The default
 **agent** toolset is the working set, not the full catalog. The catalog and

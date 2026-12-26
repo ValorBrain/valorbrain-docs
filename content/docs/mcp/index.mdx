@@ -128,7 +128,9 @@ um servidor MCP; não use como `command` de um cliente stdio.
 1. `memory_prepare` — verificação do passo 3: quem você é neste workspace e a
    memória relevante para a tarefa.
 2. `whoami` — confirme tenant e usuário. Pare se algum dos dois estiver errado.
-3. `memory_retrieve` durante o trabalho — depois `memory_used`.
+3. `memory_retrieve` durante o trabalho; o que for durável vai para `memory_store`.
+   No endereço completo há também `memory_used`, para declarar a memória usada
+   ([os dois endereços](#two-addresses)).
 
 `tools/list` é o schema vivo; confie nele, não num screenshot. O toolset
 padrão **agent** é o conjunto de trabalho, não o catálogo completo. O

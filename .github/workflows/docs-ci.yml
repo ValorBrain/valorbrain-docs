@@ -36,6 +36,8 @@ jobs:
         run: python3 scripts/check-credential-matrix.py
       - name: One published tool count
         run: python3 scripts/check-tool-count.py
+      - name: Pages with the team address name only its tools
+        run: python3 scripts/check-team-tools.py
       - name: CLI version in the docs is the npm latest
         run: python3 scripts/check-cli-version.py
       - name: Start

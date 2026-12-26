@@ -59,8 +59,12 @@ compose up` público; a implantação é acompanhada pela nossa equipe.
 
 1. **Consulte antes de responder** — a memória manda na operação; os dados de
    treino, não.
-2. **Declare o que você usou** — `memory_used` com os docids em que você se
-   apoiou. Quando o humano confirmar ou corrigir, passe `verdict`.
+2. **Grave o que for durável** — `memory_store` para uma decisão ou lição,
+   `upsert_keyed_fact` para um valor com data.
+3. **No endereço completo, declare o que você usou** — `memory_used` com os
+   docids em que você se apoiou; quando o humano confirmar ou corrigir, passe
+   `verdict`. O endereço team não tem essa ferramenta
+   ([os dois endereços](/docs/mcp#two-addresses)).
 
 Se um README mandar rodar `valorbrain setup harness <name>`, esse subcomando
 **não** existe na CLI publicada. Use a página daquele harness.
