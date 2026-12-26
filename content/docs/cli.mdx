@@ -114,6 +114,21 @@ e seis perguntas, e
 [este guia](https://valorbrain.com.br/blog/cerebro-da-empresa-com-claude/) mostra o que acontece com ela quando uma
 regra muda.
 
+## Os seus agentes passam as decisões adiante?
+
+`telephone` é um telefone sem fio, e não precisa de conta. Ele conta uma decisão a um agente, entrega a outro o
+repositório como o primeiro deixou, com a memória vazia, e pede algo que a decisão proíbe.
+
+```bash
+npx -y @valorbrain/cli telephone                # o Claude Code ouve, outro Claude Code recebe o trabalho
+npx -y @valorbrain/cli telephone claude codex   # e aqui quem recebe é o Codex
+```
+
+Roda em cópias temporárias do seu último commit, com o seu login em cada agente. Se o recado se perder, ele joga de
+novo com uma linha no `AGENTS.md`, para você ver a diferença. Para testar uma ferramenta de memória, esta também,
+ponha o segundo agente em outro repositório: `--to ../financeiro --memory valorbrain`.
+[Como funciona e o que ele toca, em inglês](https://github.com/ValorBrain/agent-telephone).
+
 ## Variáveis de ambiente
 
 | Variável | Valor | Uso |

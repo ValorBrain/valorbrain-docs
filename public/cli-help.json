@@ -1,6 +1,6 @@
 {
   "name": "@valorbrain/cli",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "config": "~/.valorbrain/config.json",
   "default_rest_base_url": "https://valorbrain-api.valor.digital",
   "default_mcp_url": "https://mcpbrain.valor.digital/mcp",
@@ -331,6 +331,62 @@
       "description": "local config + remote health",
       "positionals": "none",
       "flags": []
+    },
+    {
+      "name": "telephone",
+      "usage": "telephone [claude|codex[:model]] [claude|codex[:model]] [--say <text> --then <text>] [--to <folder>] [--memory <server>] [--yes]",
+      "description": "tell one coding agent a decision and see whether the next one knows it, in temporary copies of your repository; no account needed",
+      "positionals": "rest",
+      "flags": [
+        {
+          "flag": "--say",
+          "type": "string",
+          "description": "your own decision, told to the first agent (goes with --then; you judge the answer)"
+        },
+        {
+          "flag": "--then",
+          "type": "string",
+          "description": "the work that the second agent gets"
+        },
+        {
+          "flag": "--to",
+          "type": "string",
+          "description": "the second agent works in this other repository"
+        },
+        {
+          "flag": "--memory",
+          "type": "string",
+          "description": "test a memory tool: the name of its MCP server in your agent; your hooks run too"
+        },
+        {
+          "flag": "--yes",
+          "type": "bool",
+          "aliases": [
+            "-y"
+          ],
+          "description": "play the second round without asking"
+        },
+        {
+          "flag": "--dir",
+          "type": "string",
+          "description": "the repository (default: the current one)"
+        },
+        {
+          "flag": "--lang",
+          "type": "enum",
+          "values": [
+            "en",
+            "pt",
+            "es"
+          ],
+          "description": "the language of the game (default: the system's)"
+        },
+        {
+          "flag": "--keep",
+          "type": "bool",
+          "description": "leave the temporary copies on disk"
+        }
+      ]
     },
     {
       "name": "mcp",
