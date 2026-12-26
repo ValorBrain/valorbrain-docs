@@ -115,6 +115,21 @@ If your team uses Claude, [this template](https://github.com/ValorBrain/company-
 website and six questions, and
 [this guide](https://valorbrain.si/blog/company-brain-with-claude/) shows what happens to it when a rule changes.
 
+## Do your agents pass decisions on?
+
+`telephone` is a game, and it needs no account. It tells one agent a decision, gives another one the repository as the
+first left it, with an empty memory, and asks for something that the decision rules out.
+
+```bash
+npx -y @valorbrain/cli telephone                # Claude Code hears it, another Claude Code gets the work
+npx -y @valorbrain/cli telephone claude codex   # and here Codex gets it
+```
+
+It runs in temporary copies of your last commit, with your own login in each agent. If the message gets lost, it
+plays again with one line in `AGENTS.md`, so that you see the difference. To test a memory tool, this one included,
+put the second agent in another repository: `--to ../billing --memory valorbrain`.
+[How it works, and what it touches](https://github.com/ValorBrain/agent-telephone).
+
 ## Environment variables
 
 | Variable | Value | Use |
