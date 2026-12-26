@@ -16,7 +16,7 @@ faq:
   - question: "Can I upgrade a shared classic project to the new kind?"
     answer: "No. Upgrading a classic project creates a new one with copies of its instructions, files and memory and archives the original, and the docs say a shared project can't be upgraded. If the team chats over that knowledge base, keep it as a shared classic project."
   - question: "How does every teammate's project read the same team decisions?"
-    answer: "Cloud threads take their MCP tools from the connectors on each person's claude.ai account, not from the repository's .mcp.json. Each teammate connects the same memory server as a custom connector, signs in, and adds a few lines to their own project instructions saying when to read and write it. On Team and Enterprise an Owner adds the connector once under Organization settings > Connectors, and members connect to it. With ValorBrain the connector URL is https://mcpbrain.valor.digital/mcp, and each teammate signs in over OAuth with the ValorBrain login from their invite, with no token to paste. It does not make the project shareable and does not import project memory."
+    answer: "Cloud threads take their MCP tools from the connectors on each person's claude.ai account, not from the repository's .mcp.json. Each teammate connects the same memory server as a custom connector, signs in, and adds a few lines to their own project instructions saying when to read and write it. On Team and Enterprise an Owner adds the connector once under Organization settings > Connectors, and members connect to it. With ValorBrain the connector URL is https://mcpbrain.valor.digital/mcp?profile=team, and each teammate signs in over OAuth with the ValorBrain login from their invite, with no token to paste. It does not make the project shareable and does not import project memory."
 ---
 
 Between the afternoon of December 2 and the morning of December 3, 2026, six people filed the same question on the Claude Code issue tracker, all through **Report a problem**: [Where is the share button for projects?](https://github.com/anthropics/claude-code/issues/113628), [I cannot see how to share this project with other people in my company](https://github.com/anthropics/claude-code/issues/113685), [created org level project and there's no way to share it and teammates can't find it](https://github.com/anthropics/claude-code/issues/113622), [I am not able to share this project with my teammates. There is no share option](https://github.com/anthropics/claude-code/issues/113573), [How can I share a organizational project with org member?](https://github.com/anthropics/claude-code/issues/113589), and one that reads like the same thing from the other side: a project [created under Projects > Organization](https://github.com/anthropics/claude-code/issues/113565) that showed up in the Organization view first and later only under "Your projects".
@@ -110,7 +110,7 @@ Invite each teammate from the app's [Users page](https://valorbrain.valor.digita
 
 Then each teammate, once:
 
-1. Opens [claude.ai/customize/connectors](https://claude.ai/customize/connectors), adds a custom connector with the URL `https://mcpbrain.valor.digital/mcp` (on Team or Enterprise, connects the one the Owner added), and signs in with the ValorBrain login from their invite. There is no token to paste.
+1. Opens [claude.ai/customize/connectors](https://claude.ai/customize/connectors), adds a custom connector with the URL `https://mcpbrain.valor.digital/mcp?profile=team` (on Team or Enterprise, connects the one the Owner added), and signs in with the ValorBrain login from their invite. There is no token to paste.
 2. Adds a few lines to the project instructions of their own project, so threads use it. On Team and Enterprise, an Owner can put them once in the [organization instructions](https://support.claude.com/en/articles/14546867-set-organization-instructions), for everyone:
 
 ```text
@@ -143,7 +143,7 @@ So, for a team on the new Projects:
 
 1. If you do not have a team workspace, create one with `init --agent`, then claim it with `init --email`, which makes you the workspace admin.
 2. Invite each teammate from the app's Users page; on Claude Team or Enterprise, an Owner adds the connector once under **Organization settings > Connectors**.
-3. Each teammate connects `https://mcpbrain.valor.digital/mcp` at claude.ai/customize/connectors (on Team or Enterprise, the one the Owner added), signs in with the ValorBrain login from their invite and adds the four lines to the instructions of their own project.
+3. Each teammate connects `https://mcpbrain.valor.digital/mcp?profile=team` at claude.ai/customize/connectors (on Team or Enterprise, the one the Owner added), signs in with the ValorBrain login from their invite and adds the four lines to the instructions of their own project.
 
 ## What ValorBrain does not do here
 
@@ -198,7 +198,7 @@ No. Upgrading a classic project creates a new one with copies of its instruction
 <details>
 <summary>How does every teammate's project read the same team decisions?</summary>
 
-Cloud threads take their MCP tools from the connectors on each person's claude.ai account, not from the repository's .mcp.json. Each teammate connects the same memory server as a custom connector, signs in, and adds a few lines to their own project instructions saying when to read and write it. On Team and Enterprise an Owner adds the connector once under Organization settings > Connectors, and members connect to it. With ValorBrain the connector URL is https://mcpbrain.valor.digital/mcp, and each teammate signs in over OAuth with the ValorBrain login from their invite, with no token to paste. It does not make the project shareable and does not import project memory.
+Cloud threads take their MCP tools from the connectors on each person's claude.ai account, not from the repository's .mcp.json. Each teammate connects the same memory server as a custom connector, signs in, and adds a few lines to their own project instructions saying when to read and write it. On Team and Enterprise an Owner adds the connector once under Organization settings > Connectors, and members connect to it. With ValorBrain the connector URL is https://mcpbrain.valor.digital/mcp?profile=team, and each teammate signs in over OAuth with the ValorBrain login from their invite, with no token to paste. It does not make the project shareable and does not import project memory.
 
 </details>
 

@@ -112,7 +112,7 @@ umask 077
 cat > "$RUNNER_TEMP/mcp.json" <<EOF
 { "mcpServers": { "valorbrain": {
     "type": "http",
-    "url": "https://mcpbrain.valor.digital/mcp",
+    "url": "https://mcpbrain.valor.digital/mcp?profile=team",
     "headers": {
       "Authorization": "Bearer ${VALORBRAIN_MCP_TOKEN}",
       "X-Source-Agent": "nightly-triage",
@@ -143,7 +143,7 @@ No Codex, a chave fica na tabela do servidor:
 ```toml
 # .codex/config.toml, commitado. Só é carregado com o projeto confiado.
 [mcp_servers.valorbrain]
-url = "https://mcpbrain.valor.digital/mcp"
+url = "https://mcpbrain.valor.digital/mcp?profile=team"
 bearer_token_env_var = "VALORBRAIN_MCP_TOKEN"
 http_headers = { "X-Source-Agent" = "nightly-triage", "X-Run-Kind" = "routine" }
 required = true
@@ -160,7 +160,7 @@ No Grok Build, o run headless é o `grok -p`. O servidor vai no `.grok/config.to
 ```toml
 # .grok/config.toml, commitado
 [mcp_servers.valorbrain]
-url = "https://mcpbrain.valor.digital/mcp"
+url = "https://mcpbrain.valor.digital/mcp?profile=team"
 headers = { "Authorization" = "Bearer ${VALORBRAIN_MCP_TOKEN}", "X-Source-Agent" = "nightly-triage", "X-Run-Kind" = "routine" }
 ```
 
