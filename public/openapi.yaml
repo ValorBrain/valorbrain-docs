@@ -1744,6 +1744,8 @@ paths:
                   nullable: true
                 active:
                   type: boolean
+                  description: '`false` turns the token off and ends its OAuth renewal.
+                    `true` turns the token on again, without the renewal.'
       responses:
         '200':
           description: Token updated
@@ -1758,6 +1760,8 @@ paths:
     delete:
       operationId: deleteMcpToken
       summary: Delete MCP token
+      description: 'Turns the token off. If a client got it over OAuth, its renewal
+        ends too: that client has to ask for consent again.'
       tags:
       - MCP Tokens
       parameters:
