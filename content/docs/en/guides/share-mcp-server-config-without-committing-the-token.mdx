@@ -14,7 +14,7 @@ faq:
   - question: "How do I make Codex fail when the token is missing?"
     answer: "Name the variable with bearer_token_env_var and add required = true to the server in .codex/config.toml. Without it, codex exec printed nothing about the server and made no request when the variable was missing or empty. With it, the run ends at start with an error that names the variable. The project config is ignored until the project is trusted, so put that step in the setup notes too."
   - question: "How do I stop a CI run that started without the memory server?"
-    answer: "Run claude -p with --output-format stream-json --verbose and check with jq that mcp_servers in the system init event has your memory server, by name, with status connected. In the lab that check exited 1 when the variable was missing and when the server was not in the list at all; we did not run it on a CI runner. The runner gets its own token from its secret store, not one borrowed from a person."
+    answer: "Run claude -p with --output-format stream-json --verbose and check with jq that mcp_servers in the system init event has your memory server, by name, with status connected. In the lab that check exited 1 when the variable was missing and when the server was not in the list at all. Set CLAUDE_CODE_MCP_STARTUP_WAIT_MS=30000 as well, or a healthy server with a slow handshake can fail it. We did not run it on a CI runner. The runner gets its own token from its secret store, not one borrowed from a person."
   - question: "A token is already in the git history. What do I do first?"
     answer: "Revoke it on the server. That is the only step that ends the exposure: deleting the line, force-pushing or rewriting history does not reach the clones and forks that already have it. Then issue a new token into the environment, put the placeholder in the file, read the server log for the old token, and decide about rewriting history last."
 ---
@@ -187,11 +187,14 @@ In the lab it exited 2 with that message when the variable was unset and when it
 **A gate for runs nobody watches.** For `claude -p`, read the first event of the stream and fail the job unless the memory server is in the list and connected:
 
 ```bash
-claude -p "$(cat prompt.md)" --output-format stream-json --verbose > run.jsonl
+CLAUDE_CODE_MCP_STARTUP_WAIT_MS=30000 MCP_DISCOVERY_CACHE=0 \
+  claude -p "$(cat prompt.md)" --output-format stream-json --verbose > run.jsonl
 jq -e 'select(.type=="system" and .subtype=="init") | .mcp_servers | any(.name=="memory" and .status=="connected")' run.jsonl
 ```
 
 On the lab's run without the variable the `jq` line printed `false` and exited 1; on the run with it, `true` and 0. Ask for the server by name. An earlier version of this page used `all(.status=="connected")`, which is also true for an empty list. In the lab with Claude Code 2.1.329, that version passed with no `.mcp.json`, with a malformed one, with the server disabled in the settings and with the server under another name. The line above exited 1 in all four.
+
+The two variables are there for a server that is slow to answer. With the server only in `.mcp.json` and neither variable set, the same Claude Code started our run without a server whose handshake took 3 seconds: status `pending`, none of its tools, and the gate failed the job. With `CLAUDE_CODE_MCP_STARTUP_WAIT_MS=30000`, which needs v2.1.274 or later, it waited for handshakes of 3, 8 and 20 seconds. `MCP_DISCOVERY_CACHE=0` avoids a false alarm: with that cache on, our second run listed the server as `pending` although its tools were there. Passing `--mcp-config .mcp.json` makes the run wait too, but it also connected a server that the settings had disabled.
 
 In CI the variable comes from the runner's secret store under the same name, with a token issued for the runner and not borrowed from a person:
 
@@ -329,7 +332,7 @@ Name the variable with bearer_token_env_var and add required = true to the serve
 <details>
 <summary>How do I stop a CI run that started without the memory server?</summary>
 
-Run claude -p with --output-format stream-json --verbose and check with jq that mcp_servers in the system init event has your memory server, by name, with status connected. In the lab that check exited 1 when the variable was missing and when the server was not in the list at all; we did not run it on a CI runner. The runner gets its own token from its secret store, not one borrowed from a person.
+Run claude -p with --output-format stream-json --verbose and check with jq that mcp_servers in the system init event has your memory server, by name, with status connected. In the lab that check exited 1 when the variable was missing and when the server was not in the list at all. Set CLAUDE_CODE_MCP_STARTUP_WAIT_MS=30000 as well, or a healthy server with a slow handshake can fail it. We did not run it on a CI runner. The runner gets its own token from its secret store, not one borrowed from a person.
 
 </details>
 
