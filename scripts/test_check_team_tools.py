@@ -14,35 +14,45 @@ _spec = importlib.util.spec_from_file_location("check_team_tools", ROOT / "scrip
 guard = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(guard)
 
-OTHERS = {"memory_used", "feedback", "multi_get"}
+OTHERS = {"secrets", "feedback", "multi_get", "record_lesson"}
 TEAM = "Wire `https://mcpbrain.valor.digital/mcp?profile=team`.\n\n"
 
 
 class PageProblemsTest(unittest.TestCase):
     def test_a_page_without_the_team_address_is_not_checked(self) -> None:
-        self.assertIsNone(guard.page_problems("Then call `memory_used`.\n", OTHERS))
+        self.assertIsNone(guard.page_problems("Then call `secrets`.\n", OTHERS))
 
     def test_a_tool_outside_the_list_without_the_note_fails(self) -> None:
-        text = TEAM + "1. `memory_prepare`\n2. `memory_used` after.\n"
-        self.assertEqual(guard.page_problems(text, OTHERS), [(4, ["memory_used"])])
+        text = TEAM + "1. `memory_prepare`\n2. `secrets` for a credential.\n"
+        self.assertEqual(guard.page_problems(text, OTHERS), [(4, ["secrets"])])
 
     def test_the_note_in_the_block_or_right_after_it_passes(self) -> None:
-        same = TEAM + "The full address also has `memory_used` ([two](/docs/mcp#two-addresses)).\n"
-        after = TEAM + "```\nmemory_used\n```\n\nThat is the full address ([two](#two-addresses)).\n"
+        same = TEAM + "The full address also has `secrets` ([two](/docs/mcp#two-addresses)).\n"
+        after = TEAM + "```\nsecrets\n```\n\nThat is the full address ([two](#two-addresses)).\n"
         self.assertEqual(guard.page_problems(same, OTHERS), [])
         self.assertEqual(guard.page_problems(after, OTHERS), [])
+
+    def test_naming_the_gateway_tool_in_the_same_unit_passes(self) -> None:
+        read = TEAM + "Read several entries with `multi_get`, through `run_read_tool`.\n"
+        write = TEAM + "- Keep a credential with `secrets` (run it with run_write_tool).\n"
+        self.assertEqual(guard.page_problems(read, OTHERS), [])
+        self.assertEqual(guard.page_problems(write, OTHERS), [])
+
+    def test_the_gateway_named_in_another_sentence_does_not_count(self) -> None:
+        text = TEAM + "Unlisted tools run through `run_write_tool`. Report it with `feedback`.\n"
+        self.assertEqual(guard.page_problems(text, OTHERS), [(3, ["feedback"])])
 
     def test_a_note_two_blocks_away_does_not_count(self) -> None:
         text = TEAM + "Call `feedback`.\n\nOther text.\n\nSee [two](#two-addresses).\n"
         self.assertEqual(guard.page_problems(text, OTHERS), [(3, ["feedback"])])
 
     def test_a_plain_word_is_not_a_tool_but_an_identifier_is(self) -> None:
-        text = TEAM + "Send us feedback.\n\nmcp__valorbrain__multi_get and memory_used run here.\n"
-        self.assertEqual(guard.page_problems(text, OTHERS), [(5, ["memory_used", "multi_get"])])
+        text = TEAM + "Send us feedback.\n\nmcp__valorbrain__multi_get and record_lesson run here.\n"
+        self.assertEqual(guard.page_problems(text, OTHERS), [(5, ["multi_get", "record_lesson"])])
 
     def test_llms_template_counts_as_a_team_page(self) -> None:
-        text = "- MCP: ${MCP_URL}\n\n- After retrieve, call memory_used.\n"
-        self.assertEqual(guard.page_problems(text, OTHERS, llms_template=True), [(3, ["memory_used"])])
+        text = "- MCP: ${MCP_URL}\n\n- After a mistake, call record_lesson.\n"
+        self.assertEqual(guard.page_problems(text, OTHERS, llms_template=True), [(3, ["record_lesson"])])
 
     def test_a_page_that_wires_by_connect_init_or_quickstart_is_checked(self) -> None:
         for wiring in (
@@ -50,23 +60,23 @@ class PageProblemsTest(unittest.TestCase):
             "Run `npx -y @valorbrain/cli@latest init --agent --json`.\n\n",
             "Connect with the command from the [Quickstart](/en/docs/quickstart#2-connect).\n\n",
         ):
-            text = wiring + "4. After you retrieve, call `memory_used`.\n"
-            self.assertEqual(guard.page_problems(text, OTHERS), [(3, ["memory_used"])], wiring)
+            text = wiring + "4. Keep a credential with `secrets`.\n"
+            self.assertEqual(guard.page_problems(text, OTHERS), [(3, ["secrets"])], wiring)
 
     def test_connect_with_profile_full_wires_nobody_new(self) -> None:
-        text = "Run `npx -y @valorbrain/connect@latest --profile full`.\n\nThen call `memory_used`.\n"
+        text = "Run `npx -y @valorbrain/connect@latest --profile full`.\n\nThen call `secrets`.\n"
         self.assertIsNone(guard.page_problems(text, OTHERS))
 
     def test_a_note_covers_its_list_item_only(self) -> None:
         text = (
-            "- MCP: ${MCP_URL} (15 tools). The bare /mcp has memory_used: https://x/docs/mcp#two-addresses\n"
-            "- After retrieve, call memory_used with the docids you relied on.\n"
+            "- MCP: ${MCP_URL} (19 tools). The bare /mcp lists record_lesson: https://x/docs/mcp#two-addresses\n"
+            "- After a mistake, call record_lesson.\n"
             "- Canonical write tool is memory_store.\n"
         )
-        self.assertEqual(guard.page_problems(text, OTHERS, llms_template=True), [(2, ["memory_used"])])
+        self.assertEqual(guard.page_problems(text, OTHERS, llms_template=True), [(2, ["record_lesson"])])
 
     def test_a_note_covers_its_sentence_only(self) -> None:
-        text = TEAM + "The full address has `memory_used` ([two](#two-addresses)). Then\ncall `feedback` too.\n"
+        text = TEAM + "The full address has `secrets` ([two](#two-addresses)). Then\ncall `feedback` too.\n"
         self.assertEqual(guard.page_problems(text, OTHERS), [(3, ["feedback"])])
 
     def test_the_single_underscore_harness_prefix_counts(self) -> None:
@@ -82,9 +92,10 @@ class PageProblemsTest(unittest.TestCase):
 
     def test_the_catalog_has_tools_outside_the_team_list(self) -> None:
         others = guard.catalog_tools() - guard.TEAM_TOOLS
-        self.assertIn("memory_used", others)
+        self.assertIn("secrets", others)
+        self.assertNotIn("memory_used", others)  # listed on the team address since 2026-12-26
         self.assertNotIn("store", others)  # deprecated: named only in a "do not use"
-        self.assertTrue(guard.TEAM_TOOLS <= guard.catalog_tools())
+        self.assertTrue(guard.LISTING_TOOLS <= guard.catalog_tools())
 
 
 if __name__ == "__main__":

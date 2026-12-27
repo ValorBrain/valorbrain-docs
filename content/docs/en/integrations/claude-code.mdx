@@ -72,9 +72,10 @@ in-editor tools.
 
 The full install (`@valorbrain/connect`) writes a managed block into Claude
 Code's instructions file that names only the tools of the address it wired:
-consult ValorBrain before answering operational questions and save what
-lasts. On the full address, `/mcp`, the block also asks for `memory_used`
-after a memory is used ([the two addresses](/en/docs/mcp#two-addresses)).
+use the repository's skills that fit the task and `memory_prepare`, consult
+ValorBrain before answering operational questions, save what lasts and call
+`memory_used` after a memory is used. An older install gets this text when it
+runs `npx -y @valorbrain/connect@latest` again.
 
 ## First tools
 

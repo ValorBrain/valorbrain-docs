@@ -35,7 +35,7 @@ Replace \`<your-name>\` with who you are (\`claude-code\`, \`cursor\`, \`grok\`,
 ### Routing
 
 - REST (search, documents, agent signup): ${REST_URL}, Authorization: Bearer vb_agent_…
-- MCP: ${MCP_URL} (15 tools), Authorization: Bearer vbm_… or OAuth 2.1 DCR. The bare /mcp has every tool, memory_used and feedback among them: ${SITE_URL}${prefix}/docs/mcp#two-addresses
+- MCP: ${MCP_URL} (lists 19 tools, memory_used among them), Authorization: Bearer vbm_… or OAuth 2.1 DCR. Every other tool, feedback and secrets among them, runs there through run_read_tool or run_write_tool; tool_help describes them. The bare /mcp lists every tool: ${SITE_URL}${prefix}/docs/mcp#two-addresses
 - App / ingest with fk_ keys: ${SAAS_URL}
 - Do **not** send /search or /documents to mcpbrain.valor.digital: non-OAuth paths there are MCP transport (401).
 - Canonical write tool is memory_store, not store (deprecated).

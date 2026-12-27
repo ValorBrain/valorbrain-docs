@@ -96,6 +96,14 @@ and the project adheres to
 
 ### Changed
 
+- 2026-12-26: the team address (`/mcp?profile=team`) lists 19 tools and runs every tool of `/mcp`. The MCP page, the
+  quickstart, the connect, Claude Code, agentes.chat and OpenClaw pages, the integrations and docs home loops, three guides
+  and `llms.txt` (PT + EN) no longer send the reader to `/mcp` for `memory_used`, `feedback` or a correction: `memory_used`
+  is listed, and the rest runs through `run_read_tool` and `run_write_tool` (`tool_help` describes them). The OAuth sign-in
+  on that address offers the vault, with "no access" preselected. The Claude Code page says what the installed rules ask
+  now and that an existing install gets them by running `npx -y @valorbrain/connect@latest` again.
+  `check-team-tools.py` counts the 19 as listed and asks a page that names another tool to say it runs through
+  `run_read_tool` or `run_write_tool`, or to link the two addresses.
 - Three guides (PT + EN) point to the study of 308 teams that share context
   with AI agents: the checks that keep an instruction file true
   (`claude-md-agents-md-cursor-rules-one-source`), how common it is for
