@@ -17,17 +17,23 @@ têm uma fonte única, o [connect.md](https://valorbrain.com.br/connect.md); o
 
 | Endereço | Ferramentas | Para quem |
 |---|---|---|
-| `https://mcpbrain.valor.digital/mcp?profile=team` | 15: contexto da tarefa, busca, fatos datados, gravar, tarefas e o time | Padrão de toda instalação nova. É o conjunto do trabalho do dia a dia. |
-| `https://mcpbrain.valor.digital/mcp` | Todas as do toolset do token (36 no `agent`, o padrão de um token novo), com o contrato completo | Quem quer todas as ferramentas. |
+| `https://mcpbrain.valor.digital/mcp?profile=team` | Lista 19: contexto da tarefa, busca, fatos datados, gravar, `memory_used`, tarefas e o time, mais `tool_help`, `run_read_tool` e `run_write_tool`, que rodam todas as outras | Padrão de toda instalação nova. |
+| `https://mcpbrain.valor.digital/mcp` | Lista todas as do toolset do token (36 no `agent`, o padrão de um token novo), com o contrato completo | Quem quer todas as ferramentas na lista. |
 
+- Toda ferramenta do `/mcp` também roda no endereço team. `tool_help` descreve
+  uma ferramenta e os argumentos dela; sem nome, devolve todas e o guia de uso
+  completo. `run_read_tool` roda as ferramentas que leem, e `run_write_tool` as
+  que gravam, como `secrets`, `assert_authority_correction`, `record_lesson`,
+  `team_notify_human` e `feedback`. As permissões são as mesmas do `/mcp`.
+- O login por OAuth no endereço team oferece o cofre, com "sem acesso" marcado.
 - Uma instalação que já existe não muda. Quem ligou o `/mcp` continua nele, e o
   `@valorbrain/connect` mantém o endereço que já está na configuração quando
   roda de novo ou atualiza.
 - Para o conjunto completo, use `https://mcpbrain.valor.digital/mcp` na
   configuração do cliente, ou rode
   `npx -y @valorbrain/connect@latest --profile full` (`--profile team` volta).
-- Os plugins de memória do Hermes e do Z Code usam ferramentas que o endereço
-  team não tem; eles ficam no `/mcp`.
+- Os plugins de memória do Hermes e do Z Code chamam pelo nome ferramentas que
+  o endereço team não lista; eles ficam no `/mcp`.
 - Os escopos do token valem nos dois endereços: um token só de leitura não vê as
   ferramentas que gravam.
 - Num comando de shell, ponha o endereço entre aspas: no zsh, o `?` é curinga.
@@ -129,8 +135,7 @@ um servidor MCP; não use como `command` de um cliente stdio.
    memória relevante para a tarefa.
 2. `whoami` — confirme tenant e usuário. Pare se algum dos dois estiver errado.
 3. `memory_retrieve` durante o trabalho; o que for durável vai para `memory_store`.
-   No endereço completo há também `memory_used`, para declarar a memória usada
-   ([os dois endereços](#two-addresses)).
+   Depois, `memory_used`, para declarar a memória usada.
 
 `tools/list` é o schema vivo; confie nele, não num screenshot. O toolset
 padrão **agent** é o conjunto de trabalho, não o catálogo completo. O

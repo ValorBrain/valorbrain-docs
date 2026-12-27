@@ -29,7 +29,7 @@ Pode ser que você ainda não precise. Das 237 equipes que contaram onde fica o 
   <img src="/guides/shared-memory-for-multi-agent-mcp-teams-pt.png" alt="Card: Recusado semana passada. De volta no código. Ao lado do título, a cena: o Claude Code põe o retry que o revisor recusou; o Cursor escolhe um pool mudado de propósito; o Codex refaz uma migration já descartada; cada sessão começa do zero. À esquerda, uma janela escura com as quatro chamadas pelo MCP em todo turno de agente no endereço completo, /mcp (no endereço team, só as três primeiras): memory_prepare no início do turno, com memórias, keyed facts e handoffs abertos; memory_retrieve só se o prepare não bastou; memory_store com a decisão e as opções recusadas; memory_used com as memórias que sustentaram a resposta. Uma seta verde volta do fim do loop para a primeira chamada: a próxima sessão, em qualquer harness, recebe a decisão antes de escrever uma linha. À direita, um exemplo ilustrativo do que o memory_prepare entrega à próxima sessão para o pedido “Adicionar retry no envio de webhooks”: a decisão do dono em 2026-11-20, retry de webhook limitado a 3 com backoff exponencial, com retry infinito e retry em quem chama marcados como recusados; o keyed fact webhooks.retry.max = 3 em 2026-11-20; e a regra de que a autoridade maior vence: human, depois designated, depois import, depois agent. Na faixa de baixo, o checklist: prepare em todo turno; decisões com as opções recusadas; valor que muda vira keyed fact; confira o memory_used. No rodapé, o guia traz hooks no Claude Code, Codex, Cursor, Kiro e Gemini CLI." width={2400} height={1350} loading="lazy" />
 </a>
 
-O card mostra o loop do endereço completo, `/mcp`, que tem a quarta chamada, `memory_used`, enquanto o endereço team para no `memory_store` ([os dois endereços](/docs/mcp#two-addresses)).
+O card mostra o loop com a quarta chamada, `memory_used`.
 
 ## O problema não é recuperação
 
@@ -45,7 +45,7 @@ Todo turno de agente são as mesmas três chamadas:
 2. Trabalho. Chame `memory_retrieve` só se o resultado do prepare não bastou, com uma pergunta clara.
 3. `memory_store` para o que é durável: uma decisão com as opções recusadas, um bug com a causa raiz, uma lição que deve mudar a próxima sessão.
 
-No endereço completo, `/mcp`, há uma quarta chamada, `memory_used`, para dizer quais memórias de fato sustentaram a resposta ([os dois endereços](/docs/mcp#two-addresses)). É assim que você mede se a memória está pagando o lugar que ocupa.
+Há uma quarta chamada, `memory_used`, para dizer quais memórias de fato sustentaram a resposta. É assim que você mede se a memória está pagando o lugar que ocupa.
 
 ```json
 {
@@ -86,7 +86,7 @@ npx -y @valorbrain/connect@latest --token <vbm_…> --harness claude-code
 
 Leia o que os hooks enviam antes de ligar. Nos harnesses com hook de prompt, o prompt de cada turno, até 8.000 caracteres, vai para o motor de memória. Para não enviar prompts, rode `npx -y @valorbrain/connect@latest --prompt off` (ele salva a escolha e sai) ou defina `VALORBRAIN_SEND_PROMPT=off` para a máquina toda. Clientes sem hooks ficam só com o MCP, em `https://mcpbrain.valor.digital/mcp?profile=team`: o VS Code com `Authorization: Bearer <vbm_…>`, o claude.ai e o Claude Desktop como conector personalizado, com login por OAuth e sem token para colar.
 
-Sem hooks, nada obriga o agente a chamar `memory_prepare`. Ele chama quando o modelo decide que deve. Coloque o loop no arquivo de regras do projeto (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules`) para a instrução estar lá no início da sessão. No endereço completo, os números do `memory_used` mostram se ela é seguida ([os dois endereços](/docs/mcp#two-addresses)).
+Sem hooks, nada obriga o agente a chamar `memory_prepare`. Ele chama quando o modelo decide que deve. Coloque o loop no arquivo de regras do projeto (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules`) para a instrução estar lá no início da sessão. Os números do `memory_used` mostram se ela é seguida.
 
 ## Keyed facts para o que muda
 
@@ -156,6 +156,6 @@ Se a decisão da pessoa é um keyed fact com autoridade human, a escrita do agen
 - Decisões entram com as opções recusadas e a data.
 - Valores que mudam entram como keyed facts, nunca como um segundo parágrafo ao lado do antigo.
 - Um handoff para outro agente é um `team_handoff` com o que está aberto e o próximo passo, consumido quando termina.
-- No endereço completo, olhe o `memory_used` de vez em quando: memória que ninguém usa é ruído ([os dois endereços](/docs/mcp#two-addresses)).
+- Olhe o `memory_used` de vez em quando: memória que ninguém usa é ruído.
 
 Próximos: [Cookbook MCP](/docs/guides/mcp-cookbook) para o contrato completo das ferramentas, [Team OS](/docs/guides/team-os) para handoffs e escalonamento humano, e [Corrija um fato errado](/docs/guides/correct-a-fact).

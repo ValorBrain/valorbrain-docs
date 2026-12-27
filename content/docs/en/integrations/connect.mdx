@@ -83,7 +83,7 @@ npx -y @valorbrain/connect@latest --token <vbm_…> --harness <id> --mcp-only
 ```
 
 **Other clients, or MCP by hand: MCP server only.** MCP server over Streamable HTTP at `https://mcpbrain.valor.digital/mcp?profile=team`, with
-`Authorization: Bearer <vbm_…>`: the 15 day-to-day tools. `/mcp` without `?profile=team` has every tool
+`Authorization: Bearer <vbm_…>`. It lists 19 tools: the day-to-day ones and three that run all the others. `/mcp` without `?profile=team` lists every tool
 ([the two addresses](/en/docs/mcp#two-addresses)).
 
 This way it is up to the model to look. In [our tests with Claude Code](https://valorbrain.si/blog/claude-code-does-not-use-mcp-server/), Opus 5.6 called the memory on its own in 14 of 15 runs, Opus 5.5 in 1 of 15 and Haiku 4.5 in none of 30. With a line in the

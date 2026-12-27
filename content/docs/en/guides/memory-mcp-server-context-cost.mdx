@@ -135,7 +135,7 @@ enabled_tools = [
 ]
 ```
 
-This list is for the full address, `/mcp`; the team address does not have `multi_get`, `assert_authority_correction` or `memory_used` ([the two addresses](/en/docs/mcp#two-addresses)).
+This list is for the full address, `/mcp`; on the team address, `multi_get` and `assert_authority_correction` are not listed and run through `run_read_tool` and `run_write_tool` ([the two addresses](/en/docs/mcp#two-addresses)).
 
 Those nine definitions measure 9,135 characters, about 2,284 estimated tokens, a third of the full set. The trade is plain: the agent cannot call what you left out, and server instructions that mention a removed tool now point at something it cannot reach.
 
@@ -175,11 +175,11 @@ On a working connection the text is longer. After the rules and the connection b
 ## What ValorBrain does not do
 
 - **It is not the small option.** The default set costs about 3.4 times the reference server's in definitions. If your harness loads everything upfront and you want one user's notes across chats, the smaller server is the cheaper fit.
-- **The trimmed version is another address, not another toolset.** The toolsets are `agent`, `graph` and `ops`, and they add up: `graph` and `ops` hold other tools, not a subset of `agent`. Since December 26, 2026, a new install uses the team address (`?profile=team`), with 15 tools and instructions that name only them ([the two addresses](/en/docs/mcp#two-addresses)). For another cut, trim on the client, as in the Codex example, and accept that the instructions will mention tools the agent cannot call.
+- **The trimmed version is another address, not another toolset.** The toolsets are `agent`, `graph` and `ops`, and they add up: `graph` and `ops` hold other tools, not a subset of `agent`. Since December 26, 2026, a new install uses the team address (`?profile=team`), which lists 19 tools, three of them to run the others, with instructions that name only the listed ones ([the two addresses](/en/docs/mcp#two-addresses)). For another cut, trim on the client, as in the Codex example, and accept that the instructions will mention tools the agent cannot call.
 - **It does not mark any tool to load upfront.** No entry in `tools/list` carried `_meta` when we measured, so in Claude Code even `memory_prepare` is deferred unless you set `alwaysLoad` for the server.
 - **Its instructions do not fit the older 2,048-character limit.** The rules alone are 2,109 characters. On Claude Code before v2.1.296 the end of the last rule is cut, as described above.
 - **We did not measure real tokens inside a harness.** Every token figure on this page is characters divided by four. Your `/context` is the number to trust.
-- **We did not measure how often an agent calls the memory with deferral on and off.** The five-and-five test above is yours to run on your own setup. If the call does not happen there, report it with the `feedback` tool, on the full address ([the two addresses](/en/docs/mcp#two-addresses)).
+- **We did not measure how often an agent calls the memory with deferral on and off.** The five-and-five test above is yours to run on your own setup. If the call does not happen there, report it with the `feedback` tool (on the team address, through `run_write_tool`).
 
 ## Frequently asked questions
 

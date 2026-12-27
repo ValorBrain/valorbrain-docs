@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""A page that wires a new user only sends them to the tools the team address lists.
+"""A page that wires a new user says how to reach each tool the team address does not list.
 
 A new install gets `https://mcpbrain.valor.digital/mcp?profile=team`, which
-serves 15 tools (LISTING_TOOLS in the engine's src/listing-profile.ts); a call
-to any other tool fails there as an unknown tool. A page wires a new user when
-it gives that address, runs `@valorbrain/connect` without `--profile full`,
-runs `init --agent` (it saves the team address) or sends the reader to the
-Quickstart; lib/llms.ts prints MCP_URL, the team address.
+lists 19 tools: the 16 of LISTING_TOOLS in the engine's src/listing-profile.ts
+and the gateway of src/tool-gateway.ts (`tool_help`, `run_read_tool`,
+`run_write_tool`). Every other tool of the full `/mcp` runs there only through
+the gateway; called by its own name, it fails as an unknown tool. A page wires
+a new user when it gives that address, runs `@valorbrain/connect` without
+`--profile full`, runs `init --agent` (it saves the team address) or sends the
+reader to the Quickstart; lib/llms.ts prints MCP_URL, the team address.
 
-On such a page, each unit that names a tool outside those 15 must carry a link
-to `#two-addresses`, the note that says the tool belongs to the full `/mcp`.
+On such a page, each unit that names an unlisted tool must say how it runs:
+name `run_read_tool` or `run_write_tool`, or link `#two-addresses`, the
+section on the two addresses.
 A unit is one sentence of a paragraph, one list item, one table row, one
 frontmatter line, or a whole code fence or HTML/JSX block; a fence or HTML
 block may take the note from the block right after it (its caption). The note
 covers its own unit only, never the rest of a list.
 
-A tool counts when it is in backticks (`memory_used`), after a harness prefix
-(mcp__valorbrain__memory_used, mcp_valorbrain_memory_used) or, for names with
+A tool counts when it is in backticks (`multi_get`), after a harness prefix
+(mcp__valorbrain__multi_get, mcp_valorbrain_multi_get) or, for names with
 an underscore, as a bare word. The names come from the generated catalog page,
 without aliases and deprecated tools (a page names those only to say not to
 use them). Blocks generated from the engine (between `{/* … generated … */}`
@@ -31,9 +34,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "content" / "docs" / "$" / "api" / "generated-mcp.mdx"
 NOTE = "#two-addresses"
+NOTE_PATTERN = re.compile(r"#two-addresses|\brun_(?:read|write)_tool\b")
 
 # LISTING_TOOLS in the engine's src/listing-profile.ts.
-TEAM_TOOLS = frozenset(
+LISTING_TOOLS = frozenset(
     {
         "memory_prepare",
         "memory_retrieve",
@@ -43,6 +47,7 @@ TEAM_TOOLS = frozenset(
         "keyed_facts_as_of",
         "memory_store",
         "upsert_keyed_fact",
+        "memory_used",
         "memory_forget",
         "task_state",
         "team_roster",
@@ -52,6 +57,9 @@ TEAM_TOOLS = frozenset(
         "whoami",
     }
 )
+# GATEWAY_TOOLS in the engine's src/tool-gateway.ts: they run every other tool.
+GATEWAY_TOOLS = frozenset({"tool_help", "run_read_tool", "run_write_tool"})
+TEAM_TOOLS = LISTING_TOOLS | GATEWAY_TOOLS
 
 QUICKSTART_LINK = re.compile(r"\]\((?:/en)?/docs/quickstart(?:[#)])")
 CONNECT = re.compile(r"@valorbrain/connect\b")
@@ -170,16 +178,16 @@ def outside(text: str, others: set[str]) -> list[str]:
 
 
 def page_problems(text: str, others: set[str], llms_template: bool = False) -> list[tuple[int, list[str]]] | None:
-    """(line, tools) of each unit naming a tool outside the team list with no note; None when the page wires nobody."""
+    """(line, tools) of each unit naming an unlisted tool and not how it runs; None when the page wires nobody."""
     if not wires_new_user(text, llms_template):
         return None
     parts = blocks(without_generated(text.splitlines()))
     out = []
     for i, (start, lines) in enumerate(parts):
         caption, block_units = units(start, lines)
-        captioned = caption and i + 1 < len(parts) and NOTE in "\n".join(parts[i + 1][1])
+        captioned = caption and i + 1 < len(parts) and NOTE_PATTERN.search("\n".join(parts[i + 1][1]))
         for n, unit in block_units:
-            if NOTE in unit or captioned:
+            if NOTE_PATTERN.search(unit) or captioned:
                 continue
             names = outside(unit, others)
             if names:
@@ -205,11 +213,12 @@ def main() -> int:
     if bad:
         print(
             "check-team-tools: pages that wire a new user (team address) name tools it does not list; "
-            f"link {NOTE} in that sentence, list item or row (they are on the full /mcp) or drop them:"
+            "in that sentence, list item or row say they run through run_read_tool or run_write_tool, "
+            f"or link {NOTE}, or drop them:"
         )
         print("\n".join(f"  {b}" for b in bad))
         return 1
-    print(f"check-team-tools: ok — {pages} pages that wire a new user name only the team address's {len(TEAM_TOOLS)} tools")
+    print(f"check-team-tools: ok — {pages} pages that wire a new user say how each tool beyond the team address's {len(TEAM_TOOLS)} runs")
     return 0
 
 
