@@ -203,17 +203,19 @@ in the error (`{"error": "path is required"}`). The full live contract
 
 ### Measured time
 
-Measured 2026-08-30 against the **published** package `@valorbrain/cli`,
-version 0.1.0, not against a local checkout:
+Measured 2026-12-28 with the **published** package `@valorbrain/cli`, version
+0.7.0, in a new home folder with an empty npm cache. The commands are the ones
+in [First memory in 15 seconds](/en/docs/guides/first-memory):
 
 | Step | Time |
 |---|---|
-| `init --agent` (cold, includes npx download) | 2.5s |
-| `add` → `search` | 1.45s |
-| Shell → searchable memory | **~4s** |
+| `init --agent` (cold, includes npx download) | 3.25 s |
+| `add` → `search` | 4.24 s |
+| Shell → searchable memory | **~7.5 s** |
 
-Target: **under 15 seconds**. Reference (mem0, same day): ~13s, of which 4.66s
-is `pip install`. `npx` skips that install.
+With `status` at the end, that run closed at 9.4 seconds. It was the slowest of
+three; the fastest took 8.7. Target: **under 15 seconds**. The first command
+depends on your network, because of the download.
 
 ### No `npm` on PATH
 
