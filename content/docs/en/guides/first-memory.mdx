@@ -14,7 +14,7 @@ npx -y @valorbrain/cli@latest status --json
 ```
 
 <a href="/guides/first-memory-en.png">
-  <img src="/guides/first-memory-en.png" alt="Card: First memory in 15 seconds. The clock stopped at 9.4. A timeline from 0 to 15 seconds shows the four commands of the guide running one after another, from install to answer. To start: no email, no card; the account lasts 30 days, claim it and it stays. Command 1, init --agent: the agent opens the account and gets two credentials, vbm_… and vb_agent_…. Command 2, add with the title Release day: saves the sentence We ship on Tuesday, never on Friday, with the id #0fef8b. Command 3, search with the question when do we ship?: returns the sentence We ship on Tuesday, never on Friday. Command 4, status: account and server answer ok at 9.4 seconds. In the band below, another session asks over MCP, with memory_retrieve and the same question: the same memory, #0fef8b, comes back in 0.5 seconds. Footer: 3 runs from scratch on 28 Dec 2026, 8.7 to 9.4 seconds, with CLI 0.7.0." width={2400} height={1350} loading="lazy" />
+  <img src="/guides/first-memory-en.png" alt="Card: First memory in 15 seconds. The clock stopped at 9.4. A timeline from 0 to 15 seconds shows the four commands of the guide running one after another, from install to answer. To start: no email, no card; the account lasts 30 days, claim it and it stays. Command 1, init --agent: the agent opens the account and gets two credentials, vbm_… and vb_agent_…. Command 2, add with the title Release day: saves the sentence We ship on Tuesday, never on Friday, with the id #0fef8b. Command 3, search with the question when do we ship?: returns the sentence We ship on Tuesday, never on Friday. Command 4, status, account and server: ok at 9.4 seconds. In the band below, another session asks over MCP, with memory_retrieve and the same question: the same memory, #0fef8b, comes back in 0.5 seconds. Footer: 3 runs from scratch on 28 Dec 2026, 8.7 to 9.4 seconds, with CLI 0.7.0." width={2400} height={1350} loading="lazy" />
 </a>
 
 ## What to expect
@@ -26,7 +26,9 @@ npx -y @valorbrain/cli@latest status --json
 - `add` returns the document id. It comes from the text, so for this sentence it
   is `#0fef8b` on your machine too.
 - `search` takes the question and returns the sentence, as it was written.
-- `status` answers `ok` when the account and the server are up.
+- `status` shows `"configured": true` when the account is saved on this machine,
+  and `"status": "ok"` inside `remote_health` when the server is up. The `"ok": true`
+  at the start only says the command ran.
 - Clock: three runs from scratch on 2026-12-28, with CLI 0.7.0 and an empty npm
   cache, took **8.7 to 9.4 seconds**. The first command includes the package
   download.
