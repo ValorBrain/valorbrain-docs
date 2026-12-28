@@ -91,9 +91,9 @@ export default function HomePage() {
       </div>
 
       <pre className="mx-auto mt-10 max-w-3xl overflow-x-auto rounded-2xl border border-fd-border bg-fd-card p-5 text-left text-[13px] leading-relaxed text-fd-card-foreground">
-        <code>{`npx @valorbrain/cli init --agent --agent-caller claude-code
-npx @valorbrain/cli add "the deploy key lives in the ops vault"
-npx @valorbrain/cli search "deploy key"`}</code>
+        <code>{`npx -y @valorbrain/cli init --agent --agent-caller claude-code
+npx -y @valorbrain/cli add "the deploy key lives in the ops vault"
+npx -y @valorbrain/cli search "deploy key"`}</code>
       </pre>
       <p className="mx-auto mt-3 max-w-3xl text-center text-xs text-fd-muted-foreground">
         Medido em 28/12/2026 no pacote publicado: init 3,25s a frio · add →
