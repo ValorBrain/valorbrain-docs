@@ -204,17 +204,19 @@ próprio signup, que não precisa de chave) está em
 
 ### Tempo medido
 
-Medido em 2026-08-30 contra o pacote **publicado** `@valorbrain/cli`, versão
-0.1.0, não contra um checkout local:
+Medido em 2026-12-28 com o pacote **publicado** `@valorbrain/cli`, versão
+0.7.0, numa pasta de usuário nova e com o cache do npm vazio. Os comandos são os
+do guia [Primeira memória em 15 segundos](/docs/guides/first-memory):
 
 | Passo | Tempo |
 |---|---|
-| `init --agent` (frio, inclui o download do npx) | 2.5s |
-| `add` → `search` | 1.45s |
-| Shell → memória pesquisável | **~4s** |
+| `init --agent` (frio, inclui o download do npx) | 3,25 s |
+| `add` → `search` | 4,24 s |
+| Shell → memória pesquisável | **~7,5 s** |
 
-Alvo: **menos de 15 segundos**. Referência (mem0, no mesmo dia): ~13s, dos
-quais 4.66s são `pip install`. O `npx` pula essa instalação.
+Com o `status` no fim, essa rodada fechou em 9,4 segundos. Foi a mais lenta de
+três; a mais rápida levou 8,7. Alvo: **menos de 15 segundos**. O primeiro
+comando depende da sua rede, por causa do download.
 
 ### Sem `npm` no PATH
 
