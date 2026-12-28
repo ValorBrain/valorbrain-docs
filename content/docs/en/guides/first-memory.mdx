@@ -3,21 +3,45 @@ title: First memory in 15 seconds
 description: "First memory in 15 seconds on a clean machine, with the published package and no credentials of ours: init, add, search and status."
 ---
 
+Four commands, on a machine with Node and nothing else. No email and no card:
+the agent opens its own account.
+
 ```bash
-npx @valorbrain/cli init --agent --agent-caller claude-code --json
-npx @valorbrain/cli add "Gustavo prefers replies in Portuguese (pt-BR)"
-npx @valorbrain/cli search "Portuguese"
-npx @valorbrain/cli status --json
+npx -y @valorbrain/cli@latest init --agent --ref docs-first-memory --agent-caller claude-code --json
+npx -y @valorbrain/cli@latest add --title "Release day" "We ship on Tuesday, never on Friday"
+npx -y @valorbrain/cli@latest search "when do we ship?"
+npx -y @valorbrain/cli@latest status --json
 ```
 
-Expect:
+<a href="/guides/first-memory-en.png">
+  <img src="/guides/first-memory-en.png" alt="Card: First memory in 15 seconds. The clock stopped at 9.4. A timeline from 0 to 15 seconds shows the four commands of the guide running one after another, from install to answer. To start: no email, no card; the account lasts 30 days, claim it and it stays. Command 1, init --agent: the agent opens the account and gets two credentials, vbm_… and vb_agent_…. Command 2, add with the title Release day: saves the sentence We ship on Tuesday, never on Friday, with the id #0fef8b. Command 3, search with the question when do we ship?: returns the sentence We ship on Tuesday, never on Friday. Command 4, status: account and server answer ok at 9.4 seconds. In the band below, another session asks over MCP, with memory_retrieve and the same question: the same memory, #0fef8b, comes back in 0.5 seconds. Footer: 3 runs from scratch on 28 Dec 2026, 8.7 to 9.4 seconds, with CLI 0.7.0." width={2400} height={1350} loading="lazy" />
+</a>
 
-- `init` writes `~/.valorbrain/config.json` (0600) with a `vb_agent_` key
-- `add` returns a document id
-- `search` returns that document. The Portuguese sentence is still Portuguese
-- Clock, published package, 2026-08-30: **~4 seconds** total
+## What to expect
 
-If `search` is empty, wait a few seconds and retry — a very short body may
-not have a dense vector yet; lexical search should still hit.
+- `init` writes `~/.valorbrain/config.json` (0600) with two credentials:
+  `mcp_token` (`vbm_…`, MCP and REST) and `api_key` (`vb_agent_…`, REST only).
+  The account lasts 30 days; a [claim](/en/docs/guides/claim) binds an email and
+  drops the expiry.
+- `add` returns the document id. It comes from the text, so for this sentence it
+  is `#0fef8b` on your machine too.
+- `search` takes the question and returns the sentence, as it was written.
+- `status` answers `ok` when the account and the server are up.
+- Clock: three runs from scratch on 2026-12-28, with CLI 0.7.0 and an empty npm
+  cache, took **8.7 to 9.4 seconds**. The first command includes the package
+  download.
 
-Then, in an MCP client, call `memory_used` with that docid so ranking learns.
+If `search` is empty, wait a few seconds and retry.
+
+## Then ask from another session
+
+[Connect an MCP client](/en/docs/quickstart#2-connect-your-mcp-client) with the
+`mcp_token` and ask the same question in a new session:
+
+```json
+{ "tool": "memory_retrieve", "arguments": { "query": "when do we ship?" } }
+```
+
+The same document comes back. In the two sessions we measured, the answer took
+0.5 seconds. Then call `memory_used` with that docid, so ranking learns what
+helped.
