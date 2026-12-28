@@ -3,21 +3,46 @@ title: Primeira memória em 15 segundos
 description: "Primeira memória em 15 segundos numa máquina limpa, com o pacote publicado e sem credenciais nossas: init, add, search e status."
 ---
 
+Quatro comandos, numa máquina com Node e mais nada. Sem e-mail e sem cartão: o
+agente abre a própria conta.
+
 ```bash
-npx @valorbrain/cli init --agent --agent-caller claude-code --json
-npx @valorbrain/cli add "Gustavo prefers replies in Portuguese (pt-BR)"
-npx @valorbrain/cli search "Portuguese"
-npx @valorbrain/cli status --json
+npx -y @valorbrain/cli@latest init --agent --ref docs-first-memory --agent-caller claude-code --json
+npx -y @valorbrain/cli@latest add --title "Dia de deploy" "Deploy sai na terça, nunca na sexta"
+npx -y @valorbrain/cli@latest search "quando sai o deploy?"
+npx -y @valorbrain/cli@latest status --json
 ```
 
-Espere:
+<a href="/guides/first-memory-pt.png">
+  <img src="/guides/first-memory-pt.png" alt="Card: Primeira memória em 15 segundos. O relógio parou em 9,4. Uma linha do tempo de 0 a 15 segundos mostra os quatro comandos do guia rodando em sequência, da instalação à resposta. Para começar: sem e-mail e sem cartão; a conta vale 30 dias e, com o claim, ela fica. Comando 1, init --agent: o agente abre a conta e recebe duas credenciais, vbm_… e vb_agent_…. Comando 2, add com o título Dia de deploy: grava a frase Deploy sai na terça, nunca na sexta, com o id #7944c2. Comando 3, search com a pergunta quando sai o deploy?: devolve a frase Deploy sai na terça, nunca na sexta. Comando 4, status, conta e servidor: ok aos 9,4 segundos. Na faixa de baixo, outra sessão pergunta pelo MCP, com memory_retrieve e a mesma pergunta: volta a mesma memória, #7944c2, em 0,5 segundo. Rodapé: 3 rodadas do zero em 28/12/2026, de 8,7 a 9,4 segundos, com a CLI 0.7.0." width={2400} height={1350} loading="lazy" />
+</a>
 
-- `init` escreve `~/.valorbrain/config.json` (0600) com uma chave `vb_agent_`
-- `add` devolve um id de documento
-- `search` devolve esse documento. A frase em português continua em português
-- Relógio, pacote publicado, 2026-08-30: **~4 segundos** no total
+## O que esperar
 
-Se `search` vier vazio, espere alguns segundos e repita — um corpo muito curto
-pode ainda não ter vetor denso; a busca lexical deve acertar mesmo assim.
+- `init` escreve `~/.valorbrain/config.json` (0600) com duas credenciais:
+  `mcp_token` (`vbm_…`, MCP e REST) e `api_key` (`vb_agent_…`, só REST). A conta
+  vale 30 dias; o [claim](/docs/guides/claim) vincula um e-mail e tira a validade.
+- `add` devolve o id do documento. Ele sai do texto, então para essa frase é
+  `#7944c2` na sua máquina também.
+- `search` recebe a pergunta e devolve a frase, do jeito que foi escrita.
+- `status` mostra `"configured": true` quando a conta está salva nesta máquina e
+  `"status": "ok"` dentro de `remote_health` quando o servidor está de pé. O
+  `"ok": true` do começo só diz que o comando rodou.
+- Relógio: três rodadas do zero em 2026-12-28, com a CLI 0.7.0 e o cache do npm
+  vazio, levaram de **8,7 a 9,4 segundos**. O primeiro comando inclui o download
+  do pacote.
 
-Depois, num cliente MCP, chame `memory_used` com esse docid para o ranking aprender.
+Se `search` vier vazio, espere alguns segundos e repita.
+
+## Depois, pergunte de outra sessão
+
+[Conecte um cliente MCP](/docs/quickstart#2-conecte-o-cliente-mcp) com o
+`mcp_token` e faça a mesma pergunta numa sessão nova:
+
+```json
+{ "tool": "memory_retrieve", "arguments": { "query": "quando sai o deploy?" } }
+```
+
+Volta o mesmo documento. Nas duas sessões que medimos, a resposta levou 0,5
+segundo. Em seguida, chame `memory_used` com esse docid: é assim que o ranking
+aprende o que serviu.
