@@ -70,7 +70,7 @@ largest five:
 
 Esta é a medida do endereço completo, `/mcp` ([os dois endereços](/docs/mcp#two-addresses)).
 
-Os tokens são caracteres divididos por quatro. É uma estimativa: a contagem real depende do tokenizador do modelo e de como o harness embrulha cada definição. Para texto corrido no Claude 4.7 em diante, dividir por quatro dá a menos: 35% em português numa lei que medimos, e [outro valor em cada idioma](/docs/guides/characters-per-token-claude). Use a estimativa para comparar servidores e configurações. Para o número real numa sessão do Claude Code, rode `/context`.
+Os tokens são caracteres divididos por quatro. É uma estimativa: a contagem real depende do tokenizador do modelo e de como o harness embrulha cada definição. No Claude 4.7 em diante, dividir por quatro dá a menos: 35% em texto em português numa lei que medimos, [outro valor em cada idioma](/docs/guides/characters-per-token-claude) e 23% nas definições do servidor de memória de referência contadas como texto (2.597 tokens em vez de 2.012). Use a estimativa para comparar servidores e configurações. Para o número real numa sessão do Claude Code, rode `/context`.
 
 Com `SHOW_INSTRUCTIONS=1` ele também imprime o texto das instruções. Você vai precisar dele mais abaixo.
 

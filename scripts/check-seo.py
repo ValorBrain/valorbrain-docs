@@ -165,8 +165,8 @@ FAQ_REQUIRED = {
     "/en/docs/guides/mcp-json-in-a-parent-folder-starts-its-servers": 5,
     "/docs/guides/mcp-server-instructions-what-the-agent-reads": 5,
     "/en/docs/guides/mcp-server-instructions-what-the-agent-reads": 5,
-    "/docs/guides/characters-per-token-claude": 4,
-    "/en/docs/guides/characters-per-token-claude": 4,
+    "/docs/guides/characters-per-token-claude": 5,
+    "/en/docs/guides/characters-per-token-claude": 5,
     "/docs/guides/claude-code-denied-mcp-server-still-sends-instructions": 4,
     "/en/docs/guides/claude-code-denied-mcp-server-still-sends-instructions": 4,
 }
