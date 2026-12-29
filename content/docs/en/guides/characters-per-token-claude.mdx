@@ -1,6 +1,6 @@
 ---
 title: "Characters ÷ 4 undercounts Claude tokens, in 24 languages"
-description: "A context budget sized with characters ÷ 4 comes out 16% low for English prose on Claude and 47% low for German. The measured divisor for 24 languages, a free exact count, and where the shortcut hides."
+description: "A context budget sized with characters ÷ 4 comes out 16% low for English prose on Claude and 47% low for German. The measured divisors for 24 languages, code and JSON, a free exact count, and a check for hard limits."
 howto:
   name: "Replace characters ÷ 4 in a context budget"
   section: "Fix a budget that uses ÷ 4"
@@ -13,6 +13,8 @@ faq:
     answer: "Send the text to Anthropic's count_tokens endpoint with the model you will use. It is free, needs an API key and has its own rate limit. Anthropic calls the result an estimate that may differ from the real request by a small amount."
   - question: "Can I use tiktoken to count Claude tokens?"
     answer: "No. tiktoken has OpenAI's tokenizers. On the same English text, o200k_base gave 110,769 tokens and Claude gave 172,844. In German, Claude's count was 2.15 times OpenAI's."
+  - question: "How do I check that a text fits without counting tokens?"
+    answer: "Compare its size in UTF-8 bytes with the budget. On OpenAI's cl100k_base and o200k_base plain text never has more tokens than bytes. Claude's tokenizer isn't public and has no such ceiling: the files in this guide stayed under one token per byte, but strings we built reach 1.50. There, compare files you write with 85% of the budget, count for real above that, and always count text that someone else can write."
 ---
 
 Somewhere in your agent setup there is a line like `Math.ceil(text.length / 4)`. It decides how much memory fits in a prompt, when to trim a rules file, or what a dashboard calls "tokens". It needs no API key and no library, so it stays.
@@ -105,20 +107,90 @@ If a call per estimate is too much, keep the shortcut and change the number:
 const CHARS_PER_TOKEN = { en: 3.37, es: 2.67, fr: 2.67, pt: 2.59, it: 2.51, de: 2.14 };
 
 // Any other language in the table: its lowest ratio (Greek), so the guess errs high.
-// Outside the table we have no ratio: count a real file first.
+// Hashes, UUIDs, base64, Thai, Chinese and others go lower than this: see the next sections.
 const estimateClaudeTokens = (text, lang) =>
   Math.ceil(text.length / (CHARS_PER_TOKEN[lang] ?? 1.56));
 ```
 
-For a hard limit, leave a margin or make the exact call. For OpenAI models, `tiktoken` counts on your machine.
+For OpenAI models, `tiktoken` counts on your machine. For a hard limit, see the [byte check](#a-check-for-hard-limits) below.
 
-## Tool definitions and JSON are another case
+## Code, JSON and tool definitions
 
-The table is prose. Code, tables and JSON split differently, and we have no Claude count of tool definitions to give you.
+The table above is prose. On December 29, 2026 we counted other kinds of content on the same Claude tokenizer:
 
-On OpenAI's tokenizer we do have one. The nine tools of the reference memory server, `@modelcontextprotocol/server-memory` 2.2.2, are 8,047 characters of JSON. Dividing by 4 says 2,012 tokens and `o200k_base` counts 1,736, so the shortcut is 16% high there.
+| Content | Claude 4.7 and later | OpenAI `o200k_base` | ÷ 4 on Claude | Multiply ÷ 4 by |
+| --- | --- | --- | --- | --- |
+| Python source | 3.11 | 4.65 | 22% low | 1.28 |
+| MCP tool definitions, as JSON text | 3.10 | 4.64 | 23% low | 1.29 |
+| TypeScript source | 2.73 | 4.19 | 32% low | 1.47 |
+| `AGENTS.md` of a large repo | 2.71 | 4.21 | 32% low | 1.48 |
+| `CLAUDE.md` of a small repo | 2.64 | 4.20 | 34% low | 1.51 |
+| JSON from an API, minified | 2.32 | 3.68 | 42% low | 1.72 |
+| The same JSON, indented | 2.23 | 3.34 | 44% low | 1.79 |
+| CSV with dates and amounts | 1.71 | 1.99 | 57% low | 2.35 |
+| Markdown table with prices | 1.58 | 2.32 | 60% low | 2.52 |
+| SHA-256 hashes | 1.52 | 1.72 | 62% low | 2.64 |
+| UUIDs | 1.36 | 1.55 | 66% low | 2.95 |
+| Base64 | 1.05 | 1.45 | 74% low | 3.81 |
 
-For Claude, `count_tokens` accepts a `tools` list. Count a short message with your definitions and without them, and subtract.
+It is one file per row, so yours will differ. The order is what to keep: a rules file sits near Spanish prose, and a tool result full of ids takes about three times what ÷ 4 says.
+
+Indenting costs tokens as well. The same JSON went from 2,661 Claude tokens minified to 3,076 indented, 16% more.
+
+The tool definitions are the name, description and input schema of the nine tools of the reference memory server, `@modelcontextprotocol/server-memory` 2.2.2: 8,047 characters. Dividing by 4 says 2,012 tokens, `o200k_base` counts 1,736 and Claude counts 2,597. We counted them as text in a message. To count them the way a request sends them, `count_tokens` accepts a `tools` list: count a short message with your definitions and without them, and subtract.
+
+## Languages outside the table
+
+The 24 languages above use the Latin, Greek or Cyrillic alphabet. Most of the scripts below come out near one character per Claude token, or below that, so ÷ 4 misses about three quarters of the tokens:
+
+| Language | Claude 4.7 and later | OpenAI `o200k_base` |
+| --- | --- | --- |
+| Hindi | 1.42 | 2.95 |
+| Tamil | 1.19 | 2.84 |
+| Thai | 1.13 | 2.35 |
+| Japanese | 1.00 | 1.20 |
+| Korean | 0.97 | 1.56 |
+| Burmese | 0.94 | 1.90 |
+| Khmer | 0.92 | 1.59 |
+| Chinese | 0.88 | 1.14 |
+| Amharic | 0.78 | 0.59 |
+| Tibetan | 0.77 | 0.69 |
+| Lao | 0.75 | 0.57 |
+
+Characters per token, on the opening of one Wikipedia article per language, 5,000 to 8,000 characters. In Amharic, Tibetan and Lao, Claude used fewer tokens than `o200k_base`.
+
+Another text can move these numbers a lot. On the start of the Universal Declaration of Human Rights, up to 6,000 characters, Claude gave 1.39 in Japanese, 1.32 in Chinese and 1.26 in Korean. The other eight stayed within 10% of the table.
+
+## A check for hard limits
+
+No characters-per-token number is safe for every text: whatever you pick, some script or some id goes below it. For a hard limit, compare bytes first and count only what doesn't clearly fit:
+
+```js
+const bytes = (text) => Buffer.byteLength(text, "utf8");
+
+// cl100k_base and o200k_base: true means it fits. False means count for real.
+const fitsOpenAI = (text, budget) => bytes(text) <= budget;
+
+// Claude 4.7+: the same check with a margin, for files you write. Not a guarantee.
+const fitsClaude = (text, budget) => bytes(text) <= budget * 0.85;
+```
+
+On the two OpenAI tokenizers this can't fail for plain text, because each token covers at least one byte. The tokens of the message around the text are extra, so take them off the budget first.
+
+Claude's tokenizer isn't public, and there one token per byte is not a ceiling. No file in this guide went over it (base64 got to 0.95), but strings we built to be bad did:
+
+| Text | UTF-8 bytes | Claude tokens | Tokens per byte |
+| --- | --- | --- | --- |
+| Capital letter and digit, alternating (`E6L0C4`) | 6,000 | 6,356 | 1.06 |
+| Capital letter and symbol, alternating (`X*O!M$`) | 3,000 | 3,181 | 1.06 |
+| Mixed characters such as `㍿ ½ ㎏ ﬃ ﷺ` | 1,701 | 1,903 | 1.12 |
+| One ligature per line (`ﬃ`, 400 times) | 1,600 | 2,400 | 1.50 |
+
+The 0.85 covers every file in this guide and the first three rows, but not the last one. With a budget of 1,000 tokens, 200 of those lines are 800 bytes, pass the check and take 1,200 tokens. Someone could build a worse text than ours.
+
+So on Claude, use the check for files you write. When someone else can write the text, such as an email, a web page or a tool result, count it with `count_tokens`.
+
+The price of this check is that it counts early. English prose on Claude passes it only up to about a quarter of the budget, and from there you make the exact call.
 
 ## Where ValorBrain fits
 
@@ -141,8 +213,9 @@ Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source
 ## What we measured and what we didn't
 
 - **Measured:** the full text of Regulation (EU) 2024/1689 in the EU's 24 official languages, 582,489 characters in English. The OpenAI count ran locally. For Claude we read the input tokens billed and subtracted an empty message. Counts and script are in [ValorBrain/llm-token-tax](https://github.com/ValorBrain/llm-token-tax?utm_source=docs&utm_medium=community&utm_campaign=llm-token-tax).
+- **Also measured, on December 29, 2026:** the `CLAUDE.md` of `anthropics/claude-code-action`, the `AGENTS.md` of `vercel/next.js`, Flask's `config.py`, the first 40,000 characters of the memory server's `index.ts`, and one GitHub API response. We generated the CSV, the table, the hashes, the UUIDs and the base64. Each was counted twice on Claude Haiku 5.5, with the same result.
 - **Calculated:** the divisors, the multipliers and the 8,000-character examples, from those counts.
-- **Not measured:** your files. Legal prose has long words and few symbols, and a `CLAUDE.md` full of paths and commands will give another number. This guide has no Claude count of code, JSON or tool definitions, and none for languages outside the 24. We checked that the `count_tokens` command builds a valid body and reaches the endpoint, but had no API key at hand to show its output.
+- **Not measured:** your files. Legal prose has long words and few symbols, and a `CLAUDE.md` full of paths and commands will give another number. The code, JSON and data rows are one file each, and the languages outside the 24 are two short texts each. We checked that the `count_tokens` command builds a valid body and reaches the endpoint, but had no API key at hand to show its output.
 - **Not a ranking:** more tokens for the same text says nothing about the quality of the answer, and the bill also depends on the price per token.
 
 ## FAQ
@@ -175,12 +248,19 @@ No. tiktoken has OpenAI's tokenizers. On the same English text, o200k_base gave 
 
 </details>
 
+<details>
+<summary>How do I check that a text fits without counting tokens?</summary>
+
+Compare its size in UTF-8 bytes with the budget. On OpenAI's cl100k_base and o200k_base plain text never has more tokens than bytes. Claude's tokenizer isn't public and has no such ceiling: the files in this guide stayed under one token per byte, but strings we built reach 1.50. There, compare files you write with 85% of the budget, count for real above that, and always count text that someone else can write.
+
+</details>
+
 ## Checklist
 
 - You know where your setup divides by 4.
 - Each divisor has a model, a language and a date next to it.
 - One real file per language was counted with `count_tokens`.
-- Hard limits use an exact count or a margin.
+- Hard limits use an exact count, or the byte check. On Claude, text from outside always gets the exact count.
 - Nobody uses `tiktoken` to budget a Claude prompt.
 
 Sources, read on December 23, 2026: Anthropic, [Token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting); the data in [languages.csv](https://github.com/ValorBrain/llm-token-tax/blob/main/data/languages.csv); the law, [Regulation (EU) 2024/1689](https://eur-lex.europa.eu/eli/reg/2024/1689/oj).
