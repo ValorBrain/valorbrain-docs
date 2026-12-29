@@ -567,6 +567,21 @@ def _inline(text: str) -> str:
     return escape_mdx_angle(str(text)).replace("\n", " ")
 
 
+def cli_usage_lines(name: str, usage: str) -> list[str]:
+    """One whole command per side of a CLI `usage` string (`a | b` = two ways to call it).
+
+    `init --agent … | init --email …` repeats the command name: each side is already whole.
+    `add <text> | --file <path> [--key <name>]` swaps only the argument: the second side needs the
+    name, and the options after it belong to both.
+    """
+    sides = [side.strip() for side in usage.split(" | ")]
+    lines = [side if side.split(" ")[0] == name else f"{name} {side}" for side in sides]
+    if lines[-1] != sides[-1]:
+        _, bracket, options = lines[-1].partition(" [")
+        lines[:-1] = [line if " [" in line else line + bracket + options for line in lines[:-1]]
+    return lines
+
+
 def emit_cli_reference(help_data: dict, locale: str) -> str:
     t = CLI_REF_TEXT[locale]
     name = help_data.get("name", "@valorbrain/cli")
@@ -616,8 +631,7 @@ def emit_cli_reference(help_data: dict, locale: str) -> str:
         out.append("")
     out += [f"## {t['commands']}", ""]
     for c in help_data.get("commands") or []:
-        # `a | b` in usage = alternative invocations; one line each.
-        usages = [u.strip() for u in c.get("usage", c["name"]).split(" | ")]
+        usages = cli_usage_lines(c["name"], c.get("usage", c["name"]))
         out += [f"### {c['name']}", "", _cell(c.get("description", "")), "", "```"]
         out += [f"npx -y {name} {u}" for u in usages]
         out += ["```", ""]
