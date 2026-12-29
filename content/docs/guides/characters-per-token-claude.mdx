@@ -14,7 +14,7 @@ faq:
   - question: "Dá para contar tokens do Claude com o tiktoken?"
     answer: "Não. O tiktoken tem os tokenizadores da OpenAI. No mesmo texto em português, o o200k_base deu 137.095 tokens e o Claude deu 247.222, ou 1,80 vez."
   - question: "Como saber se um texto cabe sem contar os tokens?"
-    answer: "Compare o tamanho dele em bytes UTF-8 com o orçamento. No cl100k_base e no o200k_base da OpenAI, texto puro nunca tem mais tokens do que bytes. O tokenizador do Claude não é público e montamos textos que chegam a 1,12 token por byte, então ali compare com 85% do orçamento e, acima disso, faça a contagem exata."
+    answer: "Compare o tamanho dele em bytes UTF-8 com o orçamento. No cl100k_base e no o200k_base da OpenAI, texto puro nunca tem mais tokens do que bytes. O tokenizador do Claude não é público e não tem esse teto: os arquivos deste guia ficaram abaixo de um token por byte, mas textos que montamos chegam a 1,50. Ali, compare os arquivos que você escreve com 85% do orçamento, faça a contagem exata acima disso e conte sempre o texto que outra pessoa pode escrever."
 ---
 
 Em algum lugar da configuração dos seus agentes existe uma linha como `Math.ceil(text.length / 4)`. Ela decide quanta memória cabe no prompt, quando cortar um arquivo de regras ou o que o painel chama de "tokens". Não pede chave de API nem biblioteca, então vai ficando.
@@ -107,12 +107,12 @@ Se uma chamada por estimativa é demais, mantenha o atalho e troque o número:
 const CHARS_PER_TOKEN = { en: 3.37, es: 2.67, fr: 2.67, pt: 2.59, it: 2.51, de: 2.14 };
 
 // Outro idioma da tabela: a menor proporção dela (grego), para o palpite errar para cima.
-// Código, JSON, tailandês, chinês e outros ficam abaixo disso: veja as próximas seções.
+// Hashes, UUIDs, base64, tailandês, chinês e outros ficam abaixo disso: veja as próximas seções.
 const estimateClaudeTokens = (text, lang) =>
   Math.ceil(text.length / (CHARS_PER_TOKEN[lang] ?? 1.56));
 ```
 
-Para modelos da OpenAI, o `tiktoken` conta na sua máquina. Para um limite rígido, use o [teste de bytes](#um-teste-para-limite-rígido) mais abaixo.
+Para modelos da OpenAI, o `tiktoken` conta na sua máquina. Para um limite rígido, veja o [teste de bytes](#um-teste-para-limite-rígido) mais abaixo.
 
 ## Código, JSON e definição de ferramenta
 
@@ -137,7 +137,7 @@ A tabela acima é de texto corrido. Em 29 de dezembro de 2026 contamos outros ti
 
 Indentar também custa tokens. O mesmo JSON foi de 2.661 tokens do Claude minificado para 3.076 indentado, 16% a mais.
 
-As definições de ferramenta são as nove do servidor de memória de referência, `@modelcontextprotocol/server-memory` 2.2.2: 8.047 caracteres. Dividir por 4 dá 2.012 tokens, o `o200k_base` conta 1.736 e o Claude conta 2.597. Contamos como texto dentro de uma mensagem. Para contar do jeito que uma requisição envia, o `count_tokens` aceita uma lista `tools`: conte uma mensagem curta com as suas definições e sem elas, e subtraia.
+As definições de ferramenta são o nome, a descrição e o esquema de entrada das nove ferramentas do servidor de memória de referência, `@modelcontextprotocol/server-memory` 2.2.2: 8.047 caracteres. Dividir por 4 dá 2.012 tokens, o `o200k_base` conta 1.736 e o Claude conta 2.597. Contamos como texto dentro de uma mensagem. Para contar do jeito que uma requisição envia, o `count_tokens` aceita uma lista `tools`: conte uma mensagem curta com as suas definições e sem elas, e subtraia.
 
 ## Idiomas fora da tabela
 
@@ -159,9 +159,11 @@ Os 24 idiomas acima usam o alfabeto latino, o grego ou o cirílico. A maioria da
 
 São caracteres por token, no começo de um artigo da Wikipédia por idioma, de 5.000 a 8.000 caracteres. Em amárico, tibetano e lao, o Claude usou menos tokens que o `o200k_base`.
 
+Outro texto pode mudar bastante esses números. No começo da Declaração Universal dos Direitos Humanos, até 6.000 caracteres, o Claude deu 1,39 em japonês, 1,32 em chinês e 1,26 em coreano. Os outros oito ficaram a menos de 10% da tabela.
+
 ## Um teste para limite rígido
 
-Nenhum número de caracteres por token é seguro para todo texto: qualquer que seja o escolhido, alguma escrita ou algum id fica abaixo dele. Para um limite rígido, compare bytes e só pule a contagem quando o texto cabe com certeza:
+Nenhum número de caracteres por token é seguro para todo texto: qualquer que seja o escolhido, alguma escrita ou algum id fica abaixo dele. Para um limite rígido, compare bytes primeiro e conte só o que não cabe com folga:
 
 ```js
 const bytes = (text) => Buffer.byteLength(text, "utf8");
@@ -169,7 +171,7 @@ const bytes = (text) => Buffer.byteLength(text, "utf8");
 // cl100k_base e o200k_base: true quer dizer que cabe. False, conte de verdade.
 const fitsOpenAI = (text, budget) => bytes(text) <= budget;
 
-// Claude 4.7+: o mesmo teste, com margem.
+// Claude 4.7+: o mesmo teste, com margem, para arquivos que você escreve. Não é garantia.
 const fitsClaude = (text, budget) => bytes(text) <= budget * 0.85;
 ```
 
@@ -182,8 +184,11 @@ O tokenizador do Claude não é público, e nele um token por byte não é um te
 | Letra maiúscula e dígito, alternados (`E6L0C4`) | 6.000 | 6.356 | 1,06 |
 | Letra maiúscula e símbolo, alternados (`X*O!M$`) | 3.000 | 3.181 | 1,06 |
 | Mistura de caracteres como `㍿ ½ ㎏ ﬃ ﷺ` | 1.701 | 1.903 | 1,12 |
+| Uma ligadura por linha (`ﬃ`, 400 vezes) | 1.600 | 2.400 | 1,50 |
 
-O 0,85 cobre o pior deles. É uma medição, não uma garantia.
+O 0,85 cobre todos os arquivos deste guia e as três primeiras linhas, mas não a última. Com um orçamento de 1.000 tokens, 200 dessas linhas somam 800 bytes, passam no teste e ocupam 1.200 tokens. E alguém pode montar um texto pior que o nosso.
+
+Então, no Claude, use o teste para arquivos que você escreve. Quando outra pessoa pode escrever o texto, como um e-mail, uma página da web ou um resultado de ferramenta, conte com o `count_tokens`.
 
 O preço desse teste é mandar contar cedo. No Claude, texto em português só passa por ele até uns 30% do orçamento. Daí para cima, faça a chamada exata.
 
@@ -210,7 +215,7 @@ Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_
 - **Medido:** o texto completo do Regulamento (UE) 2024/1689 nos 24 idiomas oficiais da União Europeia, com 640.951 caracteres em português. A contagem da OpenAI rodou na nossa máquina. No Claude, lemos os tokens de entrada cobrados e descontamos uma mensagem vazia. As contagens e o script estão em [ValorBrain/llm-token-tax](https://github.com/ValorBrain/llm-token-tax?utm_source=docs&utm_medium=community&utm_campaign=llm-token-tax).
 - **Também medido, em 29 de dezembro de 2026:** o `CLAUDE.md` de `anthropics/claude-code-action`, o `AGENTS.md` de `vercel/next.js`, o `config.py` do Flask, os primeiros 40.000 caracteres do `index.ts` do servidor de memória e uma resposta da API do GitHub. O CSV, a tabela, os hashes, os UUIDs e o base64 foram gerados por nós. Cada um foi contado duas vezes no Claude Haiku 5.5, com o mesmo resultado.
 - **Calculado:** os divisores, os multiplicadores e os exemplos de 8.000 caracteres, a partir dessas contagens.
-- **Não medido:** os seus arquivos. Texto jurídico tem palavras longas e poucos símbolos, e um `CLAUDE.md` cheio de caminhos e comandos vai dar outro número. As linhas de código, JSON e dados são um arquivo cada, e os idiomas fora dos 24 são um artigo cada. Conferimos que o comando do `count_tokens` monta um corpo válido e chega ao endpoint, mas não tínhamos uma chave de API à mão para mostrar a saída.
+- **Não medido:** os seus arquivos. Texto jurídico tem palavras longas e poucos símbolos, e um `CLAUDE.md` cheio de caminhos e comandos vai dar outro número. As linhas de código, JSON e dados são um arquivo cada, e os idiomas fora dos 24 são dois textos curtos cada. Conferimos que o comando do `count_tokens` monta um corpo válido e chega ao endpoint, mas não tínhamos uma chave de API à mão para mostrar a saída.
 - **Não é ranking:** mais tokens no mesmo texto não diz nada sobre a qualidade da resposta, e a conta depende também do preço por token.
 
 ## Perguntas frequentes
@@ -246,7 +251,7 @@ Não. O tiktoken tem os tokenizadores da OpenAI. No mesmo texto em português, o
 <details>
 <summary>Como saber se um texto cabe sem contar os tokens?</summary>
 
-Compare o tamanho dele em bytes UTF-8 com o orçamento. No cl100k_base e no o200k_base da OpenAI, texto puro nunca tem mais tokens do que bytes. O tokenizador do Claude não é público e montamos textos que chegam a 1,12 token por byte, então ali compare com 85% do orçamento e, acima disso, faça a contagem exata.
+Compare o tamanho dele em bytes UTF-8 com o orçamento. No cl100k_base e no o200k_base da OpenAI, texto puro nunca tem mais tokens do que bytes. O tokenizador do Claude não é público e não tem esse teto: os arquivos deste guia ficaram abaixo de um token por byte, mas textos que montamos chegam a 1,50. Ali, compare os arquivos que você escreve com 85% do orçamento, faça a contagem exata acima disso e conte sempre o texto que outra pessoa pode escrever.
 
 </details>
 
@@ -255,7 +260,7 @@ Compare o tamanho dele em bytes UTF-8 com o orçamento. No cl100k_base e no o200
 - Você sabe onde a sua configuração divide por 4.
 - Cada divisor tem modelo, idioma e data ao lado.
 - Um arquivo real por idioma passou pelo `count_tokens`.
-- Limite rígido usa contagem exata ou o teste de bytes.
+- Limite rígido usa contagem exata ou o teste de bytes. No Claude, texto de fora passa sempre pela contagem exata.
 - Ninguém usa o `tiktoken` para planejar um prompt do Claude.
 
 Fontes, lidas em 23 de dezembro de 2026: Anthropic, [Token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting); os dados em [languages.csv](https://github.com/ValorBrain/llm-token-tax/blob/main/data/languages.csv); a lei, [Regulamento (UE) 2024/1689](https://eur-lex.europa.eu/eli/reg/2024/1689/oj).
