@@ -165,7 +165,7 @@ São caracteres por token, no começo de um artigo da Wikipédia por idioma, de 
 
 Em amárico, tibetano e lao, o Claude usou menos tokens que o `o200k_base`.
 
-Outro texto pode mudar bastante esses números. No começo da Declaração Universal dos Direitos Humanos, até 6.000 caracteres, o Claude deu 1,39 em japonês, 1,32 em chinês e 1,26 em coreano. Os outros oito ficaram a menos de 10% da tabela.
+Outro texto pode mudar esses números. Contamos a Declaração Universal dos Direitos Humanos nos mesmos 11 idiomas, até 6.000 caracteres em cada um. No Claude, dez ficaram a menos de 8% da tabela. O amárico caiu de 0,78 para 0,63, porque esse texto põe o separador antigo `፡` entre as palavras. Com espaço no lugar dele, dá 0,81.
 
 ## Um teste para limite rígido
 
@@ -188,7 +188,7 @@ O tokenizador do Claude não é público, e nele um token por byte não é um te
 | Texto | Bytes UTF-8 | Tokens do Claude | Tokens por byte |
 | --- | --- | --- | --- |
 | Letra maiúscula e dígito, alternados (`E6L0C4`) | 6.000 | 6.356 | 1,06 |
-| Letra maiúscula e símbolo, alternados (`X*O!M$`) | 3.000 | 3.181 | 1,06 |
+| Letra maiúscula e símbolo, alternados (`X*O!M$`) | 3.000 | 3.182 | 1,06 |
 | Mistura de caracteres como `㍿ ½ ㎏ ﬃ ﷺ` | 1.701 | 1.903 | 1,12 |
 | Uma ligadura por linha (`ﬃ`, 400 vezes) | 1.600 | 2.400 | 1,50 |
 
@@ -218,7 +218,7 @@ Os planos estão na [página de preços](https://valorbrain.com.br/pricing/?utm_
 
 ## O que medimos e o que não medimos
 
-- **Medido:** o texto completo do Regulamento (UE) 2024/1689 nos 24 idiomas oficiais da União Europeia, com 640.951 caracteres em português. A contagem da OpenAI rodou na nossa máquina. No Claude, lemos os tokens de entrada cobrados e descontamos uma mensagem vazia. As contagens e o script estão em [ValorBrain/llm-token-tax](https://github.com/ValorBrain/llm-token-tax?utm_source=docs&utm_medium=community&utm_campaign=llm-token-tax).
+- **Medido:** o texto completo do Regulamento (UE) 2024/1689 nos 24 idiomas oficiais da União Europeia, com 640.951 caracteres em português. A contagem da OpenAI rodou na nossa máquina. No Claude, lemos os tokens de entrada cobrados e descontamos uma mensagem vazia. As contagens e o script estão em [ValorBrain/llm-token-tax](https://github.com/ValorBrain/llm-token-tax?utm_source=docs&utm_medium=community&utm_campaign=llm-token-tax). Os arquivos de código, JSON e dados, os outros 11 idiomas e os textos que montamos estão em [content-kinds.csv](https://github.com/ValorBrain/llm-token-tax/blob/main/data/content-kinds.csv?utm_source=docs&utm_medium=community&utm_campaign=llm-token-tax), com cada texto e um script que conta tudo de novo.
 - **Também medido, em 29 de dezembro de 2026:** o `CLAUDE.md` de `anthropics/claude-code-action`, o `AGENTS.md` de `vercel/next.js`, o `config.py` do Flask, os primeiros 40.000 caracteres do `index.ts` do servidor de memória e uma resposta da API do GitHub. O CSV, a tabela, os hashes, os UUIDs e o base64 foram gerados por nós. Cada um foi contado duas vezes no Claude Haiku 5.5, com o mesmo resultado.
 - **Calculado:** os divisores, os multiplicadores e os exemplos de 8.000 caracteres, a partir dessas contagens.
 - **Não medido:** os seus arquivos. Texto jurídico tem palavras longas e poucos símbolos, e um `CLAUDE.md` cheio de caminhos e comandos vai dar outro número. As linhas de código, JSON e dados são um arquivo cada, e os idiomas fora dos 24 são dois textos curtos cada. Conferimos que o comando do `count_tokens` monta um corpo válido e chega ao endpoint, mas não tínhamos uma chave de API à mão para mostrar a saída.
