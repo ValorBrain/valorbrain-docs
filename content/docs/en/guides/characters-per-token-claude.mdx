@@ -157,7 +157,9 @@ The 24 languages above use the Latin, Greek or Cyrillic alphabet. Most of the sc
 | Tibetan | 0.77 | 0.69 |
 | Lao | 0.75 | 0.57 |
 
-Characters per token, on the opening of one Wikipedia article per language, 5,000 to 8,000 characters. In Amharic, Tibetan and Lao, Claude used fewer tokens than `o200k_base`.
+Characters per token, on the opening of one Wikipedia article per language, 5,000 to 8,000 characters. The articles, at the revision that was live when we fetched them on December 27 and 28, 2026: [Hindi (Coffee)](https://hi.wikipedia.org/w/index.php?oldid=6357632), [Tamil (Tamil language)](https://ta.wikipedia.org/w/index.php?oldid=4660463), [Thai (Coffee)](https://th.wikipedia.org/w/index.php?oldid=13491804), [Japanese (Coffee)](https://ja.wikipedia.org/w/index.php?oldid=111893303), [Korean (Coffee)](https://ko.wikipedia.org/w/index.php?oldid=43021385), [Burmese (Coffee)](https://my.wikipedia.org/w/index.php?oldid=819074), [Khmer (Buddhism)](https://km.wikipedia.org/w/index.php?oldid=317193), [Chinese (China)](https://zh.wikipedia.org/w/index.php?oldid=96118432), [Amharic (Ethiopia)](https://am.wikipedia.org/w/index.php?oldid=396225), [Tibetan (Tibet)](https://bo.wikipedia.org/w/index.php?oldid=162652), [Lao (Laos)](https://lo.wikipedia.org/w/index.php?oldid=134270). We took the plain text from the `extracts` API, not the page with its menus and tables, and removed blank lines in the Coffee, Buddhism and Laos ones.
+
+In Amharic, Tibetan and Lao, Claude used fewer tokens than `o200k_base`.
 
 Another text can move these numbers a lot. On the start of the Universal Declaration of Human Rights, up to 6,000 characters, Claude gave 1.39 in Japanese, 1.32 in Chinese and 1.26 in Korean. The other eight stayed within 10% of the table.
 
