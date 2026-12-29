@@ -157,7 +157,9 @@ Os 24 idiomas acima usam o alfabeto latino, o grego ou o cirílico. A maioria da
 | Tibetano | 0,77 | 0,69 |
 | Lao | 0,75 | 0,57 |
 
-São caracteres por token, no começo de um artigo da Wikipédia por idioma, de 5.000 a 8.000 caracteres. Em amárico, tibetano e lao, o Claude usou menos tokens que o `o200k_base`.
+São caracteres por token, no começo de um artigo da Wikipédia por idioma, de 5.000 a 8.000 caracteres. Os artigos, na revisão que estava no ar quando baixamos, em 27 e 28 de dezembro de 2026: [hindi (café)](https://hi.wikipedia.org/w/index.php?oldid=6357632), [tâmil (língua tâmil)](https://ta.wikipedia.org/w/index.php?oldid=4660463), [tailandês (café)](https://th.wikipedia.org/w/index.php?oldid=13491804), [japonês (café)](https://ja.wikipedia.org/w/index.php?oldid=111893303), [coreano (café)](https://ko.wikipedia.org/w/index.php?oldid=43021385), [birmanês (café)](https://my.wikipedia.org/w/index.php?oldid=819074), [khmer (budismo)](https://km.wikipedia.org/w/index.php?oldid=317193), [chinês (China)](https://zh.wikipedia.org/w/index.php?oldid=96118432), [amárico (Etiópia)](https://am.wikipedia.org/w/index.php?oldid=396225), [tibetano (Tibete)](https://bo.wikipedia.org/w/index.php?oldid=162652), [lao (Laos)](https://lo.wikipedia.org/w/index.php?oldid=134270). Usamos o texto puro da API `extracts`, e não a página com menus e tabelas, e tiramos as linhas em branco nos de café, budismo e Laos.
+
+Em amárico, tibetano e lao, o Claude usou menos tokens que o `o200k_base`.
 
 Outro texto pode mudar bastante esses números. No começo da Declaração Universal dos Direitos Humanos, até 6.000 caracteres, o Claude deu 1,39 em japonês, 1,32 em chinês e 1,26 em coreano. Os outros oito ficaram a menos de 10% da tabela.
 
