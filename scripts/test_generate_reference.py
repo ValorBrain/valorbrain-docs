@@ -328,6 +328,33 @@ class DefinitionLists(unittest.TestCase):
         self.assertIn("<dt>`--help` (apelidos: `-h`)</dt>", pt)
         self.assertNotIn("|---|", en)
 
+    def test_cli_usage_with_two_ways_prints_two_whole_commands(self) -> None:
+        page = gr.emit_cli_reference(
+            json.loads(fake_help(usage="init <text> | --file <path> [--key <name>] [--type <a|b>]")), "en"
+        )
+        self.assertIn(
+            "```\n"
+            "npx -y @valorbrain/cli init <text> [--key <name>] [--type <a|b>]\n"
+            "npx -y @valorbrain/cli init --file <path> [--key <name>] [--type <a|b>]\n"
+            "```",
+            page,
+        )
+        # Sides that repeat the command name keep their own options.
+        self.assertEqual(
+            gr.cli_usage_lines("init", "init --agent [--ref <tag>] | init --email <address> [--otp <code>]"),
+            ["init --agent [--ref <tag>]", "init --email <address> [--otp <code>]"],
+        )
+        self.assertEqual(gr.cli_usage_lines("init", "init <text> | --file <path>"), ["init <text>", "init --file <path>"])
+        self.assertEqual(gr.cli_usage_lines("list", "list"), ["list"])
+
+    def test_every_published_cli_command_line_starts_with_its_command(self) -> None:
+        # The committed help of the published CLI: a line that starts with a flag fails when pasted.
+        help_data = json.loads((SCRIPT.parent.parent / "public" / "cli-help.json").read_text(encoding="utf-8"))
+        for command in help_data["commands"]:
+            for line in gr.cli_usage_lines(command["name"], command["usage"]):
+                with self.subTest(line=line):
+                    self.assertEqual(line.split(" ")[0], command["name"])
+
 
 if __name__ == "__main__":
     unittest.main()
