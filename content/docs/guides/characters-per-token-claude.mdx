@@ -135,6 +135,10 @@ A tabela acima é de texto corrido. Em 29 de dezembro de 2026 contamos outros ti
 
 É um arquivo por linha, então os seus vão dar outro número. O que vale guardar é a ordem: um arquivo de regras em inglês fica perto do texto em português, e um resultado de ferramenta cheio de ids ocupa umas três vezes o que o ÷ 4 diz.
 
+<a href="/guides/characters-per-token-content-kinds-pt.png">
+  <img src="/guides/characters-per-token-content-kinds-pt.png" alt="Card: No Claude, um resultado cheio de ids ocupa umas 3 vezes o que o ÷ 4 diz. As barras mostram os tokens do Claude em vezes a conta caracteres ÷ 4: código Python 1,28, um CLAUDE.md em inglês 1,51, JSON de API minificado 1,72, CSV com datas e valores 2,35, UUIDs 2,95 e Base64 3,81. O conserto: multiplicar o ÷ 4 pelo número do seu tipo de conteúdo, ou usar count_tokens para o número exato. Um arquivo por linha, Claude Haiku 5.5." width={2400} height={1350} loading="lazy" />
+</a>
+
 Indentar também custa tokens. O mesmo JSON foi de 2.661 tokens do Claude minificado para 3.076 indentado, 16% a mais.
 
 As definições de ferramenta são o nome, a descrição e o esquema de entrada das nove ferramentas do servidor de memória de referência, `@modelcontextprotocol/server-memory` 2.2.2: 8.047 caracteres. Dividir por 4 dá 2.012 tokens, o `o200k_base` conta 1.736 e o Claude conta 2.597. Contamos como texto dentro de uma mensagem. Para contar do jeito que uma requisição envia, o `count_tokens` aceita uma lista `tools`: conte uma mensagem curta com as suas definições e sem elas, e subtraia.
