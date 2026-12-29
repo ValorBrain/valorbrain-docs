@@ -165,7 +165,7 @@ Characters per token, on the opening of one Wikipedia article per language, 5,00
 
 In Amharic, Tibetan and Lao, Claude used fewer tokens than `o200k_base`.
 
-Another text can move these numbers a lot. On the start of the Universal Declaration of Human Rights, up to 6,000 characters, Claude gave 1.39 in Japanese, 1.32 in Chinese and 1.26 in Korean. The other eight stayed within 10% of the table.
+Another text can move these numbers. We counted the Universal Declaration of Human Rights in the same 11 languages, up to 6,000 characters each. Ten came within 8% of the table on Claude. Amharic fell from 0.78 to 0.63, because that text puts the old separator `፡` between words. With spaces in its place it gives 0.81.
 
 ## A check for hard limits
 
@@ -188,7 +188,7 @@ Claude's tokenizer isn't public, and there one token per byte is not a ceiling. 
 | Text | UTF-8 bytes | Claude tokens | Tokens per byte |
 | --- | --- | --- | --- |
 | Capital letter and digit, alternating (`E6L0C4`) | 6,000 | 6,356 | 1.06 |
-| Capital letter and symbol, alternating (`X*O!M$`) | 3,000 | 3,181 | 1.06 |
+| Capital letter and symbol, alternating (`X*O!M$`) | 3,000 | 3,182 | 1.06 |
 | Mixed characters such as `㍿ ½ ㎏ ﬃ ﷺ` | 1,701 | 1,903 | 1.12 |
 | One ligature per line (`ﬃ`, 400 times) | 1,600 | 2,400 | 1.50 |
 
@@ -218,7 +218,7 @@ Plans are on the [pricing page](https://valorbrain.com.br/en/pricing/?utm_source
 
 ## What we measured and what we didn't
 
-- **Measured:** the full text of Regulation (EU) 2024/1689 in the EU's 24 official languages, 582,489 characters in English. The OpenAI count ran locally. For Claude we read the input tokens billed and subtracted an empty message. Counts and script are in [ValorBrain/llm-token-tax](https://github.com/ValorBrain/llm-token-tax?utm_source=docs&utm_medium=community&utm_campaign=llm-token-tax).
+- **Measured:** the full text of Regulation (EU) 2024/1689 in the EU's 24 official languages, 582,489 characters in English. The OpenAI count ran locally. For Claude we read the input tokens billed and subtracted an empty message. Counts and script are in [ValorBrain/llm-token-tax](https://github.com/ValorBrain/llm-token-tax?utm_source=docs&utm_medium=community&utm_campaign=llm-token-tax). The code, JSON and data files, the 11 other languages and the strings we built are in [content-kinds.csv](https://github.com/ValorBrain/llm-token-tax/blob/main/data/content-kinds.csv?utm_source=docs&utm_medium=community&utm_campaign=llm-token-tax), with each text and a script that counts them again.
 - **Also measured, on December 29, 2026:** the `CLAUDE.md` of `anthropics/claude-code-action`, the `AGENTS.md` of `vercel/next.js`, Flask's `config.py`, the first 40,000 characters of the memory server's `index.ts`, and one GitHub API response. We generated the CSV, the table, the hashes, the UUIDs and the base64. Each was counted twice on Claude Haiku 5.5, with the same result.
 - **Calculated:** the divisors, the multipliers and the 8,000-character examples, from those counts.
 - **Not measured:** your files. Legal prose has long words and few symbols, and a `CLAUDE.md` full of paths and commands will give another number. The code, JSON and data rows are one file each, and the languages outside the 24 are two short texts each. We checked that the `count_tokens` command builds a valid body and reaches the endpoint, but had no API key at hand to show its output.
