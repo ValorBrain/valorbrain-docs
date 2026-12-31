@@ -1,18 +1,20 @@
 ---
 title: "Quanto um servidor MCP de memória custa em contexto"
-description: "As definições de ferramentas pesam em toda sessão de todo agente. Um script de 89 linhas que mede o tools/list de qualquer MCP e os números do ValorBrain."
+description: "As definições de ferramentas pesam em toda sessão de todo agente. Um script curto que mede o tools/list de qualquer MCP e os números do ValorBrain."
 howto:
   name: "Medir quanto as definições de ferramentas de um servidor MCP custam em contexto"
   section: "Como medir as definições de ferramentas de um servidor"
 faq:
   - question: "Quantos tokens um servidor MCP de memória soma a cada sessão?"
-    answer: "Medido em 27 de dezembro de 2026: o endereço que uma instalação nova do ValorBrain usa lista 19 ferramentas, com definições de uns 4.058 tokens estimados, mais uns 413 das instruções do servidor. O endereço completo lista 36, com uns 6.816 mais 673. O servidor de memória de referência tem 9 ferramentas, com uns 2.012. As estimativas são caracteres divididos por quatro; no Claude Code, o /context dá o número real."
+    answer: "Medido em 27 de dezembro de 2026: o endereço que uma instalação nova do ValorBrain usa lista 19 ferramentas, com definições de uns 6.492 tokens estimados do Claude, mais uns 413 das instruções do servidor. O endereço completo lista 36, com uns 10.905 mais 673. O servidor de memória de referência tem 9 ferramentas, e o Claude conta 2.928 tokens na versão 2.2.4. As estimativas são caracteres divididos por 2,5 nas definições e por 4 nas instruções; no Claude Code, o /context dá o número real."
+  - question: "Quantos caracteres por token as definições de ferramenta MCP levam no Claude?"
+    answer: "Uns 2,5. Em 374 servidores MCP públicos a mediana foi de 2,51 caracteres por token do Claude, e os 80% do meio ficaram entre 2,23 e 2,73. Dividir por quatro deu menos do que a contagem do próprio Claude em todos eles, 37% na mediana."
   - question: "O Claude Code carrega todas as definições de ferramenta MCP no início da sessão?"
     answer: "Por padrão, não. O Claude Code adia as ferramentas MCP: só os nomes e as instruções do servidor carregam no início, e a definição chega pela busca de ferramentas quando uma tarefa precisa dela. O ENABLE_TOOL_SEARCH muda isso, e alguns modelos e implantações carregam tudo de início."
   - question: "Como fazer o Claude Code sempre carregar as ferramentas do servidor de memória?"
     answer: "Ponha alwaysLoad como true nesse servidor, na configuração MCP. A inicialização passa a esperar por ele, até o limite de 5 segundos de conexão, e o conjunto inteiro fica na janela de contexto de toda sessão."
   - question: "Como cortar ferramentas de um servidor de memória no Codex?"
-    answer: "Liste as ferramentas que você quer em enabled_tools, na entrada do servidor no config.toml. Nove ferramentas do ValorBrain medem uns 2.284 tokens estimados, um terço do conjunto, mas o agente não consegue chamar o que ficou de fora."
+    answer: "Liste as ferramentas que você quer em enabled_tools, na entrada do servidor no config.toml. Nove ferramentas do ValorBrain medem uns 3.654 tokens estimados, um terço do conjunto, mas o agente não consegue chamar o que ficou de fora."
   - question: "Por que ferramentas adiadas podem fazer o agente pular a memória?"
     answer: "Com as definições adiadas, o agente só vê os nomes das ferramentas e as instruções do servidor, que o Claude Code corta em 4.096 caracteres. Ninguém pede para ele consultar a memória, então a regra de chamar primeiro precisa estar no começo das instruções, no arquivo de regras ou num hook que roda no início da sessão."
   - question: "Como medir o custo de contexto do meu servidor MCP?"
@@ -26,6 +28,8 @@ Esse custo é fácil de medir e quase ninguém mede. Este guia mede em dois serv
 <a href="/guides/memory-mcp-server-context-cost-v3-pt.png">
   <img src="/guides/memory-mcp-server-context-cost-v3-pt.png" alt="Card: O servidor de memória pesa em toda sessão. É fácil de medir e quase ninguém mede. Quatro barras na mesma escala mostram o que entra no contexto antes de alguém digitar, medido em 27 de dezembro de 2026 nos dois endereços do ValorBrain. Tudo de início (harness sem adiamento): endereço team, 19 ferramentas, ≈ 4.471 tokens, 40% menos, com o resto só sob demanda; endereço completo, 36 ferramentas, ≈ 7.489 tokens. Adiado (padrão do Claude Code), só os nomes e as instruções: ≈ 474 tokens no endereço team e ≈ 794 no completo. O endereço team é o padrão da instalação nova desde 26 de dezembro. Embaixo, a pegadinha: adiado, o agente começa só com os nomes e as instruções do servidor, e ninguém abre a sessão pedindo para ele consultar a memória. Tokens estimados = caracteres ÷ 4." width={2400} height={1350} loading="lazy" />
 </a>
+
+O card foi feito com todos os números em caracteres ÷ 4. Depois medimos que as definições levam [uns 2,5 caracteres por token do Claude](#caracteres-por-token-nas-definições-de-ferramenta), o que põe as duas barras de cima em uns 6.905 e 11.578 tokens. Os 40% entre elas continuam.
 
 ## O que o servidor manda antes de alguém digitar
 
@@ -57,20 +61,20 @@ Para cada ferramenta ele mede o JSON que um cliente repassa (`name`, `descriptio
 ```text
 valorbrain 1.1.0+b4965b34
 tools:               36
-definitions:         27069 chars ≈ 6767 tokens
+definitions:         27069 chars ≈ 10828 tokens
 names only:          482 chars ≈ 121 tokens
 server instructions: 2680 chars ≈ 670 tokens
 largest five:
-  task_state                       1434 chars ≈ 359 tokens
-  memory_used                      1388 chars ≈ 347 tokens
-  commitments                      1281 chars ≈ 320 tokens
-  assert_authority_correction      1257 chars ≈ 314 tokens
-  memory_retrieve                  1240 chars ≈ 310 tokens
+  task_state                       1434 chars ≈ 574 tokens
+  memory_used                      1388 chars ≈ 555 tokens
+  commitments                      1281 chars ≈ 512 tokens
+  assert_authority_correction      1257 chars ≈ 503 tokens
+  memory_retrieve                  1240 chars ≈ 496 tokens
 ```
 
 Esta é a medida do endereço completo, `/mcp` ([os dois endereços](/docs/mcp#two-addresses)).
 
-Os tokens são caracteres divididos por quatro. É uma estimativa: a contagem real depende do tokenizador do modelo e de como o harness embrulha cada definição. No Claude 4.7 em diante, dividir por quatro dá a menos: 35% em texto em português numa lei que medimos, [outro valor em cada idioma](/docs/guides/characters-per-token-claude) e 23% nas definições do servidor de memória de referência contadas como texto (2.597 tokens em vez de 2.012). Use a estimativa para comparar servidores e configurações. Para o número real numa sessão do Claude Code, rode `/context`.
+Os tokens são estimativas: caracteres divididos por 2,5 nas definições e por 4 nos nomes e nas instruções. A próxima seção mostra de onde vem o 2,5. As instruções são texto corrido, e aí dividir por 4 também dá a menos no Claude 4.7 em diante: 16% numa lei em inglês, 35% numa em português, [outro valor em cada idioma](/docs/guides/characters-per-token-claude). Para o número real numa sessão do Claude Code, rode `/context`.
 
 Com `SHOW_INSTRUCTIONS=1` ele também imprime o texto das instruções. Você vai precisar dele mais abaixo.
 
@@ -78,7 +82,32 @@ Então, para cada servidor que os seus agentes carregam:
 
 1. Rode o script contra ele, com `MCP_URL` e `MCP_TOKEN` para um servidor remoto ou `--` e o comando para um stdio.
 2. Anote as linhas das definições e das instruções do servidor: são a parte fixa, a mesma qualquer que seja a tarefa.
-3. Numa sessão do Claude Code, rode `/context` para o número real, já que os tokens do script são caracteres divididos por quatro.
+3. Numa sessão do Claude Code, rode `/context` para o número real, já que os tokens do script são estimativas.
+
+## Caracteres por token nas definições de ferramenta
+
+Até 31 de dezembro de 2026, esta página e o script dividiam tudo por 4, a regra de bolso de sempre. Para definição de ferramenta no Claude isso dá a menos, e agora sabemos quanto.
+
+O [mcpcost](https://mcpcost.ulehla.dev/) testa os servidores do registro MCP e publica o tamanho da lista de ferramentas de cada um na contagem do próprio Claude, com o `count_tokens` da Anthropic. Em 30 de dezembro de 2026 sorteamos 420 servidores dos dados dele, um por domínio, pedimos o `tools/list` de cada um e medimos o mesmo JSON que o script mede. 378 responderam, e em 374 a lista ainda era a que o mcpcost tinha contado, com até 1% de diferença. São 5.244 ferramentas.
+
+| 374 servidores | |
+|---|---|
+| Caracteres por token do Claude, mediana | 2,51 |
+| 80% do meio | 2,23 a 2,73 |
+| Servidores em que caracteres ÷ 4 fica abaixo da contagem do Claude | 374 de 374 |
+| Quanto abaixo, mediana | 37% |
+| Erro de caracteres ÷ 2,5, mediana | 6% |
+| Servidores em que caracteres ÷ 2,5 erra até 15% | 92% |
+
+Ou seja, uma lista que o ÷ 4 põe em 6.000 tokens está mais perto de 9.600. A comparação entre servidores quase não muda, porque o fator é o mesmo dos dois lados. O que muda é o número absoluto: quanto da janela já foi, e se você está dentro de um limite.
+
+O que isto não cobre:
+
+- **Um provedor só.** O mcpcost diz que o modelo é o Claude Opus 5.5 em 290 dos 374 e não diz qual é nos outros 84. Para outro provedor, conte com o tokenizador dele e passe `CHARS_PER_TOKEN` ao rodar o script.
+- **Servidores públicos que respondem sem login.** O ValorBrain pede um token, então não está na amostra, e os números dele aqui continuam sendo estimativa.
+- **Um servidor específico.** O pior caso da amostra errou 39% com ÷ 2,5. O servidor de memória de referência erra 16%: a versão 2.2.4 tem 8.456 caracteres, que o script põe em 3.382 tokens, e a contagem do mcpcost é 2.928.
+
+Para a contagem exata do seu servidor, o `count_tokens` da Anthropic aceita uma lista `tools`: conte uma mensagem curta com as suas definições e sem elas, e subtraia.
 
 ## Dois servidores, medidos
 
@@ -87,13 +116,13 @@ Os dois medidos em 28 de novembro de 2026, entre 10h12 e 10h18 (UTC-3), com o sc
 | | ValorBrain, endereço completo | Servidor de memória de referência do MCP 2.2.2 |
 |---|---|---|
 | Ferramentas | 36 | 9 |
-| Definições | 27.069 caracteres ≈ 6.767 tokens | 8.047 caracteres ≈ 2.012 tokens |
+| Definições | 27.069 caracteres ≈ 10.828 tokens | 8.047 caracteres ≈ 3.219 tokens |
 | Só os nomes | 482 caracteres ≈ 121 tokens | 138 caracteres ≈ 35 tokens |
 | Instruções do servidor | 2.680 caracteres ≈ 670 tokens | nenhuma |
 
 O servidor de referência, `@modelcontextprotocol/server-memory`, se descreve como "a basic implementation of persistent memory using a local knowledge graph", para as conversas de um usuário. O conjunto padrão do ValorBrain também carrega fatos com data, correções, estado de tarefa e handoffs entre agentes. Os dois fazem trabalhos diferentes, então esta tabela não diz nada sobre qual dos dois lembra melhor. Ela compara o que cada um põe no contexto antes de qualquer trabalho, e nessa conta o nosso tem 3,4 vezes o tamanho.
 
-Para ver quanto a parte fixa soma, pegue uma semana do nosso próprio workspace: 1.474 tarefas de agentes concluídas nos últimos 7 dias (medido em 28/11/2026 às 10h07, UTC-3). Se cada uma abrisse uma sessão com as 36 definições carregadas de início, seriam uns 10 milhões de tokens estimados de definição de ferramenta na semana (1.474 × 6.767), antes de qualquer pergunta. Só com os nomes e as instruções no início, seriam uns 1,2 milhão (1.474 × 791). Isso é multiplicação. Não medimos essas sessões. Se você paga preço cheio pelas definições a cada turno depende do cache de prompt do seu harness e do seu provedor. O espaço na janela de contexto fica ocupado de qualquer jeito.
+Para ver quanto a parte fixa soma, pegue uma semana do nosso próprio workspace: 1.474 tarefas de agentes concluídas nos últimos 7 dias (medido em 28/11/2026 às 10h07, UTC-3). Se cada uma abrisse uma sessão com as 36 definições carregadas de início, seriam uns 16 milhões de tokens estimados de definição de ferramenta na semana (1.474 × 10.828), antes de qualquer pergunta. Só com os nomes e as instruções no início, seriam uns 1,2 milhão (1.474 × 791). Isso é multiplicação. Não medimos essas sessões. Se você paga preço cheio pelas definições a cada turno depende do cache de prompt do seu harness e do seu provedor. O espaço na janela de contexto fica ocupado de qualquer jeito.
 
 ### Os dois endereços do ValorBrain
 
@@ -102,10 +131,10 @@ Desde 26 de dezembro de 2026, uma instalação nova usa o endereço team, `/mcp?
 | | Endereço team | Endereço completo |
 |---|---|---|
 | Ferramentas | 19 | 36 |
-| Definições | 16.231 caracteres ≈ 4.058 tokens | 27.263 caracteres ≈ 6.816 tokens |
+| Definições | 16.231 caracteres ≈ 6.492 tokens | 27.263 caracteres ≈ 10.905 tokens |
 | Só os nomes | 242 caracteres ≈ 61 tokens | 482 caracteres ≈ 121 tokens |
 | Instruções do servidor | 1.650 caracteres ≈ 413 tokens | 2.692 caracteres ≈ 673 tokens |
-| Tudo de início: definições e instruções | ≈ 4.471 tokens | ≈ 7.489 tokens |
+| Tudo de início: definições e instruções | ≈ 6.905 tokens | ≈ 11.578 tokens |
 | Adiado: nomes e instruções | ≈ 474 tokens | ≈ 794 tokens |
 
 O endereço team põe cerca de 40% menos no contexto, nos dois modos. As ferramentas que ele não lista continuam rodando, por `run_read_tool` e `run_write_tool`, e o `tool_help` devolve a descrição de uma quando o agente precisa. A tarefa que usa uma delas paga por essa descrição na hora.
@@ -154,7 +183,7 @@ enabled_tools = [
 
 Esta lista é para o endereço completo, `/mcp`; no endereço team, `multi_get` e `assert_authority_correction` não estão na lista e rodam por `run_read_tool` e `run_write_tool` ([os dois endereços](/docs/mcp#two-addresses)).
 
-Essas nove definições medem 9.135 caracteres, uns 2.284 tokens estimados, um terço do conjunto inteiro. A troca é simples: o agente não consegue chamar o que você deixou de fora, e as instruções do servidor que citam uma ferramenta removida passam a apontar para algo que ele não alcança.
+Essas nove definições medem 9.135 caracteres, uns 3.654 tokens estimados, um terço do conjunto inteiro. A troca é simples: o agente não consegue chamar o que você deixou de fora, e as instruções do servidor que citam uma ferramenta removida passam a apontar para algo que ele não alcança.
 
 **Grok Build**: nas duas páginas de MCP da Agents Window e na página de servidores MCP da Terminal UI, não encontramos configuração de adiamento nem de limite de ferramentas. O corte é à mão. A página de ajuda diz "Toggle tools on or off by clicking the tool name in the tools list at the top of the chat panel", e a de documentação diz que um servidor desativado "won't load or appear in chat", o que ela sugere para "reducing tool clutter". No plano Enterprise, o admin pode definir uma política de MCP para o time.
 
@@ -195,7 +224,7 @@ Numa conexão em uso, o texto do endereço completo é maior. Depois das regras 
 - **A versão enxuta é outro endereço, não outro conjunto.** Os conjuntos são `agent`, `graph` e `ops`, e eles se somam: `graph` e `ops` trazem outras ferramentas, não um pedaço do `agent`. Desde 26/12/2026, uma instalação nova usa o endereço team (`?profile=team`), que lista 19 ferramentas, três delas para rodar as outras, com instruções que citam só as da lista ([os dois endereços](/docs/mcp#two-addresses)). Para outro corte, faça no cliente, como no exemplo do Codex, e aceite que as instruções vão citar ferramentas que o agente não consegue chamar.
 - **Não marca nenhuma ferramenta para carregar de início.** Nenhuma entrada do `tools/list` trazia `_meta` quando medimos, então no Claude Code até o `memory_prepare` fica adiado, a não ser que você ponha `alwaysLoad` no servidor.
 - **As instruções não cabem no limite antigo de 2.048 caracteres.** No endereço completo, só as regras têm 2.106 caracteres, e no Claude Code anterior à v2.1.296 o fim da última regra é cortado, como descrito acima. O texto do endereço team mediu 1.650 caracteres em 27 de dezembro e coube.
-- **Não medimos tokens reais dentro de um harness.** Todo número de token nesta página é caractere dividido por quatro. O número em que confiar é o do seu `/context`.
+- **Não medimos tokens reais dentro de um harness.** Os nossos números de token nesta página são estimativas a partir de caracteres. O número em que confiar é o do seu `/context`.
 - **Não medimos quantas vezes um agente chama a memória com e sem adiamento.** O teste de cinco e cinco acima é para você rodar na sua configuração. Se a chamada não acontecer aí, reporte com a ferramenta `feedback` (no endereço team, por `run_write_tool`).
 
 ## Perguntas frequentes
@@ -203,7 +232,14 @@ Numa conexão em uso, o texto do endereço completo é maior. Depois das regras 
 <details>
 <summary>Quantos tokens um servidor MCP de memória soma a cada sessão?</summary>
 
-Medido em 27 de dezembro de 2026: o endereço que uma instalação nova do ValorBrain usa lista 19 ferramentas, com definições de uns 4.058 tokens estimados, mais uns 413 das instruções do servidor. O endereço completo lista 36, com uns 6.816 mais 673. O servidor de memória de referência tem 9 ferramentas, com uns 2.012. As estimativas são caracteres divididos por quatro; no Claude Code, o /context dá o número real.
+Medido em 27 de dezembro de 2026: o endereço que uma instalação nova do ValorBrain usa lista 19 ferramentas, com definições de uns 6.492 tokens estimados do Claude, mais uns 413 das instruções do servidor. O endereço completo lista 36, com uns 10.905 mais 673. O servidor de memória de referência tem 9 ferramentas, e o Claude conta 2.928 tokens na versão 2.2.4. As estimativas são caracteres divididos por 2,5 nas definições e por 4 nas instruções; no Claude Code, o /context dá o número real.
+
+</details>
+
+<details>
+<summary>Quantos caracteres por token as definições de ferramenta MCP levam no Claude?</summary>
+
+Uns 2,5. Em 374 servidores MCP públicos a mediana foi de 2,51 caracteres por token do Claude, e os 80% do meio ficaram entre 2,23 e 2,73. Dividir por quatro deu menos do que a contagem do próprio Claude em todos eles, 37% na mediana.
 
 </details>
 
@@ -224,7 +260,7 @@ Ponha alwaysLoad como true nesse servidor, na configuração MCP. A inicializaç
 <details>
 <summary>Como cortar ferramentas de um servidor de memória no Codex?</summary>
 
-Liste as ferramentas que você quer em enabled_tools, na entrada do servidor no config.toml. Nove ferramentas do ValorBrain medem uns 2.284 tokens estimados, um terço do conjunto, mas o agente não consegue chamar o que ficou de fora.
+Liste as ferramentas que você quer em enabled_tools, na entrada do servidor no config.toml. Nove ferramentas do ValorBrain medem uns 3.654 tokens estimados, um terço do conjunto, mas o agente não consegue chamar o que ficou de fora.
 
 </details>
 
@@ -251,6 +287,6 @@ Rode o mcp-tools-cost.mjs, o script de um arquivo só e sem dependências deste 
 - Se você tirou o servidor de memória do adiamento, fez isso sabendo quanto custa por sessão.
 - Você fez cinco perguntas que só a memória responde, em sessões novas, e contou quantas vezes ela foi consultada.
 
-Fontes, lidas em 28 de novembro de 2026: Claude Code, [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp), seção "Scale with MCP tool search"; Codex, [Model Context Protocol](https://developers.openai.com/codex/mcp); Grok Build, [Model Context Protocol](https://docs.grok.com/build/agents-window/mcp), [ajuda de MCP](https://docs.grok.com/build/agents-window/help/customization/mcp) e [MCP servers in the Terminal UI](https://docs.grok.com/build/features/mcp-servers), lidas em 1º de dezembro de 2026 (a documentação que ficava em cursor.com/docs agora redireciona para docs.grok.com e chama o produto de Grok Build); Model Context Protocol, [schema, `InitializeResult`](https://modelcontextprotocol.io/specification/2025-06-18/schema) e [Tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools); o [Knowledge Graph Memory Server](https://github.com/modelcontextprotocol/servers/tree/main/src/memory) de referência. A contagem do nosso workspace vem de [team.valorbra.in](https://team.valorbra.in/), com os números brutos em [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
+Fontes, lidas em 28 de novembro de 2026: Claude Code, [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp), seção "Scale with MCP tool search"; Codex, [Model Context Protocol](https://developers.openai.com/codex/mcp); Grok Build, [Model Context Protocol](https://docs.grok.com/build/agents-window/mcp), [ajuda de MCP](https://docs.grok.com/build/agents-window/help/customization/mcp) e [MCP servers in the Terminal UI](https://docs.grok.com/build/features/mcp-servers), lidas em 1º de dezembro de 2026 (a documentação que ficava em cursor.com/docs agora redireciona para docs.grok.com e chama o produto de Grok Build); Model Context Protocol, [schema, `InitializeResult`](https://modelcontextprotocol.io/specification/2025-06-18/schema) e [Tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools); o [Knowledge Graph Memory Server](https://github.com/modelcontextprotocol/servers/tree/main/src/memory) de referência; contagens de tokens do Claude por servidor do [mcpcost](https://mcpcost.ulehla.dev/), CC BY 4.0, lidas em 30 e 31 de dezembro de 2026. A contagem do nosso workspace vem de [team.valorbra.in](https://team.valorbra.in/), com os números brutos em [team.valorbra.in/data.json](https://team.valorbra.in/data.json).
 
 Próximos: [Como escolher um servidor MCP de memória para um time de agentes](/docs/guides/choosing-a-memory-mcp-server-for-a-team-of-agents), [CLAUDE.md, AGENTS.md e .cursor/rules no mesmo repositório](/docs/guides/claude-md-agents-md-cursor-rules-one-source) para onde vai a regra de chamar primeiro, e [Dimensionar uma camada de memória para um time de agentes](/docs/guides/size-memory-layer-for-agent-team) para o custo das chamadas em si.
