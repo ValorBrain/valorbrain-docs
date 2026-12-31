@@ -90,12 +90,30 @@ class PageProblemsTest(unittest.TestCase):
         )
         self.assertEqual(guard.page_problems(text, OTHERS), [])
 
+    def test_a_chatgpt_section_is_judged_by_its_own_nine_tools(self) -> None:
+        section = "### ChatGPT\n\nUse `https://mcpbrain.valor.digital/mcp?profile=chatgpt`:\n\n"
+        nine = "1. Check `whoami`, `multi_get`, `memory_draft` and `task_state`.\n"
+        others = OTHERS | {"memory_draft"}
+        self.assertEqual(guard.page_problems(TEAM + section + nine, others), [])
+        # The same list on the team address still fails, before and after that section.
+        self.assertEqual(guard.page_problems(TEAM + nine, others), [(3, ["memory_draft", "multi_get"])])
+        after = TEAM + section + nine + "\n## Wire\n\nCall `multi_get`.\n"
+        self.assertEqual(guard.page_problems(after, others), [(11, ["multi_get"])])
+
+    def test_a_chatgpt_section_has_no_gateway_to_excuse_a_tool(self) -> None:
+        text = TEAM + (
+            "### ChatGPT\n\nUse `https://mcpbrain.valor.digital/mcp?profile=chatgpt`.\n\n"
+            "- Keep a credential with `secrets`, through `run_write_tool`.\n- Search with `memory_grep`.\n"
+        )
+        self.assertEqual(guard.page_problems(text, OTHERS), [(7, ["run_write_tool", "secrets"]), (8, ["memory_grep"])])
+
     def test_the_catalog_has_tools_outside_the_team_list(self) -> None:
         others = guard.catalog_tools() - guard.TEAM_TOOLS
         self.assertIn("secrets", others)
         self.assertNotIn("memory_used", others)  # listed on the team address since 2026-12-26
         self.assertNotIn("store", others)  # deprecated: named only in a "do not use"
         self.assertTrue(guard.LISTING_TOOLS <= guard.catalog_tools())
+        self.assertTrue(guard.CHATGPT_TOOLS <= guard.catalog_tools())
 
 
 if __name__ == "__main__":

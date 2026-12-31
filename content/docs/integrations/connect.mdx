@@ -57,19 +57,23 @@ No ChatGPT na web, use o endereço próprio
 2. Selecione o botão **+** e depois **Add custom MCP server**.
 3. Dê um nome e uma descrição visíveis para a pessoa, informe o endereço acima
    e escolha autenticação OAuth.
-4. Marque **I understand and want to continue** e crie o plugin.
+4. Marque **I understand and want to continue** e selecione **Create as a
+   plugin**.
 5. Entre no ValorBrain, confira o workspace e autorize.
 6. Confira se aparecem as 9 ferramentas: `whoami`, `memory_prepare`,
    `memory_retrieve`, `get`, `multi_get`, `memory_draft`, `memory_store`,
    `memory_used` e `task_state`. Se a lista vier vazia, use **Refresh** na
    conexão.
-7. Instale, abra uma conversa nova, digite `@` e escolha o plugin.
+7. Instale, abra uma conversa nova, digite `@` e escolha o plugin. Depois,
+   [verifique](#3-verificar).
 
 Testamos essa conexão em 31/12/2026 no ChatGPT na web, numa conta pessoal
-Free, com leitura e gravação em um workspace de QA. A OpenAI documenta suporte
-também para Business e Enterprise/Edu na web, inclusive escrita, mas ainda não
-testamos esses planos. Não afirmamos suporte a conversas Work nem a Projects
-compartilhados.
+Free: ela leu e gravou memória, e o login se renovou sozinho depois da primeira
+hora. A OpenAI
+[documenta](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+servidores MCP personalizados com escrita também para Business e
+Enterprise/Edu, também só na web; não testamos esses planos, conversas Work nem
+Projects compartilhados.
 
 ## 2. Ligar o cliente MCP
 

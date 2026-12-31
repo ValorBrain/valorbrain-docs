@@ -96,6 +96,10 @@ and the project adheres to
 
 ### Changed
 
+- 2026-12-31: "Connect" (PT + EN) has a ChatGPT section with its own address, `/mcp?profile=chatgpt`, the seven steps
+  and the nine tools to expect; the page used to send ChatGPT to `?profile=team`, which was never tested there. It says
+  what we tested (ChatGPT on the web, a personal Free account) and what only OpenAI documents. `check-team-tools.py`
+  judges a section that gives that address by its nine tools, not by the team address's.
 - 2026-12-31: "What leaves your machine" (PT + EN) describes connect 0.17.2 and rules contract v9; it stopped at 0.14.1 and
   v8. New: the Antigravity and Devin CLI sections, the optional `project` field of the prompt call, the retries, the
   self-heal interval per harness and its second manifest request on the team address. Corrected: the page said no hook reads
