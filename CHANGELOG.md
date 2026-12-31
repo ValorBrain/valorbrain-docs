@@ -96,6 +96,9 @@ and the project adheres to
 
 ### Changed
 
+- 2026-12-31: "What leaves your machine" (PT + EN) describes connect 0.17.3 and says how to set a folder's project with
+  `--project`, now that the prompt hook reads what it saves. It also says that a name saved by 0.16.2 to 0.17.2, which no
+  hook read, goes with the prompts of that folder from 0.17.3 on.
 - 2026-12-31: "Connect" (PT + EN) has a ChatGPT section with its own address, `/mcp?profile=chatgpt`, the seven steps
   and the nine tools to expect; the page used to send ChatGPT to `?profile=team`, which was never tested there. It says
   what we tested (ChatGPT on the web, a personal Free account) and what only OpenAI documents. `check-team-tools.py`

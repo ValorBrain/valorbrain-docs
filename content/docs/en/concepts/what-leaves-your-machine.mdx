@@ -4,7 +4,7 @@ description: Per harness, what the @valorbrain/connect hooks send, where, with w
 ---
 
 This page describes the **automatic** traffic that `@valorbrain/connect`
-(version 0.17.2, hook protocol v2, contract v9) installs in each harness: what
+(version 0.17.3, hook protocol v2, contract v9) installs in each harness: what
 the hooks send without the agent asking. The MCP tool calls the agent makes on
 its own (`memory_store`, `memory_retrieve`…) carry whatever the model decides
 to send and are not covered here.
@@ -45,13 +45,13 @@ OpenCode run the same client. The installer writes hook commands that run a laun
 `node "~/.valorbrain/bin/connect/launcher.mjs" hook <event> --harness=<id>`
 (with the full path of your home directory). The launcher reads
 `~/.valorbrain/bin/connect/current.json` and runs `hook.mjs` from the version
-directory named there (0.17.2 today). That version is pinned (never `latest`):
+directory named there (0.17.3 today). That version is pinned (never `latest`):
 it is the one the engine's signed manifest names, and only self-heal changes it
 (below), so only a reviewed version reaches your machine. If the launcher cannot
 run it (directory missing, or writable by another user), it writes one line to
 stderr, answers the harness with nothing and exits 0. An install made with
 `VALORBRAIN_HOOK_CLIENT=npx` keeps an `npx` command instead, with the pin in it:
-`npx --no-update-notifier --loglevel=warn -y @valorbrain/connect@0.17.2 hook <event> --harness=<id>`.
+`npx --no-update-notifier --loglevel=warn -y @valorbrain/connect@0.17.3 hook <event> --harness=<id>`.
 Either way, the client reads the JSON the harness passes on stdin and sends
 **only** the body fields and the headers below.
 
@@ -85,10 +85,15 @@ Any other error goes to stderr and has no fallback.
 digits, `.`, `_` and `-`, sent in lowercase. It comes from `VALORBRAIN_PROJECT`
 in the harness's environment or, without it, from the profile in
 `~/.valorbrain/context-focus.json` whose `root` contains the session's
-directory. With neither, the field is not sent. The directory is compared with
-the profiles on the machine and the path does not leave.
-`VALORBRAIN_CONTEXT_FOCUS=off` makes the hook ignore the profiles file, not the
-variable. The legacy `/mcp` call never carries `project`.
+directory (the closest one, when there are several). With neither, the field is
+not sent. The directory is compared with the profiles on the machine and the
+path does not leave. `VALORBRAIN_CONTEXT_FOCUS=off` makes the hook ignore the
+profiles file, not the variable. The legacy `/mcp` call never carries `project`.
+
+To save the profile, run `npx -y @valorbrain/connect@latest --project <name>` in
+the project's folder; `--project off` removes that folder's. A name saved by
+`--project` in 0.16.2 to 0.17.2 stayed in the file and the hook did not read it.
+From 0.17.3 on, the hook reads it, and it goes with the prompts of that folder.
 
 Stop sends no conversation text. When the server answers with a checkpoint,
 the client hands that text to the harness's own model, which decides what to
@@ -113,7 +118,7 @@ token:
 
 | Header | Value |
 |---|---|
-| `X-ValorBrain-Client` | `connect/0.17.2` |
+| `X-ValorBrain-Client` | `connect/0.17.3` |
 | `X-ValorBrain-Harness` | the harness id (`claude-code`, `codex`…) |
 | `X-ValorBrain-Install` | the `install_id` of this harness's entry in `~/.valorbrain/connect.json`: 32 random hex characters, not derived from the machine |
 | `X-ValorBrain-Client-State` | only when an update is stuck: `blocked-scope=<n>` (an update held because it would collect more than you agreed to; see self-heal) or `needs-reinstall` (Codex; see its section) |
@@ -324,7 +329,7 @@ install moves to the launcher. The heal sends:
 - `POST https://valorbrain-api.valor.digital/api/v1/runtimes/register` with the
   token and the client headers (no `X-Run-Kind`), cut at 2.5 s. It sends
   `runtime_key` (`<harness>:<hostname>:<home path>`), `agent_platform`,
-  `display_name` (`connect (<harness>)`), `hostname`, `plugin_version: "0.17.2"`
+  `display_name` (`connect (<harness>)`), `hostname`, `plugin_version: "0.17.3"`
   and `capabilities` (harness, installed contract version,
   `connector: "connect"`, `self_heal: true`, hook protocol). `plugin_version` is
   the version in place after the heal; when the heal changed it, `capabilities`
