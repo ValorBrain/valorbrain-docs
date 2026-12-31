@@ -7,6 +7,10 @@ When multiple agents share memory inside the same workspace — writing code, re
 
 This page summarizes what ValorBrain enforces in production today and what remains on the roadmap or in an external orchestrator.
 
+<a href="/guides/agent-governance-en.png">
+  <img src="/guides/agent-governance-en.png" alt="Card: The agent tries to change it. The memory says no. Five writes ValorBrain refuses, with the code the agent gets back. Replace a fact a person decided: approval_required, on by default, and it goes to approval. Save to a collection its token only reads: collection_write_forbidden, from per-collection token scopes. Save a number out of range: law_violation, an admin sets the range. Write a key another token reserved: resource_lease_conflict, a lease per token of up to 24 hours. Write a fact while a STOP is on: governance_hold_active, an admin turns it on and off. A STOP freezes facts and notes still get saved. Only the first rule is on from day one; the other four are yours to set up. Codes checked on December 31, 2026." width={2400} height={1350} loading="lazy" />
+</a>
+
 ## Quick matrix (7 core requirements)
 
 | Requirement | Status today | How it works |
@@ -19,6 +23,8 @@ This page summarizes what ValorBrain enforces in production today and what remai
 | Concurrent consistency on the same fact key | Production | Transactional advisory locks per `(tenant_id, fact_key)` + TTL `resource_leases` (`POST /api/v1/leases/{acquire,renew,release}`, error `resource_lease_conflict`) |
 | Write-blocking `HOLD` / `STOP` & authoritative doc precedence | Production | `GET/POST/DELETE /api/v1/governance/holds` (`governance_hold_active`) + opt-in `authoritative_doc_precedence` (`annotate` or `suspend`) |
 | Export, portability, and cross-tenant transfer | Production | `export_docs`, `GET /documents/changes`, LGPD read-log (`document_read_log`), hash-chained audit logs, and `POST /api/v1/governance/transfer/{export,import}` (platform operator only; blocks `secret://`) |
+
+Of the rules that refuse a write, only the authority order on facts is on from day one. Token scopes, laws, leases and holds start to act when you set them up.
 
 ---
 
@@ -108,7 +114,7 @@ If the same text must live under independent access rules in two different colle
 
 ## 6. TTL leases, `HOLD`/`STOP` gates, doc precedence, and cross-tenant transfer
 
-- **TTL leases (`resource_leases`)**: `POST /api/v1/leases/acquire`, `/renew`, `/release`, and `GET /api/v1/leases` reserve a `task` or `fact_key` for `ttl_seconds` (10s to 24h). While an active `fact_key` lease is held, writes from other agents fail with `resource_lease_conflict` (HTTP 409).
-- **Write-blocking `HOLD` / `STOP` (`governance_holds`)**: `GET/POST/DELETE /api/v1/governance/holds` (and **Settings → Governance policies**) freeze a key prefix or `*` (emergency stop). `STOP` blocks every write until lifted; `HOLD` requires a verified human order (`verification: "verified"`), rejecting other writes with `governance_hold_active` (HTTP 423).
+- **TTL leases (`resource_leases`)**: `POST /api/v1/leases/acquire`, `/renew`, `/release`, and `GET /api/v1/leases` reserve a `task` or `fact_key` for `ttl_seconds` (10s to 24h). While an active `fact_key` lease is held, writes with any other token fail with `resource_lease_conflict` (HTTP 409). The lease belongs to the token, so agents that share one token count as the same holder.
+- **Write-blocking `HOLD` / `STOP` (`governance_holds`)**: `GET/POST/DELETE /api/v1/governance/holds` (and **Settings → Governance policies**) freeze the facts under a key prefix, or all of them with `*` (emergency stop). `STOP` refuses every new value until lifted; `HOLD` requires a verified human order (`verification: "verified"`), rejecting other writes with `governance_hold_active` (HTTP 423). Both act on facts only: documents and notes still get saved.
 - **Authoritative document precedence (`authoritative_doc_precedence`)**: opt-in workspace policy (`annotate` or `suspend`) flagging or suspending facts whose cited `source_doc_ids` document was updated after `as_of`.
 - **Controlled cross-tenant transfer**: `POST /api/v1/governance/transfer/export` and `/import` (platform operator credential only, run by ValorBrain on request; not callable by workspace admins or agent tokens; explicit non-wildcard prefix) transfer facts stamped with `authority: "import"` and automatically block `secret://` references so credentials never cross tenant boundaries. Current facts only, without version history, up to 500 per call; this is not a workspace export.
