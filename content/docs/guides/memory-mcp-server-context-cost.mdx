@@ -99,6 +99,10 @@ O [mcpcost](https://mcpcost.ulehla.dev/) testa os servidores do registro MCP e p
 
 Ou seja, uma lista que o ÷ 4 põe em 6.000 tokens está mais perto de 9.600. A comparação entre servidores quase não muda, porque o fator é o mesmo dos dois lados. O que muda é o número absoluto: quanto da janela já foi, e se você está dentro de um limite.
 
+<a href="/guides/mcp-tool-definitions-chars-per-token-pt.png">
+  <img src="/guides/mcp-tool-definitions-chars-per-token-pt.png" alt="Card: Ferramenta MCP no Claude: divida por 2,5, não por 4. A mesma lista de ferramentas, com 24.000 caracteres: dividir por 4 dá 6.000 tokens e fica 37% abaixo do que o Claude conta, na mediana; dividir por 2,5 dá 9.600 e chega à linha da contagem. O ÷ 4 conta menos que o Claude em 374 de 374 servidores MCP públicos. O ÷ 2,5 erra até 15% em 92% deles. Só para o Claude. Contagem: mcpcost, 30 de dezembro de 2026." width={2400} height={1350} loading="lazy" />
+</a>
+
 O que isto não cobre:
 
 - **Um provedor só.** O mcpcost diz que o modelo é o Claude Opus 5.5 em 290 dos 374 e não diz qual é nos outros 84. Para outro provedor, conte com o tokenizador dele e passe `CHARS_PER_TOKEN` ao rodar o script.

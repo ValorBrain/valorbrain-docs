@@ -99,6 +99,10 @@ Until December 31, 2026, this page and the script divided everything by 4, the u
 
 So a definition list that ÷ 4 puts at 6,000 tokens is closer to 9,600. Comparisons between servers barely move, because the same factor applies to both sides. What changes is the absolute number: how much of the window is gone, and whether you are under a budget.
 
+<a href="/guides/mcp-tool-definitions-chars-per-token-en.png">
+  <img src="/guides/mcp-tool-definitions-chars-per-token-en.png" alt="Card: MCP tools on Claude: divide by 2.5, not by 4. The same tool list, 24,000 characters long: dividing by 4 gives 6,000 tokens and lands 37% below what Claude counts, at the median; dividing by 2.5 gives 9,600 and reaches the line of Claude's count. ÷ 4 counts less than Claude does on 374 of 374 public MCP servers. ÷ 2.5 is off by 15% or less on 92% of them. Claude only. Counts: mcpcost, December 30, 2026." width={2400} height={1350} loading="lazy" />
+</a>
+
 What this does not cover:
 
 - **One provider.** mcpcost names Claude Opus 5.5 as the model on 290 of the 374 and names none on the other 84. For another provider, count with its own tokenizer and set `CHARS_PER_TOKEN` when you run the script.
