@@ -212,6 +212,9 @@ and the project adheres to
 
 ### Fixed
 
+- 2026-12-31: the connect page, the quickstart and "What leaves your machine" (PT + EN) said `--remove` undoes everything.
+  The token stays in the `.valorbrain-bak` copy of the MCP configuration and is still valid (connect 0.17.1). The pages now
+  say so, with how to find the copies and where to revoke the token.
 - A missing page inside `/docs` or `/en/docs` answered 404 with Next's bare
   error document (`<html id="__next_error__">`: no `lang`, no docs layout,
   Next's English text on the Portuguese side too). `proxy.ts` now runs the

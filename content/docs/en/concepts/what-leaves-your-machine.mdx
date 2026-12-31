@@ -684,10 +684,19 @@ Source: `/www/valorbrain-cli/packages/connect/hook.mjs`,
 
 ## How to turn it off
 
-- Everything: `npx -y @valorbrain/connect --remove`. It undoes the whole install of the
+- Everything: `npx -y @valorbrain/connect --remove`. It takes out the install of the
   detected harnesses: MCP entries, rules, hooks and the credentials in
-  `~/.valorbrain/connect.json`.
+  `~/.valorbrain/connect.json`. The token is still on disk (next item).
 - One harness: `npx -y @valorbrain/connect --harness <id> --remove` (the same, for that one).
+- After `--remove`, delete the copies and revoke the token. Before changing a
+  file, connect keeps a copy next to it, with a name ending in
+  `.valorbrain-bak`. The copy of the MCP configuration holds the token, and
+  `--remove` neither deletes the copies nor revokes the token (measured on
+  connect 0.17.1, on Linux). To find the copies on Linux and Mac:
+  `find ~ -maxdepth 5 -name '*.valorbrain-bak'`. If the install used `--token`,
+  it may also be in npm's logs (`~/.npm/_logs`). Revoke it at
+  [MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens); any other
+  client using the same token stops working until you connect it again.
 - Hooks only, keeping MCP and the rules: run the install again with
   `--mcp-only` (`npx -y @valorbrain/connect --token <vbm_…> --harness <id> --mcp-only`). Nothing leaves per turn;
   running again without `--mcp-only` puts the hooks back. Hooks you edited by
