@@ -214,6 +214,7 @@ and the project adheres to
 
 - 2026-12-31: connect 0.17.2 leaves no token in the `.valorbrain-bak` copies, and the pages below still told people to delete
   them. They now say what is left to do: revoke the token, and run `--remove` again if it ran with 0.17.1 or older.
+  The commands in "What leaves your machine" use `@latest`: without it, npm 8 runs the version already in its cache.
 - 2026-12-31: the connect page, the quickstart and "What leaves your machine" (PT + EN) said `--remove` undoes everything.
   The token stays in the `.valorbrain-bak` copy of the MCP configuration and is still valid (connect 0.17.1). The pages now
   say so, with how to find the copies and where to revoke the token. The "Turn off" line of each of the 9 clients in "What
