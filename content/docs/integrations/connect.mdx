@@ -71,9 +71,9 @@ continua enviando o transcript enquanto a chave não for escolhida; só
 o mesmo, menos no Gemini CLI num runner do GitHub, que não passa essas variáveis
 aos hooks; ali só valem as escolhas salvas. Para tirar só os hooks, rode a instalação de novo com `--mcp-only`;
 `npx -y @valorbrain/connect@latest --harness <id> --remove` tira a entrada do MCP, as
-regras, os hooks e as credenciais salvas, mas o token fica numa cópia
-`.valorbrain-bak` e continua valendo:
-[apague a cópia e revogue o token](/docs/concepts/what-leaves-your-machine#como-desligar). Detalhes por CLI:
+regras, os hooks e as credenciais salvas. O token continua valendo até você revogar, e quem
+removeu com o connect 0.17.1 ou anterior deve rodar o comando de novo:
+[como desligar](/docs/concepts/what-leaves-your-machine#como-desligar). Detalhes por CLI:
 [O que sai da sua máquina](/docs/concepts/what-leaves-your-machine).
 
 **Sem hooks (o humano recusou):** o mesmo comando com `--mcp-only` instala o

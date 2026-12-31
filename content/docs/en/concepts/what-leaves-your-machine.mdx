@@ -354,7 +354,7 @@ Source: `/www/valorbrain-cli/packages/connect/hook.mjs`,
 <dt>Cadence</dt>
 <dd>1 call per session start, per prompt and per subagent; stop per the policy</dd>
 <dt>Turn off</dt>
-<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness claude-code --mcp-only`; everything (MCP, rules, hooks, credential), except [the copy with the token](#how-to-turn-it-off): `npx -y @valorbrain/connect --harness claude-code --remove`; or delete the entries whose command runs `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on an `npx` install) in `~/.claude/settings.json`; checkpoint only: `npx -y @valorbrain/connect --harness claude-code --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness claude-code --mcp-only`; everything (MCP, rules, hooks, credential; [the token works until you revoke it](#how-to-turn-it-off)): `npx -y @valorbrain/connect --harness claude-code --remove`; or delete the entries whose command runs `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on an `npx` install) in `~/.claude/settings.json`; checkpoint only: `npx -y @valorbrain/connect --harness claude-code --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
 </dl>
 
 SDK-driven Claude Code sessions (`CLAUDE_CODE_ENTRYPOINT` starting with `sdk`)
@@ -386,7 +386,7 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`claude-code` adapter),
 <dt>Cadence</dt>
 <dd>same as Claude Code</dd>
 <dt>Turn off</dt>
-<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness codex --mcp-only`; everything (MCP, rules, hooks, credential), except [the copy with the token](#how-to-turn-it-off): `npx -y @valorbrain/connect --harness codex --remove`; or delete the entries whose command runs `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on an `npx` install) in `~/.codex/hooks.json`; checkpoint only: `npx -y @valorbrain/connect --harness codex --checkpoint off` (hooks from 0.9.0 on) or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness codex --mcp-only`; everything (MCP, rules, hooks, credential; [the token works until you revoke it](#how-to-turn-it-off)): `npx -y @valorbrain/connect --harness codex --remove`; or delete the entries whose command runs `.valorbrain/bin/connect/launcher.mjs` (or contains `@valorbrain/connect`, on an `npx` install) in `~/.codex/hooks.json`; checkpoint only: `npx -y @valorbrain/connect --harness codex --checkpoint off` (hooks from 0.9.0 on) or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
 </dl>
 
 Codex asks you to review and trust changed hooks once, in `/hooks`, and keeps a
@@ -422,7 +422,7 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`codexHooksArtifact`),
 <dt>Cadence</dt>
 <dd>same as Claude Code</dd>
 <dt>Turn off</dt>
-<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness gemini-cli --mcp-only`; everything (MCP, rules, hooks, credential), except [the copy with the token](#how-to-turn-it-off): `npx -y @valorbrain/connect --harness gemini-cli --remove`; or delete the `valorbrain-*` entries under `hooks` in `~/.gemini/settings.json`; prompt: `npx -y @valorbrain/connect --harness gemini-cli --prompt off`; checkpoint: `npx -y @valorbrain/connect --harness gemini-cli --checkpoint off`; transcript (off by default): `--transcript on` / `--transcript off`. The `VALORBRAIN_SEND_PROMPT`, `VALORBRAIN_CHECKPOINT` and `VALORBRAIN_SEND_TRANSCRIPT` variables work too, except on a GitHub runner (below)</dd>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness gemini-cli --mcp-only`; everything (MCP, rules, hooks, credential; [the token works until you revoke it](#how-to-turn-it-off)): `npx -y @valorbrain/connect --harness gemini-cli --remove`; or delete the `valorbrain-*` entries under `hooks` in `~/.gemini/settings.json`; prompt: `npx -y @valorbrain/connect --harness gemini-cli --prompt off`; checkpoint: `npx -y @valorbrain/connect --harness gemini-cli --checkpoint off`; transcript (off by default): `--transcript on` / `--transcript off`. The `VALORBRAIN_SEND_PROMPT`, `VALORBRAIN_CHECKPOINT` and `VALORBRAIN_SEND_TRANSCRIPT` variables work too, except on a GitHub runner (below)</dd>
 </dl>
 
 Gemini CLI (0.43) passes its hooks its own process environment, plus the
@@ -459,7 +459,7 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`geminiHooksArtifact`),
 <dt>Cadence</dt>
 <dd>same as Claude Code. Connect sets no timeout in the V3 file; Kiro's default is not determined in the code</dd>
 <dt>Turn off</dt>
-<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness kiro --mcp-only`; everything, except [the copy with the token](#how-to-turn-it-off): `npx -y @valorbrain/connect --harness kiro --remove` (MCP, rules, credential and the files of both modes); or delete `~/.kiro/hooks/valorbrain.json` and `~/.kiro/agents/valorbrain.json`; checkpoint only: `npx -y @valorbrain/connect --harness kiro --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness kiro --mcp-only`; everything ([the token works until you revoke it](#how-to-turn-it-off)): `npx -y @valorbrain/connect --harness kiro --remove` (MCP, rules, credential and the files of both modes); or delete `~/.kiro/hooks/valorbrain.json` and `~/.kiro/agents/valorbrain.json`; checkpoint only: `npx -y @valorbrain/connect --harness kiro --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
 </dl>
 
 With `--scope workspace`, the file goes to `.kiro/` inside the project.
@@ -481,7 +481,7 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`kiro` adapter),
 <dt>Cadence</dt>
 <dd>1 call per session start; stop per the policy. Cursor itself caps follow-ups per conversation (`loop_limit`, default 5)</dd>
 <dt>Turn off</dt>
-<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness cursor --mcp-only`; everything (MCP, rules, hooks, credential), except [the copy with the token](#how-to-turn-it-off): `npx -y @valorbrain/connect --harness cursor --remove`; or delete the entries containing `valorbrain` in `~/.cursor/hooks.json`; checkpoint only: `npx -y @valorbrain/connect --harness cursor --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness cursor --mcp-only`; everything (MCP, rules, hooks, credential; [the token works until you revoke it](#how-to-turn-it-off)): `npx -y @valorbrain/connect --harness cursor --remove`; or delete the entries containing `valorbrain` in `~/.cursor/hooks.json`; checkpoint only: `npx -y @valorbrain/connect --harness cursor --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
 </dl>
 
 Cursor also loads `~/.claude/settings.json`. When it fires Claude Code's prompt
@@ -506,7 +506,7 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`cursorHooksArtifact`),
 <dt>Cadence</dt>
 <dd>stop per the policy</dd>
 <dt>Turn off</dt>
-<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness grok --mcp-only`; everything (MCP, rules, hooks, credential), except [the copy with the token](#how-to-turn-it-off): `npx -y @valorbrain/connect --harness grok --remove`; or delete `~/.grok/hooks/valorbrain.json`; checkpoint only: `npx -y @valorbrain/connect --harness grok --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+<dd>hooks only: `npx -y @valorbrain/connect --token <vbm_…> --harness grok --mcp-only`; everything (MCP, rules, hooks, credential; [the token works until you revoke it](#how-to-turn-it-off)): `npx -y @valorbrain/connect --harness grok --remove`; or delete `~/.grok/hooks/valorbrain.json`; checkpoint only: `npx -y @valorbrain/connect --harness grok --checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
 </dl>
 
 Grok also loads `~/.cursor/hooks.json`. A session start arriving through that
@@ -529,7 +529,7 @@ Source: `/opt/valorbrain/src/harness/adapters.ts` (`grok` adapter),
 <dt>Cadence</dt>
 <dd>1 call per message; the plugin kills the process after 9 s. With the transcript on, 1 stop per turn of the main session, and the upload follows the "Transcript" rules above</dd>
 <dt>Turn off</dt>
-<dd>`VALORBRAIN_OPENCODE_DISABLE=true`; plugin only: `npx -y @valorbrain/connect --token <vbm_…> --harness opencode --mcp-only`; everything (MCP, rules, plugin, credential), except [the copy with the token](#how-to-turn-it-off): `npx -y @valorbrain/connect --harness opencode --remove`; or delete `~/.config/opencode/plugins/valorbrain.ts`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
+<dd>`VALORBRAIN_OPENCODE_DISABLE=true`; plugin only: `npx -y @valorbrain/connect --token <vbm_…> --harness opencode --mcp-only`; everything (MCP, rules, plugin, credential; [the token works until you revoke it](#how-to-turn-it-off)): `npx -y @valorbrain/connect --harness opencode --remove`; or delete `~/.config/opencode/plugins/valorbrain.ts`; transcript (off by default): `--transcript on` / `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT`</dd>
 </dl>
 
 The plugin fetches no manifest: on a hosted install, self-heal is the job of
@@ -563,7 +563,7 @@ on the engine.
 <dt>Cadence</dt>
 <dd>timeouts: 30 s for lifecycle hooks, 90 s for `context-surfacing`, 5 s for REST calls</dd>
 <dt>Turn off</dt>
-<dd>prompt: `npx -y @valorbrain/connect --harness hermes --prompt off` or `VALORBRAIN_SEND_PROMPT=off` in the `env` of `~/.hermes/config.yaml` (no per-turn recall). Transcript (opt-in): `--transcript on` or `VALORBRAIN_SEND_TRANSCRIPT=on`. Everything, except [the copy with the token](#how-to-turn-it-off): `npx -y @valorbrain/connect --harness hermes --remove` (removes `mcp_servers.valorbrain`, `memory.provider`, the `env` keys and the plugin); or change `memory.provider` in `~/.hermes/config.yaml`</dd>
+<dd>prompt: `npx -y @valorbrain/connect --harness hermes --prompt off` or `VALORBRAIN_SEND_PROMPT=off` in the `env` of `~/.hermes/config.yaml` (no per-turn recall). Transcript (opt-in): `--transcript on` or `VALORBRAIN_SEND_TRANSCRIPT=on`. Everything ([the token works until you revoke it](#how-to-turn-it-off)): `npx -y @valorbrain/connect --harness hermes --remove` (removes `mcp_servers.valorbrain`, `memory.provider`, the `env` keys and the plugin); or change `memory.provider` in `~/.hermes/config.yaml`</dd>
 </dl>
 
 Hermes has no hooks in the manifest: `--mcp-only` changes nothing there. The
@@ -614,7 +614,7 @@ is no automatic traffic.
 <dt>Cadence</dt>
 <dd>1 call per session start and per prompt, each cut at 4 s; checkpoint per the policy. Transcript (opt-in): the first upload and the session-end upload only after at least 3 user turns since the previous upload, so a short run never uploads; mid-session, later uploads at least 10 min apart and only with new conversation. 2 calls per upload. `omp -p` (print and json modes) never uploads. The upload runs in a separate `bun` process so OMP's exit never waits on it; the token reaches that process through its environment, never the disk; a 401, 403, 413 or 429 stops the upload</dd>
 <dt>Turn off</dt>
-<dd>prompt: `npx -y @valorbrain/connect --harness omp --prompt off` or `VALORBRAIN_SEND_PROMPT=off`; checkpoint: `--checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (opt-in, off by default): `--transcript on` or `VALORBRAIN_SEND_TRANSCRIPT=on` turn it on, `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT=off` turn it off; the bridge only: `npx -y @valorbrain/connect --token <vbm_…> --harness omp --mcp-only`; everything, except [the copy with the token](#how-to-turn-it-off): `npx -y @valorbrain/connect --harness omp --remove`; or delete `~/.omp/agent/hooks/pre/valorbrain.ts`</dd>
+<dd>prompt: `npx -y @valorbrain/connect --harness omp --prompt off` or `VALORBRAIN_SEND_PROMPT=off`; checkpoint: `--checkpoint off` or `VALORBRAIN_CHECKPOINT=off`; transcript (opt-in, off by default): `--transcript on` or `VALORBRAIN_SEND_TRANSCRIPT=on` turn it on, `--transcript off` or `VALORBRAIN_SEND_TRANSCRIPT=off` turn it off; the bridge only: `npx -y @valorbrain/connect --token <vbm_…> --harness omp --mcp-only`; everything ([the token works until you revoke it](#how-to-turn-it-off)): `npx -y @valorbrain/connect --harness omp --remove`; or delete `~/.omp/agent/hooks/pre/valorbrain.ts`</dd>
 </dl>
 
 Every bridge request (cue and transcript upload) carries
@@ -686,17 +686,19 @@ Source: `/www/valorbrain-cli/packages/connect/hook.mjs`,
 
 - Everything: `npx -y @valorbrain/connect --remove`. It takes out the install of the
   detected harnesses: MCP entries, rules, hooks and the credentials in
-  `~/.valorbrain/connect.json`. The token is still on disk (next item).
+  `~/.valorbrain/connect.json`. The token keeps working (next item).
 - One harness: `npx -y @valorbrain/connect --harness <id> --remove` (the same, for that one).
-- After `--remove`, delete the copies and revoke the token. Before changing a
+- After `--remove`, revoke the token at
+  [MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens): the command
+  does not revoke it. Any other client using the same token stops working until
+  you connect it again. If the install used `--token`, it may also be in npm's
+  logs (`~/.npm/_logs`).
+- Removed with connect 0.17.1 or older? Run `--remove` again. Before changing a
   file, connect keeps a copy next to it, with a name ending in
-  `.valorbrain-bak`. The copy of the MCP configuration holds the token, and
-  `--remove` neither deletes the copies nor revokes the token (measured on
-  connect 0.17.1, on Linux). To find the copies on Linux and Mac:
-  `find ~ -maxdepth 5 -name '*.valorbrain-bak'`. If the install used `--token`,
-  it may also be in npm's logs (`~/.npm/_logs`). Revoke it at
-  [MCP tokens](https://valorbrain.valor.digital/settings/mcp-tokens); any other
-  client using the same token stops working until you connect it again.
+  `.valorbrain-bak`, and those versions left the token in the copy of the MCP
+  configuration. From 0.17.2 on, the copies stay without the token, old ones
+  too (measured on Linux). To find the copies on Linux and Mac:
+  `find ~ -maxdepth 5 -name '*.valorbrain-bak'`.
 - Hooks only, keeping MCP and the rules: run the install again with
   `--mcp-only` (`npx -y @valorbrain/connect --token <vbm_…> --harness <id> --mcp-only`). Nothing leaves per turn;
   running again without `--mcp-only` puts the hooks back. Hooks you edited by
