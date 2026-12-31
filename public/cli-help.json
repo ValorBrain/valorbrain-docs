@@ -1,6 +1,6 @@
 {
   "name": "@valorbrain/cli",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "config": "~/.valorbrain/config.json",
   "default_rest_base_url": "https://valorbrain-api.valor.digital",
   "default_mcp_url": "https://mcpbrain.valor.digital/mcp",
@@ -127,7 +127,7 @@
             "team",
             "full"
           ],
-          "description": "with --agent: the MCP address saved: team (the 15 tools of ?profile=team, the default) or full (every tool)"
+          "description": "with --agent: the MCP address saved: team (the short list of ?profile=team, which runs every tool; the default) or full (every tool)"
         }
       ]
     },
@@ -450,7 +450,7 @@
             "team",
             "full"
           ],
-          "description": "team: the 15 tools of ?profile=team; full: every tool (default: the saved mcp_url as it is, else full)"
+          "description": "team: the short list of ?profile=team, which runs every tool; full: every tool (default: the saved mcp_url as it is, else full)"
         }
       ]
     },
