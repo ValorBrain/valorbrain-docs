@@ -96,6 +96,11 @@ and the project adheres to
 
 ### Changed
 
+- 2026-12-31: "What leaves your machine" (PT + EN) describes connect 0.17.2 and rules contract v9; it stopped at 0.14.1 and
+  v8. New: the Antigravity and Devin CLI sections, the optional `project` field of the prompt call, the retries, the
+  self-heal interval per harness and its second manifest request on the team address. Corrected: the page said no hook reads
+  the transcript with the upload off. On Codex, the stop reads the end of the rollout on the machine to see whether the turn
+  already saved to memory; nothing it reads is sent.
 - 2026-12-26: the team address (`/mcp?profile=team`) lists 19 tools and runs every tool of `/mcp`. The MCP page, the
   quickstart, the connect, Claude Code, agentes.chat and OpenClaw pages, the integrations and docs home loops, three guides
   and `llms.txt` (PT + EN) no longer send the reader to `/mcp` for `memory_used`, `feedback` or a correction: `memory_used`
