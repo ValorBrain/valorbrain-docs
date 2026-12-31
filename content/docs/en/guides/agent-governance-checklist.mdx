@@ -7,8 +7,8 @@ When multiple agents share memory inside the same workspace — writing code, re
 
 This page summarizes what ValorBrain enforces in production today and what remains on the roadmap or in an external orchestrator.
 
-<a href="/guides/agent-governance-en.png">
-  <img src="/guides/agent-governance-en.png" alt="Card: The agent tries to change it. The memory says no. Five writes ValorBrain refuses, with the code the agent gets back. Replace a fact a person decided: approval_required, on by default, and it goes to approval. Save to a collection its token only reads: collection_write_forbidden, from per-collection token scopes. Save a number out of range: law_violation, an admin sets the range. Write a key another token reserved: resource_lease_conflict, a lease per token of up to 24 hours. Write a fact while a STOP is on: governance_hold_active, an admin turns it on and off. A STOP freezes facts and notes still get saved. Only the first rule is on from day one; the other four are yours to set up. Codes checked on December 31, 2026." width={2400} height={1350} loading="lazy" />
+<a href="/guides/agent-governance-v2-en.png">
+  <img src="/guides/agent-governance-v2-en.png" alt="Card: The agent tries to change it. The memory says no. Five writes ValorBrain refuses, with the code the agent gets back. Replace a fact a person decided: approval_required, on by default, and it goes to approval. Save to a collection its token only reads: collection_write_forbidden, from per-collection token scopes. Save a number out of range: law_violation, an admin sets the range. Write a key another token reserved: resource_lease_conflict, a lease per token of up to 24 hours. Send a fact while a STOP is on: governance_hold_active, an admin turns it on and off. A STOP refuses the facts an agent sends, and notes still get saved. Only the first rule is on from day one; the other four are yours to set up. Codes checked on December 31, 2026." width={2400} height={1350} loading="lazy" />
 </a>
 
 ## Quick matrix (7 core requirements)
