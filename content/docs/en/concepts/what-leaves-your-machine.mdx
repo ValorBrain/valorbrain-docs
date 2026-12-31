@@ -581,7 +581,9 @@ it (`ps`, on the machine only). If Devin is what ran it (connect ≥ 0.15.3):
   of the harness the hook was installed for. Removing or switching off only
   `devin` does not stop that copy;
 - the transcript is not sent, even with the switch on. Nor is it when the hook
-  cannot tell what ran it (Windows, or a failed `ps`).
+  cannot tell what ran it (Windows, or a failed `ps`). In that case the call goes
+  out with the name and credential of the harness the hook was installed for,
+  even if Devin has a hook of its own.
 
 Source: `/opt/valorbrain/src/harness/adapters.ts` (`devin` adapter),
 `/www/valorbrain-cli/packages/connect/hook.mjs` (`hookHost`)
@@ -741,7 +743,7 @@ their headers.
 
 - **Transcript**: the hooks the installer wires (`session-start`, `prompt`,
   `stop` and, in Claude Code and Codex, `subagent-start`) send nothing from the
-  transcript file unless the switch is on, and only the Codex one reads it (next
+  transcript file unless the switch is on, and only the Codex ones read it (next
   item). Apart from the bodies above with their headers, the legacy fallback and
   self-heal, they send nothing.
   With `--transcript on`, Claude Code and Grok, and from connect 0.12.0 on
@@ -756,13 +758,20 @@ their headers.
   `episode-extractor`, `handoff-generator`, `feedback-loop`,
   `precompact-extract`), on any harness, still reads and sends the transcript;
   only `--transcript off` (or `VALORBRAIN_SEND_TRANSCRIPT=off`) stops it.
-- **Local read of the Codex rollout** (from connect 0.16.0 on): with the
-  checkpoint on, the Codex stop reads, on the machine, up to the last
-  **256 KiB** of the session's rollout, only inside `~/.codex/sessions/` (or
-  `$CODEX_HOME/sessions/`), to see whether the turn already saved to memory and
-  not ask again. Nothing it reads is sent or logged. The read does not happen
-  with `--transcript off` (or `VALORBRAIN_SEND_TRANSCRIPT=off`) or with the
-  checkpoint off.
+- **Local reads of the Codex rollout**: apart from the transcript upload, there
+  are two, only on the machine, and nothing they read is sent or logged.
+  - **The start** (from connect 0.13.0 on): every Codex hook that calls the
+    network opens the file named in `transcript_path` and reads to the end of its
+    first line, in **64 KiB** blocks (1 MiB at most), to tell whether the run is
+    a `codex exec` or SDK one. Only the verdict leaves, as
+    `X-Run-Kind: routine`. It also happens with `--transcript off` and with the
+    checkpoint off; with a valid value in `VALORBRAIN_RUN_KIND`, it does not.
+  - **The end** (from connect 0.16.0 on): with the checkpoint on, the stop reads
+    up to the last **256 KiB** of the session's rollout, only inside
+    `~/.codex/sessions/` (or `$CODEX_HOME/sessions/`), to see whether the turn
+    already saved to memory and not ask again. This one does not happen with
+    `--transcript off` (or `VALORBRAIN_SEND_TRANSCRIPT=off`) or with the
+    checkpoint off.
 - **Working directory and the rest of the payload**: `cwd`, `transcript_path`
   and the other fields the harness passes stay on the machine. `cwd` only goes
   into a local hash that identifies the session (on Kiro, also into the hash
