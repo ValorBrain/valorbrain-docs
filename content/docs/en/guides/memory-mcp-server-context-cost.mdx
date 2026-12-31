@@ -25,11 +25,9 @@ Most MCP servers earn their place in a session now and then. The browser server 
 
 That cost is easy to measure and almost nobody does. This guide measures it on two servers, shows what the three main coding harnesses document about loading tool definitions, and covers the part that is specific to memory: when a harness stops loading definitions upfront, the agent has to find out by other means that it should consult the memory at all.
 
-<a href="/guides/memory-mcp-server-context-cost-v3-en.png">
-  <img src="/guides/memory-mcp-server-context-cost-v3-en.png" alt="Card: A memory server weighs on every session. It is easy to measure. Almost nobody does. Four bars on the same scale show what enters the context before anyone types, measured on December 27, 2026 on ValorBrain’s two addresses. All upfront (harness without deferral): team address, 19 tools, ≈ 4,471 tokens, 40% less, and the rest runs on demand; full address, 36 tools, ≈ 7,489 tokens. Deferred (Claude Code default), just the names and the instructions: ≈ 474 tokens on the team address and ≈ 794 on the full one. The team address is the default for new installs since December 26. Below, the catch: deferred, the agent starts with only the names and the server instructions, and nobody opens a session by asking it to consult the memory. Estimated tokens = characters ÷ 4." width={2400} height={1350} loading="lazy" />
+<a href="/guides/memory-mcp-server-context-cost-v4-en.png">
+  <img src="/guides/memory-mcp-server-context-cost-v4-en.png" alt="Card: A memory server weighs on every session. It is easy to measure. Almost nobody does. Four bars on the same scale show what enters the context before anyone types, measured on December 27, 2026 on ValorBrain’s two addresses. All upfront (harness without deferral): team address, 19 tools, ≈ 6,905 tokens, 40% less, and the rest runs on demand; full address, 36 tools, ≈ 11,578 tokens. Deferred (Claude Code default), just the names and the instructions: ≈ 474 tokens on the team address and ≈ 794 on the full one. The team address is the default for new installs since December 26. Below, the catch: deferred, the agent starts with only the names and the server instructions, and nobody opens a session by asking it to consult the memory. Estimated Claude tokens: definitions = characters ÷ 2.5; names and instructions = characters ÷ 4." width={2400} height={1350} loading="lazy" />
 </a>
-
-The card was drawn with every figure at characters ÷ 4. We have since measured that definitions take [about 2.5 characters per Claude token](#characters-per-token-in-tool-definitions), which puts its two upper bars at about 6,905 and 11,578 tokens. The 40% between them stays.
 
 ## What the server sends before anyone types
 
