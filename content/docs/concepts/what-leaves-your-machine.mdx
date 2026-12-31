@@ -4,7 +4,7 @@ description: Por harness, o que os hooks do @valorbrain/connect enviam, para ond
 ---
 
 Esta página descreve o tráfego **automático** que o `@valorbrain/connect`
-(versão 0.14.1, protocolo de hook v2, contrato v8) instala em cada harness: o
+(versão 0.17.2, protocolo de hook v2, contrato v9) instala em cada harness: o
 que os hooks mandam sem o agente pedir. As chamadas de ferramenta MCP que o
 próprio agente faz (`memory_store`, `memory_retrieve`…) levam o que o modelo
 decidir enviar e não estão cobertas aqui.
@@ -27,8 +27,10 @@ a página diz **não determinado no código**.
 | Claude Code | `SessionStart`, `UserPromptSubmit`, `Stop` e, do connect 0.14.0 em diante, `SubagentStart` | início: ids; prompt: até 8.000 caracteres; stop: só contadores; início de subagente: ids do pai e do subagente, sem texto. Com opt-in (`--transcript on`, connect ≥ 0.10.1), o stop também envia o **transcript da sessão (até 8 MiB)**, no máximo a cada 10 min | `~/.claude/settings.json` |
 | Codex | `SessionStart`, `UserPromptSubmit`, `Stop` e, do connect 0.14.0 em diante, `SubagentStart` | igual ao Claude Code, mas o **transcript da sessão** (opt-in) exige connect ≥ 0.12.0 | `~/.codex/hooks.json` |
 | Gemini CLI | `SessionStart`, `BeforeAgent`, `AfterAgent` | igual ao Claude Code, mas o **transcript da sessão** (opt-in) exige connect ≥ 0.12.0 | `~/.gemini/settings.json` |
+| Antigravity | `SessionStart`, `PreInvocation` (prompt), `Stop` | início: ids; prompt: até 8.000 caracteres, uma vez por turno; stop: só contadores. Não tem envio de transcript | `~/.gemini/config/hooks.json` |
 | Kiro | `SessionStart`, `UserPromptSubmit`, `Stop` (V3) ou `agentSpawn`, `userPromptSubmit`, `stop` (legado) | igual ao Claude Code, mas o **transcript da sessão** (opt-in) exige connect ≥ 0.12.0 | `~/.kiro/hooks/valorbrain.json` (V3) ou `~/.kiro/agents/valorbrain.json` (legado) |
 | Cursor | `sessionStart`, `stop` | início: ids; stop: só contadores. Sem hook de prompt. Com opt-in (`--transcript on`, connect ≥ 0.12.0), o stop também envia o **transcript da sessão (até 8 MiB)**, no máximo a cada 10 min | `~/.cursor/hooks.json` |
+| Devin CLI | `SessionStart`, `UserPromptSubmit`, `Stop` | início: ids; prompt: até 8.000 caracteres; stop: só contadores. Não tem envio de transcript | `~/.config/devin/config.json` |
 | Grok CLI | `Stop` | só contadores. Com opt-in (`--transcript on`, connect ≥ 0.10.1), também o **transcript da sessão (até 8 MiB)**, no máximo a cada 10 min | `~/.grok/hooks/valorbrain.json` |
 | OpenCode | plugin: `chat.message`; `session.idle` só com o transcript ligado | prompt: até 8.000 caracteres. Com opt-in (`--transcript on`, plugin v2 com connect ≥ 0.12.0), também o **transcript da sessão principal (até 8 MiB)**, no máximo a cada 10 min | `~/.config/opencode/plugins/valorbrain.ts` |
 | Hermes Agent | plugin MemoryProvider: início, cada turno, compressão, fim de sessão | o prompt de cada turno; o **transcript da sessão (até 8 MiB)** só com opt-in (`--transcript on`) | `~/.hermes/config.yaml` + `~/.hermes/plugins/valorbrain/__init__.py` |
@@ -38,18 +40,18 @@ OpenClaw não é instalado pelo `@valorbrain/connect` e fica fora desta página.
 
 ## O cliente de hook comum
 
-Claude Code, Codex, Gemini CLI, Kiro, Cursor, Grok e OpenCode rodam o mesmo
-cliente. O instalador grava comandos de hook que rodam um launcher:
+Claude Code, Codex, Gemini CLI, Antigravity, Kiro, Cursor, Devin CLI, Grok e
+OpenCode rodam o mesmo cliente. O instalador grava comandos de hook que rodam um launcher:
 `node "~/.valorbrain/bin/connect/launcher.mjs" hook <evento> --harness=<id>`
 (com o caminho completo do seu home). O launcher lê
 `~/.valorbrain/bin/connect/current.json` e roda o `hook.mjs` do diretório da
-versão indicada ali (hoje, 0.14.1). Essa versão é fixa (nunca `latest`): é a que
+versão indicada ali (hoje, 0.17.2). Essa versão é fixa (nunca `latest`): é a que
 o manifesto assinado do engine indica, e só o self-heal a troca (abaixo), então
 só uma versão revisada entra na sua máquina. Se o launcher não consegue rodá-la
 (diretório ausente, ou gravável por outro usuário), ele escreve uma linha no
 stderr, responde vazio ao harness e sai com código 0. Uma instalação feita com
 `VALORBRAIN_HOOK_CLIENT=npx` fica com um comando `npx`, com a versão fixa nele:
-`npx --no-update-notifier --loglevel=warn -y @valorbrain/connect@0.14.1 hook <evento> --harness=<id>`.
+`npx --no-update-notifier --loglevel=warn -y @valorbrain/connect@0.17.2 hook <evento> --harness=<id>`.
 Nos dois casos, o cliente lê o JSON que o harness entrega no stdin e envia
 **somente** os campos do corpo e os cabeçalhos abaixo.
 
@@ -75,9 +77,18 @@ o subagente começa sem o bloco. Qualquer outro erro vai para o stderr, sem fall
 | Momento | Campos enviados |
 |---|---|
 | Início de sessão | `harness`, `session_id`, `event: "session_start"` e `source` quando o harness manda esse campo |
-| Prompt | `harness`, `session_id`, `event: "prompt"`, `prompt` (os primeiros **8.000 caracteres**) e `source` quando presente |
+| Prompt | `harness`, `session_id`, `event: "prompt"`, `prompt` (os primeiros **8.000 caracteres**), `source` quando presente e `project` quando você definiu um projeto (abaixo) |
 | Stop | `harness`, `session_id`, `event: "stop"` e `state` com cinco números: `turns`, `busy_ms`, `checkpoints`, `session_started_at`, `last_checkpoint_at` |
 | Início de subagente (Claude Code e Codex, connect ≥ 0.14.0) | `harness`, `session_id` (o da sessão **pai**, que o harness entrega ao hook), `event: "subagent_start"` e `agent_id` e `agent_type` quando o harness manda esses campos |
+
+`project` (do connect 0.16.1 em diante) é um nome curto que você escolhe: de 2 a
+64 caracteres entre letras, números, `.`, `_` e `-`, enviado em minúsculas. Ele
+vem de `VALORBRAIN_PROJECT` no ambiente do harness ou, sem ela, do perfil em
+`~/.valorbrain/context-focus.json` cujo `root` contém o diretório da sessão. Sem
+nenhum dos dois, o campo não vai. A comparação do diretório com os perfis é
+feita na máquina e o caminho não sai. `VALORBRAIN_CONTEXT_FOCUS=off` faz o hook
+ignorar o arquivo de perfis, não a variável. A chamada legada em `/mcp` nunca
+leva `project`.
 
 O stop não manda texto da conversa. Quando o servidor responde com um
 checkpoint, o cliente entrega esse texto ao modelo do próprio harness, que
@@ -102,7 +113,7 @@ token:
 
 | Cabeçalho | Valor |
 |---|---|
-| `X-ValorBrain-Client` | `connect/0.14.1` |
+| `X-ValorBrain-Client` | `connect/0.17.2` |
 | `X-ValorBrain-Harness` | o id do harness (`claude-code`, `codex`…) |
 | `X-ValorBrain-Install` | o `install_id` da entrada deste harness em `~/.valorbrain/connect.json`: 32 caracteres hexadecimais aleatórios, não derivados da máquina |
 | `X-ValorBrain-Client-State` | só quando uma atualização está parada: `blocked-scope=<n>` (atualização retida porque coletaria mais do que você aceitou; veja o self-heal) ou `needs-reinstall` (Codex; veja a seção dele) |
@@ -130,8 +141,8 @@ payload com `session_attended` 0, entrypoint `sdk…` ou `mcp`, `run_mode`
 `CLAUDE_CODE_SESSION_ATTENDED=0` (ou, sem essa variável, um
 `CLAUDE_CODE_ENTRYPOINT` `sdk…` ou `mcp`); um rollout de `codex exec`/SDK; e as
 execuções roteirizadas que a checagem por `ps` abaixo encontra (`gemini -p` ou
-CI, `kiro-cli --no-interactive`, `cursor-agent -p` e, do connect 0.14.0 em
-diante, `grok -p`). Só o veredito sai, nunca aquilo de onde ele foi lido. O
+CI, `kiro-cli --no-interactive`, `cursor-agent -p`, do connect 0.14.0 em
+diante `grok -p` e, do 0.15.0 em diante, `agy -p`). Só o veredito sai, nunca aquilo de onde ele foi lido. O
 envio do transcript manda `X-Run-Kind` só a partir de `VALORBRAIN_RUN_KIND`.
 Com connect 0.13.0 ou anterior, a checagem por `ps` não procura o `grok`, então
 um run `grok -p` não manda run kind, a não ser que o payload traga um dos
@@ -152,7 +163,7 @@ este envio mesmo com a chave ligada.
 
 <dl>
 <dt>Harnesses</dt>
-<dd>Claude Code, Grok CLI, Codex, Gemini CLI, Kiro, Cursor e OpenCode. Um stop só envia pelo arquivo de hooks do próprio harness: o Cursor rodando o `settings.json` do Claude Code, ou o Grok rodando o `hooks.json` do Cursor, não envia com a credencial do outro harness. (A exceção dos hooks de extração ligados à mão, em qualquer harness, está logo abaixo)</dd>
+<dd>Claude Code, Grok CLI, Codex, Gemini CLI, Kiro, Cursor e OpenCode. Um stop só envia pelo arquivo de hooks do próprio harness: o Cursor rodando o `settings.json` do Claude Code, o Grok rodando o `hooks.json` do Cursor, ou o Devin rodando os hooks do Claude Code, não envia com a credencial do outro harness. O Antigravity e o Devin CLI não têm este envio: neles, `--transcript on` só avisa que nada é enviado. (A exceção dos hooks de extração ligados à mão, em qualquer harness, está logo abaixo)</dd>
 <dt>O que sai</dt>
 <dd>o arquivo de transcript da sessão (onde o hook o acha, por harness, está na tabela seguinte), com o conteúdo inteiro como o harness o grava, até **8 MiB**. Acima disso, num arquivo JSONL vai só o final do arquivo, e cada linha cortada do começo vira uma linha vazia; um transcript em JSON de arquivo único (Gemini CLI antigo) acima de 8 MiB não é cortado e **não é enviado**. Junto: `sessionId`, `hookEventName: "Stop"`, `workingDir` (o diretório da sessão) e, só no Claude Code com `CLAUDE_CODE_SESSION_ATTENDED=1`, `sessionAttended: "1"`, mais os cabeçalhos listados em "Cabeçalhos". O OpenCode não grava arquivo de transcript: o plugin v2 monta um a cada `session.idle` em `~/.valorbrain/state/opencode/<sessão>.jsonl` (só no seu disco, 0600), com o texto que você digitou, o texto do assistente e as chamadas de tool. A entrada de cada tool (em JSON) e a saída vão cortadas em **2.000 caracteres**, com a marca `…[truncated N chars]`: um edit ou write leva o arquivo inteiro na entrada, e esse conteúdo não sai inteiro. Raciocínio do modelo, arquivos anexados e partes sintéticas ficam de fora. É esse arquivo que vai, pelas mesmas regras. O plugin apaga desse diretório os arquivos parados há mais de **7 dias**</dd>
 <dt>Endpoint</dt>
@@ -160,7 +171,7 @@ este envio mesmo com a chave ligada.
 <dt>Quando</dt>
 <dd>no stop, depois de **3** stops da sessão; os seguintes só se o arquivo cresceu e passaram **10 min** desde o último envio. No máximo **8** envios a cada 10 min por harness. Só a sessão principal de uma pessoa envia: as execuções que ficam de fora estão na lista abaixo da tabela. Também não envia em stop de continuação (`stop_hook_active`), em turno do Grok que não terminou com `end_turn`, nem em turno do Cursor ou do OpenCode que não terminou como `completed`. Um 401, 403 ou 413 pausa os envios do harness por 6 h; um 429, por 30 min</dd>
 <dt>Como</dt>
-<dd>um processo separado (destacado) faz o envio; o hook não espera por ele. Cada requisição é cortada em 180 s. Falhas vão para `~/.valorbrain/connect.log`, uma linha, sem conteúdo</dd>
+<dd>um processo separado (destacado) faz o envio; o hook não espera por ele. Cada uma das duas chamadas é cortada em 180 s, contando as repetições (veja "Ritmo"). Falhas vão para `~/.valorbrain/connect.log`, uma linha, sem conteúdo</dd>
 </dl>
 
 Onde o hook acha o arquivo:
@@ -210,13 +221,16 @@ Execuções que nunca enviam, mesmo com a chave ligada:
   ou CI (e `VALORBRAIN_RUN_KIND=routine` para marcar as chamadas dos hooks).
 - **OpenCode:** sessões de subagente (com `parentID`) nunca são lidas.
 
-Gemini CLI, Kiro, Cursor e Grok não dizem no payload nem no ambiente que a
-execução é não interativa. O hook roda no máximo um `ps` por execução (Linux e macOS,
+Gemini CLI, Antigravity, Kiro, Cursor e Grok não dizem no payload nem no
+ambiente que a execução é não interativa. O hook roda no máximo um `ps` por execução (Linux e macOS,
 cortado em 2 s), sobe a árvore de processos a partir do pai e lê a linha de
 comando do processo do harness. As linhas de comando nunca saem da máquina; só
 o veredito sai, como `X-Run-Kind: routine` nas chamadas ao `hooks/cue` (veja
 "Cabeçalhos"). Onde não há `ps` (Windows) ou ele falha, essa checagem não
-acontece e a execução conta como interativa: só vale o mínimo de 3 stops.
+acontece e a execução conta como interativa: só vale o mínimo de 3 stops. O
+mesmo `ps` responde se é o Devin que está rodando um hook instalado para outro
+harness; ele só é consultado para isso quando `DEVIN_PROJECT_DIR` está no
+ambiente (veja a seção do Devin CLI).
 
 Hooks de extração legados ligados à mão (`decision-extractor`,
 `episode-extractor`, `handoff-generator`, `feedback-loop`,
@@ -246,12 +260,20 @@ hook não faz nenhuma chamada de rede e escreve uma linha no stderr.
   vira contexto. O cliente corta cada requisição em **4 s**
   (`VALORBRAIN_HOOK_TIMEOUT_MS` muda esse valor). O harness corta o processo
   em **10 s** (Gemini: 10.000 ms).
+- **Repetição** (do connect 0.15.0 em diante): se o `hooks/cue` ou a chamada
+  legada responde 502, 503, 504, 521, 522 ou 524, ou se a conexão cai, o cliente
+  manda a mesma requisição de novo, até **2** vezes, com esperas de 200 e 500 ms,
+  tudo dentro dos mesmos 4 s. Um 4xx, um 500 ou um estouro de tempo não é
+  repetido. O envio do transcript repete em menos casos: 502, 503, 504, 521, 522
+  ou falha antes de a requisição sair (conexão recusada, DNS, tempo para
+  conectar).
 - **Início de sessão**: uma chamada. Um segundo início na mesma sessão em
   menos de **20 s** não chama a rede.
 - **Início de subagente** (Claude Code e Codex): uma chamada por subagente que
   começa, sem estado gravado na máquina e sem dedupe. Se a rota `hooks/cue` já
   respondeu 404 ou 405 nas últimas 6 horas, nenhuma chamada.
-- **Prompt**: uma chamada por prompt. Prompt vazio não chama. Com o envio de
+- **Prompt**: uma chamada por prompt. Prompt vazio não chama. No Antigravity,
+  só a primeira invocação do modelo em cada turno chama. Com o envio de
   prompt desligado para o harness (`--prompt off`, abaixo), o hook de prompt
   não chama a rede.
 - **Stop**: na maioria dos stops nada sai. A decisão é local, e o cliente só
@@ -259,7 +281,10 @@ hook não faz nenhuma chamada de rede e escreve uma linha no stderr.
   resposta do servidor substitui): no mínimo **3** turnos, ou **2** turnos
   somando **8 min** de trabalho; intervalo mínimo de **10 min** (nunca menos de
   1 min); no máximo **6** checkpoints por sessão. Stop sem `session_id` não
-  chama.
+  chama. Quando o servidor responde que o agente já gravou por conta própria
+  (`reset: true`), a contagem recomeça do horário que ele informa (`reset_at`).
+  No Codex, a contagem também recomeça, sem chamada, quando o hook vê no rollout
+  que o turno já gravou na memória (veja "O que não sai").
 - **Limite no servidor**: **300** chamadas a cada **10 min** por token
   (`VALORBRAIN_HOOK_CUE_MAX_PER_10MIN` no engine).
 - Qualquer erro sai com código 0 e no máximo uma linha no stderr; o prompt
@@ -268,7 +293,7 @@ hook não faz nenhuma chamada de rede e escreve uma linha no stderr.
 ### Tráfego de manutenção (self-heal)
 
 Uma execução do hook com token inicia um self-heal quando ele está devido: uma
-vez a cada **6 horas** por máquina (marcado em
+vez a cada **6 horas** por harness (até o connect 0.16.1, por máquina; marcado em
 `~/.valorbrain/connect-state.json`; `VALORBRAIN_HEAL_INTERVAL_MS` muda o
 intervalo), ou na hora quando uma resposta do `hooks/cue` ou do `hooks/run`
 traz um `client_pin` com versão diferente da que está rodando (uma vez por pin
@@ -278,9 +303,11 @@ hook nunca espera. Numa instalação `npx`, ele roda dentro do hook, com no máx
 launcher faz o heal na hora, e é assim que uma instalação `npx` passa para o
 launcher. O heal envia:
 
-- `GET https://valorbrain-api.valor.digital/setup/artifacts?agent=<id>&hooks=2&client=launcher`
+- `GET https://valorbrain-api.valor.digital/setup/artifacts?agent=<id>&hooks=2&client=launcher&subagent=1`
   (sem `&client=launcher` numa instalação feita com
-  `VALORBRAIN_HOOK_CLIENT=npx`), sem credencial. O manifesto só é usado se
+  `VALORBRAIN_HOOK_CLIENT=npx`), sem credencial. Quando a entrada do MCP usa a
+  lista curta de ferramentas (`/mcp?profile=team`), sai um segundo `GET` igual,
+  com `&profile=team`. O manifesto só é usado se
   trouxer uma assinatura ed25519 válida de uma das chaves embutidas no connect
   (a ativa ou a reserva; cabeçalhos `X-ValorBrain-Manifest-*`; a chave pública
   em uso está em `/setup/manifest-keys`); sem ela, nada é escrito.
@@ -299,8 +326,10 @@ launcher. O heal envia:
   token e os cabeçalhos do cliente (sem `X-Run-Kind`), cortado em 2,5 s. Envia
   `runtime_key` (`<harness>:<hostname>:<caminho do home>`), `agent_platform`,
   `display_name` (`connect (<harness>)`), `hostname`,
-  `plugin_version: "0.14.1"` e `capabilities` (harness, versão do contrato
+  `plugin_version: "0.17.2"` e `capabilities` (harness, versão do contrato
   instalada, `connector: "connect"`, `self_heal: true`, protocolo de hook).
+  `plugin_version` é a versão que fica valendo depois do heal; quando ele trocou
+  de versão, `capabilities` leva também `healed_from` e `healed_to`.
 
 Se o `data_scope` do manifesto for maior que o que você aceitou na instalação,
 a atualização fica retida: nada é baixado nem reescrito, uma linha vai para
@@ -445,6 +474,34 @@ transcript é a checagem da linha de comando (`-p` ou pergunta no argv).
 Fonte: `/opt/valorbrain/src/harness/adapters.ts` (`geminiHooksArtifact`),
 `/opt/valorbrain/src/harness/hosted.ts`
 
+### Antigravity
+
+<dl>
+<dt>Eventos</dt>
+<dd>`SessionStart`, `PreInvocation` (prompt), `Stop`, no grupo `valorbrain` do `hooks.json` (timeout de 10 s cada). Os outros grupos do arquivo ficam como estão. Exige connect ≥ 0.15.0</dd>
+<dt>O que sai</dt>
+<dd>início: ids; prompt: até 8.000 caracteres; stop: só contadores, e só quando há checkpoint devido e o turno terminou com `NO_TOOL_CALL` (um turno cancelado, com erro ou que bateu no limite de invocações não conta). Um subagente nunca recebe checkpoint. O transcript não é enviado, nem com `--transcript on`</dd>
+<dt>Endpoint</dt>
+<dd>`POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`</dd>
+<dt>Credencial</dt>
+<dd>entrada `antigravity` em `~/.valorbrain/connect.json`</dd>
+<dt>Ritmo</dt>
+<dd>1 chamada por início de sessão e por turno; stop segundo a política. O Antigravity dispara o `PreInvocation` antes de cada chamada ao modelo: só a primeira do turno chama a rede</dd>
+<dt>Desligar</dt>
+<dd>só os hooks: `npx -y @valorbrain/connect@latest --token <vbm_…> --harness antigravity --mcp-only`; tudo (MCP, regras, hooks, credencial; [o token vale até você revogar](#como-desligar)): `npx -y @valorbrain/connect@latest --harness antigravity --remove`; ou apague as entradas do grupo `valorbrain` em `~/.gemini/config/hooks.json`; prompt: `npx -y @valorbrain/connect@latest --harness antigravity --prompt off` ou `VALORBRAIN_SEND_PROMPT=off`; checkpoint: `npx -y @valorbrain/connect@latest --harness antigravity --checkpoint off` ou `VALORBRAIN_CHECKPOINT=off`</dd>
+</dl>
+
+A entrada do MCP fica em `~/.gemini/config/mcp_config.json` e as regras em
+`~/.gemini/AGENTS.md`. Para não consultar de novo quando o turno continua depois
+de um checkpoint, o hook guarda na máquina, no estado da sessão, um hash
+(sha256) do último prompt; nem o hash nem o estado saem.
+
+`agy -p` / `--print` / `--prompt` conta como execução roteirizada: as chamadas
+levam `X-Run-Kind: routine` (veja "Cabeçalhos").
+
+Fonte: `/opt/valorbrain/src/harness/adapters.ts` (`antigravityHooksArtifact`),
+`/www/valorbrain-cli/packages/connect/hook.mjs`
+
 ### Kiro
 
 <dl>
@@ -491,6 +548,44 @@ transcript: só o `~/.cursor/hooks.json` envia, com a credencial `cursor`.
 
 Fonte: `/opt/valorbrain/src/harness/adapters.ts` (`cursorHooksArtifact`),
 `/www/valorbrain-cli/packages/connect/hook.mjs`
+
+### Devin CLI
+
+<dl>
+<dt>Eventos</dt>
+<dd>`SessionStart`, `UserPromptSubmit`, `Stop` (timeout de 10 s cada)</dd>
+<dt>O que sai</dt>
+<dd>início: ids; prompt: até 8.000 caracteres; stop: só contadores, e só quando há checkpoint devido. O transcript não é enviado, nem com `--transcript on`</dd>
+<dt>Endpoint</dt>
+<dd>`POST https://valorbrain-api.valor.digital/api/v1/hooks/cue`</dd>
+<dt>Credencial</dt>
+<dd>entrada `devin` em `~/.valorbrain/connect.json`</dd>
+<dt>Ritmo</dt>
+<dd>1 chamada por início de sessão e por prompt; stop segundo a política</dd>
+<dt>Desligar</dt>
+<dd>só os hooks: `npx -y @valorbrain/connect@latest --token <vbm_…> --harness devin --mcp-only`; tudo (MCP, regras, hooks, credencial; [o token vale até você revogar](#como-desligar)): `npx -y @valorbrain/connect@latest --harness devin --remove`; ou apague as entradas cujo comando roda `.valorbrain/bin/connect/launcher.mjs` (ou contém `@valorbrain/connect`, numa instalação `npx`) em `~/.config/devin/config.json`; prompt: `npx -y @valorbrain/connect@latest --harness devin --prompt off` ou `VALORBRAIN_SEND_PROMPT=off`; checkpoint: `npx -y @valorbrain/connect@latest --harness devin --checkpoint off` ou `VALORBRAIN_CHECKPOINT=off`</dd>
+</dl>
+
+A entrada do MCP fica em `~/.config/devin/mcp_config.json` e as regras em
+`~/.config/devin/AGENTS.md`.
+
+O Devin CLI também roda os hooks do Claude Code. Quando `DEVIN_PROJECT_DIR` está
+no ambiente, um hook instalado para outro harness olha os processos acima dele
+(`ps`, só na máquina). Se quem o rodou foi o Devin (connect ≥ 0.15.3):
+
+- com um hook nosso no próprio Devin para o mesmo evento, a cópia não chama a
+  rede: quem responde é o do Devin;
+- sem ele, a chamada sai com `devin` no lugar do harness, no corpo e no
+  `X-ValorBrain-Harness`, mas com a credencial, o `--prompt` e o `--checkpoint`
+  do harness em que o hook foi instalado. Remover ou desligar só o `devin` não
+  para essa cópia;
+- o transcript não vai, mesmo com a chave ligada. Também não vai quando o hook
+  não consegue saber quem o rodou (Windows, ou `ps` com falha). Nesse caso a
+  chamada sai com o nome e a credencial do harness em que o hook foi instalado,
+  mesmo que o Devin tenha hook próprio.
+
+Fonte: `/opt/valorbrain/src/harness/adapters.ts` (adapter `devin`),
+`/www/valorbrain-cli/packages/connect/hook.mjs` (`hookHost`)
 
 ### Grok CLI
 
@@ -646,9 +741,9 @@ desligado (o padrão), o mesmo vale: nada além dos três corpos do `hooks/cue` 
 dos seus cabeçalhos.
 
 - **Transcript**: os hooks que o instalador liga (`session-start`, `prompt`,
-  `stop` e, no Claude Code e no Codex, `subagent-start`) não leem o arquivo de
-  transcript enquanto a chave não estiver ligada.
-  Além dos corpos acima com os seus cabeçalhos, do fallback legado e do
+  `stop` e, no Claude Code e no Codex, `subagent-start`) não enviam nada do
+  arquivo de transcript enquanto a chave não estiver ligada, e só os do Codex o
+  leem (próximo item). Além dos corpos acima com os seus cabeçalhos, do fallback legado e do
   self-heal, eles não enviam nada. Com `--transcript on`, o Claude Code e o Grok, e do connect
   0.12.0 em diante o Codex, o Gemini CLI, o Kiro, o Cursor e o OpenCode,
   enviam o transcript como descrito em "Transcript" acima. Para achar o
@@ -662,10 +757,25 @@ dos seus cabeçalhos.
   `feedback-loop`, `precompact-extract`), em qualquer harness, ainda lê e
   envia o transcript; só `--transcript off` (ou
   `VALORBRAIN_SEND_TRANSCRIPT=off`) impede.
+- **Leitura local do rollout do Codex**: fora o envio do transcript, são duas
+  leituras, só na máquina, e nada do que elas leem é enviado nem vai para log.
+  - **O começo** (do connect 0.13.0 em diante): todo hook do Codex que chama a
+    rede abre o arquivo indicado em `transcript_path` e lê até o fim da primeira
+    linha, em blocos de **64 KiB** (no máximo 1 MiB), para saber se a execução é
+    de `codex exec` ou do SDK. Só o veredito sai, como `X-Run-Kind: routine`.
+    Acontece também com `--transcript off` e com o checkpoint desligado; com um
+    valor válido em `VALORBRAIN_RUN_KIND`, não acontece.
+  - **O fim** (do connect 0.16.0 em diante): com o checkpoint ligado, o stop lê
+    até os últimos **256 KiB** do rollout da sessão, só dentro de
+    `~/.codex/sessions/` (ou `$CODEX_HOME/sessions/`), para ver se o turno já
+    gravou na memória e não pedir de novo. Esta não acontece com
+    `--transcript off` (ou `VALORBRAIN_SEND_TRANSCRIPT=off`) nem com o
+    checkpoint desligado.
 - **Diretório de trabalho e o resto do payload**: `cwd`, `transcript_path` e os
   demais campos que o harness entrega ficam na máquina. O `cwd` só entra num
   hash local que identifica a sessão (no Kiro, também no hash que acha o
-  diretório da sessão). Com o transcript ligado, o arquivo de transcript e o
+  diretório da sessão) e na comparação local com os perfis de
+  `~/.valorbrain/context-focus.json`. Com o transcript ligado, o arquivo de transcript e o
   `cwd` (como `workingDir`) vão no envio do transcript;
   um hook de extração ligado à mão envia também o `cwd`, o prompt e a última
   resposta do assistente, quando o harness os entrega.
@@ -747,8 +857,10 @@ Fonte: `/www/valorbrain-cli/packages/connect/hook.mjs`,
 | Claude Code | `~/.claude/settings.json` → `hooks` |
 | Codex | `~/.codex/hooks.json` |
 | Gemini CLI | `~/.gemini/settings.json` → `hooks` |
+| Antigravity | `~/.gemini/config/hooks.json` → `valorbrain` |
 | Kiro | `~/.kiro/hooks/valorbrain.json` (V3) ou `~/.kiro/agents/valorbrain.json` (legado) |
 | Cursor | `~/.cursor/hooks.json` |
+| Devin CLI | `~/.config/devin/config.json` → `hooks` |
 | Grok CLI | `~/.grok/hooks/valorbrain.json` |
 | OpenCode | `~/.config/opencode/plugins/valorbrain.ts` |
 | Hermes Agent | `~/.hermes/config.yaml` e `~/.hermes/plugins/valorbrain/__init__.py` |
