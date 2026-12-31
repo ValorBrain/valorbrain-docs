@@ -18,6 +18,11 @@ frontmatter line, or a whole code fence or HTML/JSX block; a fence or HTML
 block may take the note from the block right after it (its caption). The note
 covers its own unit only, never the rest of a list.
 
+A section (heading to heading) that gives `?profile=chatgpt` is judged by that
+address instead: it lists the 9 tools of CHATGPT_PLUGIN_TOOLS in the engine's
+src/plugin-profile.ts and has no gateway, so any other tool fails there and no
+note excuses it.
+
 A tool counts when it is in backticks (`multi_get`), after a harness prefix
 (mcp__valorbrain__multi_get, mcp_valorbrain_multi_get) or, for names with
 an underscore, as a bare word. The names come from the generated catalog page,
@@ -60,9 +65,25 @@ LISTING_TOOLS = frozenset(
 # GATEWAY_TOOLS in the engine's src/tool-gateway.ts: they run every other tool.
 GATEWAY_TOOLS = frozenset({"tool_help", "run_read_tool", "run_write_tool"})
 TEAM_TOOLS = LISTING_TOOLS | GATEWAY_TOOLS
+# CHATGPT_PLUGIN_TOOLS in the engine's src/plugin-profile.ts.
+CHATGPT_TOOLS = frozenset(
+    {
+        "whoami",
+        "memory_prepare",
+        "memory_retrieve",
+        "get",
+        "multi_get",
+        "memory_draft",
+        "memory_store",
+        "memory_used",
+        "task_state",
+    }
+)
+CHATGPT_ADDRESS = "?profile=chatgpt"
 
 QUICKSTART_LINK = re.compile(r"\]\((?:/en)?/docs/quickstart(?:[#)])")
 CONNECT = re.compile(r"@valorbrain/connect\b")
+HEADING = re.compile(r"^#{1,6}\s")
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9`*\[(\"“ÁÉÍÓÚÂÊÔÃÕÇ])")
 GENERATED_OPEN = re.compile(r"^\{/\*\s*([\w-]+)\b.*generated.*\*/\}\s*$")
@@ -177,14 +198,32 @@ def outside(text: str, others: set[str]) -> list[str]:
     return sorted(found)
 
 
+def chatgpt_sections(parts: list[tuple[int, list[str]]]) -> set[int]:
+    """Indexes of the blocks under a heading whose section gives the ChatGPT address."""
+    out: set[int] = set()
+    section: list[int] = []
+    for i, (_, lines) in enumerate([*parts, (0, ["# end"])]):
+        if HEADING.match(lines[0]):
+            if any(CHATGPT_ADDRESS in line for j in section for line in parts[j][1]):
+                out.update(section)
+            section = []
+        section.append(i)
+    return out
+
+
 def page_problems(text: str, others: set[str], llms_template: bool = False) -> list[tuple[int, list[str]]] | None:
     """(line, tools) of each unit naming an unlisted tool and not how it runs; None when the page wires nobody."""
     if not wires_new_user(text, llms_template):
         return None
     parts = blocks(without_generated(text.splitlines()))
+    chatgpt = chatgpt_sections(parts)
     out = []
     for i, (start, lines) in enumerate(parts):
         caption, block_units = units(start, lines)
+        if i in chatgpt:
+            named = [(n, outside(unit, (others | TEAM_TOOLS) - CHATGPT_TOOLS)) for n, unit in block_units]
+            out += [(n, names) for n, names in named if names]
+            continue
         captioned = caption and i + 1 < len(parts) and NOTE_PATTERN.search("\n".join(parts[i + 1][1]))
         for n, unit in block_units:
             if NOTE_PATTERN.search(unit) or captioned:
@@ -214,7 +253,7 @@ def main() -> int:
         print(
             "check-team-tools: pages that wire a new user (team address) name tools it does not list; "
             "in that sentence, list item or row say they run through run_read_tool or run_write_tool, "
-            f"or link {NOTE}, or drop them:"
+            f"or link {NOTE}, or drop them (a section with {CHATGPT_ADDRESS} names only its {len(CHATGPT_TOOLS)} tools):"
         )
         print("\n".join(f"  {b}" for b in bad))
         return 1

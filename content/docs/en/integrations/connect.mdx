@@ -42,10 +42,37 @@ themselves through the contract headers (`X-Source-Agent`, `X-Run-Kind`,
 `X-Requested-By`, `X-Agent-Team`), never through a token per agent. The gateway
 and integration kinds exist for systems without a person.
 
-**No token to paste (OAuth):** claude.ai, ChatGPT and Cursor take the MCP URL
+**No token to paste (OAuth):** claude.ai and Cursor take the MCP URL
 as a custom connector, `https://mcpbrain.valor.digital/mcp?profile=team`. The client
 discovers the authorization server, you consent in the app, and the client
 receives its own `vbm_`. Skip to step 3.
+
+### ChatGPT
+
+In ChatGPT on the web, use the dedicated address
+`https://mcpbrain.valor.digital/mcp?profile=chatgpt`:
+
+1. Open [ChatGPT Plugins](https://chatgpt.com/plugins). In ChatGPT Business,
+   sign in as an admin or owner.
+2. Select the **+** button, then **Add custom MCP server**.
+3. Enter a user-facing name and description, enter the address above and
+   choose OAuth authentication.
+4. Check **I understand and want to continue**, then select **Create as a
+   plugin**.
+5. Sign in to ValorBrain, check the workspace and authorize.
+6. Check that the 9 tools appear: `whoami`, `memory_prepare`,
+   `memory_retrieve`, `get`, `multi_get`, `memory_draft`, `memory_store`,
+   `memory_used` and `task_state`. If the list is empty, use **Refresh** on
+   the connection.
+7. Install it, open a new conversation, type `@` and choose the plugin. Then
+   [verify](#3-verify).
+
+We tested this connection on 2026-12-31 in ChatGPT on the web, on a personal
+Free account: it read and wrote memory, and the sign-in renewed on its own
+after the first hour. OpenAI
+[documents](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+custom MCP servers with writes for Business and Enterprise/Edu too, also on the
+web only; we have not tested those plans, Work conversations or shared Projects.
 
 ## 2. Wire the MCP client
 
