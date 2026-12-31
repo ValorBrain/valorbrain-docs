@@ -68,7 +68,9 @@ is sent. After the install, to stop sending the prompt:
 environment do the same, except for Gemini CLI on a GitHub runner, which does
 not pass those variables to its hooks; there only the saved choices work. To drop only the hooks, run the install
 again with `--mcp-only`; `npx -y @valorbrain/connect@latest --harness <id> --remove`
-undoes everything (MCP entry, rules, hooks and saved credentials).
+takes out the MCP entry, the rules, the hooks and the saved credentials, but the
+token stays in a `.valorbrain-bak` copy and is still valid:
+[delete the copy and revoke the token](/en/docs/concepts/what-leaves-your-machine#how-to-turn-it-off).
 Per-CLI details: [What leaves your machine](/en/docs/concepts/what-leaves-your-machine).
 
 **No hooks (the human declined):** the same command with `--mcp-only` installs
