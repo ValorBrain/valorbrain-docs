@@ -141,7 +141,7 @@ It is one file per row, so yours will differ. The order is what to keep: a rules
 
 Indenting costs tokens as well. The same JSON went from 2,661 Claude tokens minified to 3,076 indented, 16% more.
 
-The tool definitions are the name, description and input schema of the nine tools of the reference memory server, `@modelcontextprotocol/server-memory` 2.2.2: 8,047 characters. Dividing by 4 says 2,012 tokens, `o200k_base` counts 1,736 and Claude counts 2,597. We counted them as text in a message. To count them the way a request sends them, `count_tokens` accepts a `tools` list: count a short message with your definitions and without them, and subtract.
+The tool definitions are the name, description and input schema of the nine tools of the reference memory server, `@modelcontextprotocol/server-memory` 2.2.2: 8,047 characters. Dividing by 4 says 2,012 tokens, `o200k_base` counts 1,736 and Claude counts 2,597. We counted them as text in a message. Sent as `tools`, the way a request carries them, they take more tokens per character: version 2.2.4 is 8,456 characters and [mcpcost](https://mcpcost.ulehla.dev/s/io.github.modelcontextprotocol/server-memory) counts 2,928 tokens on Claude Opus 5.5, or 2.89 characters per token. This server is also lighter than most. Across [374 public servers](/en/docs/guides/memory-mcp-server-context-cost#characters-per-token-in-tool-definitions) counted as `tools`, the median is 2.51. That section also shows how to count your own.
 
 ## Languages outside the table
 

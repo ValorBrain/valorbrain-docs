@@ -107,7 +107,7 @@ O que isto não cobre:
 - **Servidores públicos que respondem sem login.** O ValorBrain pede um token, então não está na amostra, e os números dele aqui continuam sendo estimativa.
 - **Um servidor específico.** O pior caso da amostra errou 39% com ÷ 2,5. O servidor de memória de referência erra 16%: a versão 2.2.4 tem 8.456 caracteres, que o script põe em 3.382 tokens, e a contagem do mcpcost é 2.928.
 
-Para a contagem exata do seu servidor, o `count_tokens` da Anthropic aceita uma lista `tools`: conte uma mensagem curta com as suas definições e sem elas, e subtraia.
+Para a contagem do próprio Claude no seu servidor, o `count_tokens` da Anthropic aceita uma lista `tools`. Conte uma mensagem curta com as suas definições mais uma ferramenta mínima extra, conte de novo só com a extra e subtraia. A extra precisa estar nas duas: toda requisição com ferramentas leva também [um prompt de sistema fixo](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview#pricing), de 286 tokens no Claude Opus 5.5, e comparar com uma requisição sem ferramentas somaria esse prompt ao número do seu servidor.
 
 ## Dois servidores, medidos
 

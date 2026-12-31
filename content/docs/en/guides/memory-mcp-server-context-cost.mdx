@@ -107,7 +107,7 @@ What this does not cover:
 - **Public servers that answer without a login.** ValorBrain needs a token, so it is not in the sample and its figures here stay estimates.
 - **Any single server.** The worst case in the sample was off by 39% with ÷ 2.5. The reference memory server is off by 16%: version 2.2.4 has 8,456 characters, which the script puts at 3,382 tokens, and mcpcost's count is 2,928.
 
-For an exact count of your own server, Anthropic's `count_tokens` takes a `tools` list: count a short message with your definitions and without them, and subtract.
+For Claude's own count of your server, Anthropic's `count_tokens` takes a `tools` list. Count a short message with your definitions plus one tiny extra tool, count it again with only the extra tool, and subtract. The extra tool has to be in both: any request with tools also carries [a fixed system prompt](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview#pricing), 286 tokens on Claude Opus 5.5, and comparing with a request that has no tools would add that prompt to your server's number.
 
 ## Two servers, measured
 

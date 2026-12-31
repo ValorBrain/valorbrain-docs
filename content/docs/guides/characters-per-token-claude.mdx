@@ -141,7 +141,7 @@ A tabela acima é de texto corrido. Em 29 de dezembro de 2026 contamos outros ti
 
 Indentar também custa tokens. O mesmo JSON foi de 2.661 tokens do Claude minificado para 3.076 indentado, 16% a mais.
 
-As definições de ferramenta são o nome, a descrição e o esquema de entrada das nove ferramentas do servidor de memória de referência, `@modelcontextprotocol/server-memory` 2.2.2: 8.047 caracteres. Dividir por 4 dá 2.012 tokens, o `o200k_base` conta 1.736 e o Claude conta 2.597. Contamos como texto dentro de uma mensagem. Para contar do jeito que uma requisição envia, o `count_tokens` aceita uma lista `tools`: conte uma mensagem curta com as suas definições e sem elas, e subtraia.
+As definições de ferramenta são o nome, a descrição e o esquema de entrada das nove ferramentas do servidor de memória de referência, `@modelcontextprotocol/server-memory` 2.2.2: 8.047 caracteres. Dividir por 4 dá 2.012 tokens, o `o200k_base` conta 1.736 e o Claude conta 2.597. Contamos como texto dentro de uma mensagem. Enviadas como `tools`, do jeito que vão numa requisição, elas gastam mais tokens por caractere: a versão 2.2.4 tem 8.456 caracteres e o [mcpcost](https://mcpcost.ulehla.dev/s/io.github.modelcontextprotocol/server-memory) conta 2.928 tokens no Claude Opus 5.5, ou 2,89 caracteres por token. Esse servidor também é mais leve que a maioria. Em [374 servidores públicos](/docs/guides/memory-mcp-server-context-cost#caracteres-por-token-nas-definições-de-ferramenta) contados como `tools`, a mediana é 2,51. A mesma seção mostra como contar o seu.
 
 ## Idiomas fora da tabela
 
